@@ -159,6 +159,12 @@ case "$1" in
     uv run fr bars --pending || echo "bars for names outside the universe failed; carrying on" >&2
     # 5-minute bars for every verdict still being scored, so its stop is replayed as the order job checks it.
     uv run fr bars --intraday 5 || echo "5-minute bars failed; tomorrow's pull covers today" >&2
+    # data/ is not in git, and the 5-minute bars the replay scores verdicts on can't be pulled again for old dates:
+    # copy it to iCloud Drive every night (the owner, 2026-11-28). Adds and updates only, never deletes, so a wiped
+    # data/ can't wipe the copy. The X feed's Chrome profiles hold the sign-in session: never copied (`fr x login` remakes them).
+    backup="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Assay backup/data"
+    mkdir -p "$backup" && rsync -a --exclude '.clock.lock' --exclude '.keep-awake.pid' --exclude 'x/profile/' --exclude 'x/profile-audit/' data/ "$backup/" ||
+      echo "data/ backup to iCloud Drive failed; tomorrow's run tries again" >&2
     uv run fr earnings || echo "earnings dates failed; keeping the last pull" >&2
     uv run fr brief
     uv run fr gaps || echo "earnings gap table failed; keeping the last one" >&2

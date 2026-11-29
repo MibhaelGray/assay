@@ -29,7 +29,8 @@ VERSIONS = (
              "the session date on each verdict still splits it if ever needed."},
     {"label": "v5", "from": "2026-11-30",
      "note": "Conviction v2 (scale 2): 4 and 5 redefined and sized 1.5x and 2x, p_win 5-95 required on every verdict. "
-             "Judge Fable 5.2 at high effort; research agents Sonnet 5.5 at medium; uninfluenced (no lessons, no learn output)."},
+             "Judge Fable 5.2 at high effort; research agents Sonnet 5.5 at medium; uninfluenced (no lessons, no learn output). "
+             "The agent brief offers `fr quotes` (latest price and day's move for any symbols) as an option, not an instruction."},
 )
 
 # What each part of the fingerprint hashes, relative to the repository.
