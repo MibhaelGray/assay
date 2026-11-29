@@ -9,7 +9,8 @@ import unittest
 from unittest import mock
 
 from factor_rotation import passes
-from factor_rotation.paper import dataset, versions
+from factor_rotation.paper import dataset, spreads, versions
+from test_paper_book import DAY
 from test_three_pass import SUNDAY_NIGHT, Pass, verdict
 
 
@@ -74,7 +75,84 @@ class Structure(unittest.TestCase):
         self.assertEqual(dataset._legs({"direction": "long", "long": [], "short": []})["structure"], "none")
 
 
+class Tradeable(unittest.TestCase):
+    """spreads.verdict: whether a verdict could have been entered, the same rule for takes and passes."""
+    P = {"pass": "night", "long": ["AAA"], "short": ["HHH"]}
+
+    @staticmethod
+    def look(books, ok=True, limit=0.005, why=None):
+        r = {"limit": limit, "gateway_ok": ok, "books": books, "missing": {}}
+        return {**r, "why": why} if why else r
+
+    def doc(self, at=None, nxt=None):
+        return {"passes": {"night": {k: v for k, v in (("at_pass", at), ("next_open", nxt)) if v}}}
+
+    def test_a_take_settles_it_by_its_own_fill(self):
+        wide = self.doc(self.look({"AAA": [99, 101], "HHH": [100, 100.1]}))
+        self.assertEqual(spreads.verdict(self.P, wide, "filled")["tradeable_source"], "fill")
+        self.assertTrue(spreads.verdict(self.P, wide, "filled")["tradeable"])
+        self.assertIs(spreads.verdict(self.P, None, "unfilled", "spread_liquidity")["tradeable"], False)
+
+    def test_a_pass_or_a_gateway_fault_is_judged_by_the_look(self):
+        tight = self.look({"AAA": [100, 100.2], "HHH": [50, 50.05]})
+        wide = self.look({"AAA": [99, 101], "HHH": [50, 50.05]})
+        r = spreads.verdict(self.P, self.doc(tight))
+        self.assertEqual((r["tradeable"], r["tradeable_source"], r["spread_at_pass"]), (True, "measured", 0.002))
+        self.assertTrue(spreads.verdict(self.P, self.doc(wide, tight), "unfilled", "gateway_fault")["tradeable"])  # in by 8:35
+        self.assertIs(spreads.verdict(self.P, self.doc(wide, wide))["tradeable"], False)
+        self.assertIsNone(spreads.verdict(self.P, self.doc(wide))["tradeable"])   # night: the morning look never came
+        self.assertIs(spreads.verdict({**self.P, "pass": "morning"}, {"passes": {"morning": {"at_pass": wide}}})["tradeable"], False)
+
+    def test_no_quote_means_no_market_only_when_the_gateway_was_working(self):
+        half = {"AAA": [100, 100.2]}
+        self.assertIs(spreads.verdict(self.P, self.doc(self.look(half), self.look(half)))["tradeable"], False)
+        self.assertIsNone(spreads.verdict(self.P, self.doc(self.look(half, ok=False), self.look(half, ok=False)))["tradeable"])
+        self.assertIsNone(spreads.verdict(self.P, self.doc(self.look({}, why="no SPY")))["tradeable"])
+        self.assertEqual(spreads.verdict(self.P, None)["tradeable_source"], "unknown")
+
+    def test_the_judge_cannot_read_it(self):
+        self.assertIn("Read(**/paper/spreads/**)", passes.DISALLOWED)
+
+
 class StampAndTable(Pass):
+    def test_the_spreads_are_taken_after_each_pass_and_again_at_835_for_a_night_pass(self):
+        from factor_rotation.paper import book, entries
+        from test_three_pass import MORNING
+        self.screen("night", "AAA", "BBB")
+        self.record("night", SUNDAY_NIGHT, verdict("AAA", 1), verdict("BBB", 2, "pass", 2))
+        book._write(entries.path(DAY), {**entries._blank(DAY), "handled": ["night"]})
+        asked = []
+
+        async def quotes(symbols, overnight):
+            asked.append((tuple(symbols), overnight))
+            return {s: (99.95, 100.05) for s in symbols if s != "BBB"}, {"BBB": "no overnight market"}
+        import asyncio
+        self.assertEqual(asyncio.run(spreads.keep(SUNDAY_NIGHT, quotes)), [("night", "at_pass")])
+        self.assertEqual(asyncio.run(spreads.keep(SUNDAY_NIGHT, quotes)), [])          # once per moment
+        self.assertTrue(asked[0][1] and "SPY" in asked[0][0])                            # overnight, with SPY beside
+        doc = spreads.load(DAY)
+        self.assertEqual(doc["passes"]["night"]["at_pass"]["missing"], {"BBB": "no overnight market"})
+        self.assertEqual(asyncio.run(spreads.keep(MORNING, quotes)), [("night", "next_open")])
+        self.assertFalse(asked[-1][1])
+        rows = {r["name"]: r for r in dataset.rows()}
+        self.assertEqual(rows["BBB"]["tradeable_source"], "measured")
+        self.assertIs(rows["BBB"]["tradeable"], False)
+
+    def test_a_look_the_gateway_failed_is_tried_again_three_times_at_most(self):
+        from factor_rotation.paper import book, entries
+        self.screen("night", "AAA")
+        self.record("night", SUNDAY_NIGHT, verdict("AAA", 1))
+        book._write(entries.path(DAY), {**entries._blank(DAY), "handled": ["night"]})
+
+        async def dead(symbols, overnight):
+            return {}, {s: "the gateway couldn't be asked" for s in symbols}
+        import asyncio
+        for _ in range(5):
+            asyncio.run(spreads.keep(SUNDAY_NIGHT, dead))
+        rec = spreads.load(DAY)["passes"]["night"]["at_pass"]
+        self.assertEqual((rec["tries"], bool(rec["why"])), (3, True))
+
+
     def test_every_verdict_and_the_pass_carry_the_version_and_fingerprint(self):
         self.screen("night", "AAA", "BBB")
         with mock.patch.dict(os.environ, {"FR_JUDGE_MODEL": "claude-fable-5-2", "FR_JUDGE_EFFORT": "high"}):

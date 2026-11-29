@@ -441,6 +441,15 @@ def _paper(a) -> None:
             note = healed + "; the next try is in a minute or two."
             r["warnings"].append(note)
             entries.retry_soon(note=note)
+        elif not r["dry_run"]:
+            # After the orders, never before them: each verdict's bid and ask, takes and passes alike, so the record
+            # can say whether it was tradeable (paper/spreads.py). It only reads quotes and never fails the run.
+            from .paper import spreads
+            try:
+                if took := asyncio.run(spreads.keep()):
+                    print("paper enter: spreads recorded for " + ", ".join(f"{k} ({m.replace('_', ' ')})" for k, m in took))
+            except Exception as e:  # noqa: BLE001
+                print(f"paper enter: spreads not recorded ({type(e).__name__}: {e}); the next run tries again")
         if r.get("note") and not any(r[k] for k in ("passes", "orders", "warnings")):
             # launchd runs this every minute; a run with nothing to do stays out of the log
             return None if os.environ.get("FR_SCHEDULED") == "1" else print(f"paper enter: {r['note']}")

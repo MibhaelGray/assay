@@ -1,6 +1,6 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-28T22:30-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-28T23:32-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
@@ -108,6 +108,11 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `default_plan_bps` | outcome | the same verdict scored on the default legs and plan: the like-for-like take-vs-pass number |
 | `outright_bps` | outcome | scored without its hedge |
 | `hedged_bps` | outcome | scored with its hedge |
+| `spread_at_pass` | decision | widest leg's bid-ask spread, as a share of the midpoint, when the order job handled the pass (paper/spreads.py; from 2026-11-29) |
+| `tradeable_at_pass` | decision | every leg quoted inside the entry limit of the session trading then (0.5% regular and overnight, 2% extended); blank when not measured or the gateway failed |
+| `spread_next_open` | outcome | night passes: widest leg spread at 8:35 AM CT, when night takes too wide overnight enter |
+| `tradeable` | outcome | could the book have entered it the way it enters takes: True, False, or blank for unknown. Count replays where True; a False was never available at the replay's price |
+| `tradeable_source` | outcome | fill (a take traded, or was passed on for its spread), measured (the spread looks), or unknown (no look; everything before 2026-11-29 but the takes' fills) |
 | `fill_status` | outcome | filled or unfilled (takes only) |
 | `unfilled_reason` | outcome | why a take didn't fill: gateway fault, spread or liquidity, capital cap |
 | `trade_id` | outcome | the book's trade id (an outcome: only a take that filled has one) |

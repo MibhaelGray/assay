@@ -20,6 +20,8 @@ learn which hold period pays (holds.py); no pass runs that either.
 `fr paper dataset` rebuilds journal/dataset/verdicts.csv, one row per verdict with its labels, version and outcome
 so far (dataset.py), every night; every verdict is stamped with the system version that made it (versions.py).
 No pass reads the table.
+After each order-job run, spreads.py records every verdict's legs' bid and ask (takes and passes alike, and again at
+8:35 AM CT for a night pass), so the table can say whether each verdict was tradeable; no pass reads that either.
 
 Everything lands in journal/paper/, and each job's record lists its warnings in plain words; the dashboard and
 `fr paper report` show the latest. broker.py holds the guards that keep this off any live account.
