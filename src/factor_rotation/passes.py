@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 MODEL, EFFORT = "claude-fable-5-2", "high"   # the pass itself; its agents run on Sonnet 5.5 at medium (the skill, "Models")
 TIMEOUT = 150 * 60   # a pass researches every candidate: an hour to an hour and a half, sometimes more
 AGENT_MODEL = "claude-sonnet-5-5"   # the default for any agent the pass starts without naming a model
+AGENT_EFFORT = "medium"   # what the skill tells the judge to start every agent with; stamped on verdicts (versions.py)
 # Claude Code gives a headless run 200 web searches, shared by every agent in it: eight a name on 2026-11-16, when
 # nearly every agent ran out. This many lets 40 names have 40 or more each (CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION).
 WEB_SEARCHES = 2500
@@ -47,6 +48,9 @@ DISALLOWED = [
     "Read(**/journal/archive/**)", "Grep(**/journal/archive/**)", "Glob(**/journal/archive/**)",
     "Read(**/research/agents/**)", "Grep(**/research/agents/**)", "Glob(**/research/agents/**)",
     "Read(**/research/transcripts/**)", "Grep(**/research/transcripts/**)", "Glob(**/research/transcripts/**)",
+    # The verdict table (paper/dataset.py) carries every result: owner-only, like learn's scorecard.
+    "Read(**/journal/dataset/**)", "Grep(**/journal/dataset/**)", "Glob(**/journal/dataset/**)",
+    "Bash(uv run fr paper dataset*)", "Bash(*fr paper dataset*)",
     "Bash(uv run fr paper learn*)", "Bash(*fr paper learn*)",
     "Bash(uv run fr paper holds*)", "Bash(*fr paper holds*)",
     "Bash(uv run fr paper side*)", "Bash(*fr paper side*)",
@@ -208,7 +212,8 @@ def _run(name: str, shadow: bool = False) -> dict:
                 "started": now.isoformat(timespec="seconds"), "minutes": 0.0, "recorded": str(root / leaves)}
     DRAFTS.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": token, "FR_JOURNAL_DIR": str(root.resolve()),
-           "FR_JUDGE_MODEL": MODEL, "CLAUDE_CODE_SUBAGENT_MODEL": AGENT_MODEL,
+           "FR_JUDGE_MODEL": MODEL, "FR_JUDGE_EFFORT": EFFORT, "CLAUDE_CODE_SUBAGENT_MODEL": AGENT_MODEL,
+           "FR_AGENT_EFFORT": AGENT_EFFORT,
            "CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": str(WEB_SEARCHES),
            # The owner's Claude auto-memory for this project was being put in front of the judge and every research
            # agent (found 2026-11-27): notes on results and past trades. A pass reads none of it.

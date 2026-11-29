@@ -164,8 +164,10 @@ case "$1" in
     uv run fr gaps || echo "earnings gap table failed; keeping the last one" >&2
     uv run fr scan || echo "stock scan failed; run it by hand tonight" >&2
     uv run fr screen || echo "screen failed; run it by hand tonight" >&2
+    # The verdict table (paper/dataset.py): every verdict with its outcome so far, rebuilt from the journal.
+    uv run fr paper dataset || echo "verdict table failed; tomorrow's run rebuilds it" >&2
     written=()
-    for d in journal/briefs journal/scans journal/screens journal/paper journal/research journal/archive journal/reference/earnings.json journal/reference/earnings_gaps.json; do [ -e "$d" ] && written+=("$d"); done
+    for d in journal/briefs journal/scans journal/screens journal/paper journal/research journal/dataset journal/archive journal/reference/earnings.json journal/reference/earnings_gaps.json; do [ -e "$d" ] && written+=("$d"); done
     git add -- "${written[@]}"
     git diff --cached --quiet -- "${written[@]}" ||
       git commit --quiet -m "Journal $(TZ=America/New_York date +%F): brief, screen and paper book" -- "${written[@]}"

@@ -430,6 +430,8 @@ def outcomes() -> list[dict]:
             "plan_mature": bool(plan and plan.get("mature")), "plan_due": plan.get("due") if plan else None,
             "plan_so_far_bps": plan["bps"] if plan and not done and "bps" in plan else None,
             "plan_note": plan.get("note") if plan else None, "plan_exit": plan.get("exit_date") if done else None,
+            "plan_best_bps": plan.get("best_bps") if plan else None, "plan_worst_bps": plan.get("worst_bps") if plan else None,
+            "plan_sessions": plan.get("sessions") if plan else None,
             "default_plan_bps": def_plan_res["bps"] if def_done else None,
             "default_plan_mature": bool(def_plan_res and def_plan_res.get("mature")),
             "default_plan_so_far_bps": def_plan_res["bps"] if def_plan_res and not def_done and "bps" in def_plan_res else None,

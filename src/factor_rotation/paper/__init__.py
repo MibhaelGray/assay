@@ -17,6 +17,9 @@ Beside these, `fr paper side` records facts about each night's ideas that no pas
 they would have helped (side.py). `fr paper holds` scores every idea at every hold from 1 to 10 sessions, to
 learn which hold period pays (holds.py); no pass runs that either.
 `fr paper depth` measures how much research each candidate got from the pass's own transcripts (depth.py).
+`fr paper dataset` rebuilds journal/dataset/verdicts.csv, one row per verdict with its labels, version and outcome
+so far (dataset.py), every night; every verdict is stamped with the system version that made it (versions.py).
+No pass reads the table.
 
 Everything lands in journal/paper/, and each job's record lists its warnings in plain words; the dashboard and
 `fr paper report` show the latest. broker.py holds the guards that keep this off any live account.

@@ -79,7 +79,8 @@ def main(argv: list[str] | None = None) -> None:
                    help="a job that sends orders only looks when it is run by hand: it prints what it would send "
                         "and sends nothing. This makes it count, as the scheduled job does")
     c.add_argument("job", choices=["enter", "close", "sync", "status", "report", "halt", "resume", "preflight",
-                                   "propose", "postmortem", "desk", "learn", "hedges", "side", "holds", "depth", "packet"])
+                                   "propose", "postmortem", "desk", "learn", "hedges", "side", "holds", "depth", "packet",
+                                   "dataset"])
     c.add_argument("args", nargs="*", help="propose, postmortem: the draft JSON file; hedges: the symbols on one side; "
                                            "side: `report` to score the side facts instead of pulling them; "
                                            "preflight: optional label (e.g. 'Night pass'); packet: pass slot (night/morning/midday)")
@@ -363,6 +364,12 @@ def _paper(a) -> None:
         slot = a.args[0] if a.args else "night"
         pk = packets.build(slot)
         return print(f"packets: {pk['index']} ({pk['count']} candidate SEC packets + MARKET.md)")
+    if a.job == "dataset":
+        # The verdict table, one row per verdict with its outcome so far (paper/dataset.py). Journal and bars only.
+        from .paper import dataset
+        r = dataset.build()
+        return print(f"paper dataset: {r['verdicts']} verdicts ({r['takes']} takes, {r['settled']} settled, {r['closed']} closed trades) "
+                     f"in {r['path']}; by version: " + ", ".join(f"{k} {v}" for k, v in r["versions"].items()))
     if a.job == "holds":
         # Every idea scored at every hold from 1 to 10 sessions (paper/holds.py). Journal and bars only.
         from .paper import holds

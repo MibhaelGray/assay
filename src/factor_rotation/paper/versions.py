@@ -1,0 +1,104 @@
+"""The system's versions: which version of the judge and its research made each verdict.
+
+The flywheel (PROJECT.md, "How the system gets better") compares each version against the one before it, so every
+verdict has to say which version made it. Two things do that:
+
+    the ledger (VERSIONS below)   the owner's labels, each with the first session it covers and what changed
+    the fingerprint               stamped on every verdict as it is recorded (paper/daily.py): hashes of what the
+                                  judge and its agents ran on, so a change that slipped in without a new label shows
+
+The owner, 2026-11-28: everything before session 2026-11-30 is one bucket, "pre-v5", and versioning proper starts at
+v5 (Conviction v2). A new label starts for a change to the judge or its research (the skill, the pass prompts, the
+models or their effort). Execution, scoring, plumbing and bug fixes don't start one. Whether a screen change does
+is still open, so the screen has its own hash in the fingerprint either way.
+
+A label covers every session from its `from` up to the next label's. Add a label before the first pass it covers
+records; never move one back over verdicts already recorded.
+"""
+
+import hashlib
+import os
+import subprocess
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+
+VERSIONS = (
+    {"label": "pre-v5", "from": None,
+     "note": "Everything before Conviction v2: the restart (11-16) through the uninfluenced judge (11-27). One bucket; "
+             "the session date on each verdict still splits it if ever needed."},
+    {"label": "v5", "from": "2026-11-30",
+     "note": "Conviction v2 (scale 2): 4 and 5 redefined and sized 1.5x and 2x, p_win 5-95 required on every verdict. "
+             "Judge Fable 5.2 at high effort; research agents Sonnet 5.5 at medium; uninfluenced (no lessons, no learn output)."},
+)
+
+# What each part of the fingerprint hashes, relative to the repository.
+PARTS = {
+    "skill": [".claude/skills/swing-pass"],            # the judge's instructions and the research agents' brief
+    "prompts": ["deploy/passes"],                      # what each headless pass is started with
+    "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/scan.py", "src/factor_rotation/universe.py",
+               "src/factor_rotation/index_stocks.json", "src/factor_rotation/foreign_stocks.json",
+               "src/factor_rotation/paper/packets.py"],
+    "sizing": ["src/factor_rotation/paper/rules.py", "src/factor_rotation/paper/proposals.py"],
+}
+SYSTEM = ("skill", "prompts", "models", "sizing")      # what the version's id is made of: the judge and its research
+
+
+def label(session: str) -> str:
+    """The version a session belongs to."""
+    out = VERSIONS[0]["label"]
+    for v in VERSIONS:
+        if v["from"] is None or session >= v["from"]:
+            out = v["label"]
+    return out
+
+
+def _files(rel: str) -> list[Path]:
+    p = REPO / rel
+    if p.is_dir():
+        return sorted(f for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts and not f.name.startswith("."))
+    return [p] if p.exists() else []
+
+
+def _hash(rels: list[str]) -> str | None:
+    h, seen = hashlib.sha256(), False
+    for rel in rels:
+        for f in _files(rel):
+            h.update(str(f.relative_to(REPO)).encode() + b"\0" + f.read_bytes() + b"\0")
+            seen = True
+    return h.hexdigest()[:12] if seen else None
+
+
+def _commit() -> str | None:
+    try:
+        head = subprocess.run(["git", "rev-parse", "--short=10", "HEAD"], cwd=REPO, capture_output=True, text=True, timeout=10)
+        if head.returncode:
+            return None
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no", "--", "src", ".claude", "deploy"],
+                               cwd=REPO, capture_output=True, text=True, timeout=10)
+        return head.stdout.strip() + ("+edits" if dirty.stdout.strip() else "")
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def models() -> dict:
+    """What the judge and its agents run on. The headless pass sets these (passes.py); by hand they are None."""
+    return {"judge_model": os.environ.get("FR_JUDGE_MODEL") or None,
+            "judge_effort": os.environ.get("FR_JUDGE_EFFORT") or None,
+            "agent_model": os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL") or None,
+            "agent_effort": os.environ.get("FR_AGENT_EFFORT") or None}
+
+
+def fingerprint() -> dict:
+    """Stamped on every verdict as it is recorded. `id` changes only when the judge or its research changes (the
+    skill, the prompts, the models, sizing): the same id on two verdicts means the same system judged them."""
+    m = models()
+    parts = {k: _hash(v) for k, v in PARTS.items()}
+    parts["models"] = hashlib.sha256(repr(sorted(m.items())).encode()).hexdigest()[:12]
+    sid = hashlib.sha256("|".join(f"{k}={parts[k]}" for k in SYSTEM).encode()).hexdigest()[:12]
+    return {"id": sid, **parts, **m, "commit": _commit()}
+
+
+def stamp(session: str) -> dict:
+    """What daily.record adds to each verdict: its version and the fingerprint."""
+    return {"version": label(session), "fingerprint": fingerprint()}

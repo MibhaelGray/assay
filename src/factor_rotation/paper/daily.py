@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .. import screen as screens
 from ..config import NY
-from . import book, entries, proposals, rules
+from . import book, entries, proposals, rules, versions
 
 ACTIONS = ("hold", "exit", "extend")
 THESIS = ("intact", "weakened", "broken", "played_out")
@@ -115,8 +115,11 @@ def record(draft: dict, now: datetime | None = None) -> tuple[Path, dict, list[s
     cands = {c["name"]: (i, c) for i, c in enumerate(screen["candidates"], 1)}
     raws = draft.get("proposals", [])
     judge = os.environ.get("FR_JUDGE_MODEL") or None
+    # Which version of the system made these verdicts (versions.py): the owner's label and a fingerprint of the
+    # skill, prompts, models and sizing it ran on. Taken once, so every verdict of the pass carries the same one.
+    version = versions.stamp(session.isoformat())
     stamp = {"session": session.isoformat(), "pass": kind, "recorded_at": now.isoformat(),
-             "scale": proposals.SCALE, "judge": judge}
+             "scale": proposals.SCALE, "judge": judge, **version}
     new, notes = [], []
     for raw, rank in zip(raws, proposals._ranks(raws)):   # every verdict ranked
         p = {**proposals._proposal(raw, session, screen, cands, kind=kind), **stamp, "rank": rank, "ranked": len(raws)}
@@ -143,7 +146,7 @@ def record(draft: dict, now: datetime | None = None) -> tuple[Path, dict, list[s
     doc["screen"] = screen["as_of"]
     doc["passes"].append({"pass": kind, "at": now.isoformat(), "summary": str(draft.get("summary", "")), "market": draft.get("market", {}),
                           "proposals": len(new), "takes": len(takes), "reviews": len(reviews),
-                          "scale": proposals.SCALE, "judge": judge,
+                          "scale": proposals.SCALE, "judge": judge, **version,
                           "prices_at": screen.get("prices_at"), "phase": screen.get("phase")})
     if reviews:   # written first: the order job acts once the proposals file names the pass
         path = proposals.root() / "pass_reviews" / f"{session}.json"

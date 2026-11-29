@@ -1,0 +1,122 @@
+# The verdict table
+
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-28T21:22-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+
+- `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
+- `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
+- `columns.csv`: every column with its role and meaning, for scripts.
+
+Every column has a role, which says when its value became known:
+
+- **decision**: known when the verdict was recorded: what the screen showed, the judge decided and the research found. The only columns a model may learn from.
+- **outcome**: known only afterwards: the replay, the fill, the real result, the post-mortem. What a model predicts, never an input.
+- **key**: ids, dates and version stamps: for joining, splitting by time and comparing versions; evidence of neither.
+
+To study or train on the table: inputs are the `decision` columns only, the target is one `outcome` column, and splits go by `session` (trades overlap in time, so a random split leaks).
+
+Long text (the judge's structured reasoning, the research reports) stays in the journal, joined by `id`, `session` and `pass`: journal/paper/proposals/<session>.json and journal/research/agents/<session>-<pass>.json.
+
+Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp off. `paper_bps` is after commissions.
+
+| column | role | meaning |
+|---|---|---|
+| `id` | key | verdict id, <session>-P<nn>; joins to the proposals file, book trades and research |
+| `session` | key | the trading session the verdict is for |
+| `pass` | key | night, morning or midday (late/late2: extra night passes run by hand) |
+| `recorded_at` | key | when the pass recorded, New York time |
+| `version` | key | system version: pre-v5 before session 2026-11-30, then v5 and on (versions.py) |
+| `version_stamped` | key | True when the version was stamped at record time; False when it is read from the session date |
+| `fingerprint` | key | id of the judge-and-research setup (skill, prompts, models, sizing); blank before v5 |
+| `fp_skill` | key | hash of the swing-pass skill |
+| `fp_prompts` | key | hash of the headless pass prompts |
+| `fp_screen` | key | hash of the screen code and universe |
+| `fp_sizing` | key | hash of the sizing rules |
+| `judge_model` | key | model the judge ran on |
+| `judge_effort` | key | the judge's effort |
+| `agent_model` | key | model the research agents run on by default |
+| `commit` | key | git commit the pass ran on (+edits when the code had uncommitted changes) |
+| `name` | decision | ticker, basket or pair name |
+| `kind` | decision | stock, etf, basket, factor or own (the judge's own idea) |
+| `direction` | decision | long or short |
+| `setup` | decision | the screen setup that put it on the list |
+| `door` | decision | disclosure (something was published) or market_move (the price moved) |
+| `route` | decision | earnings, edgar_filing, peer_readthrough, volume_shock, macro_etf_shock, chart_control or own |
+| `door_recorded` | decision | True when the screen recorded door and route (from 2026-11-25); False when derived from the setup |
+| `screen_rank` | decision | its place on that pass's screen list (#1 is the screen's top score) |
+| `screen_size` | decision | how many candidates the screen passed to the judge |
+| `screen_score` | decision | the screen's score |
+| `setup_hits` | decision | how many names hit this setup on that screen, before the per-setup cap |
+| `setup_dropped` | decision | how many of those the per-setup cap dropped |
+| `spy_ret_1d` | decision | SPY's return on the screen's last session |
+| `regime` | decision | the screen's market-regime notes, joined by ' | ' |
+| `atr_pct` | decision | average true range as a share of price |
+| `rsi` | decision | 14-day RSI |
+| `ret_1d` | decision | return on the last session |
+| `ret_5d` | decision | return over 5 sessions |
+| `ret_20d` | decision | return over 20 sessions |
+| `vol_ratio` | decision | volume against its average |
+| `dist20_atr` | decision | distance from the 20-day average, in ATRs |
+| `trend` | decision | up, down or mixed (50-day against 200-day) |
+| `tightness` | decision | recent daily range against the 50 sessions before (under 0.75: quiet before it moved) |
+| `usd_volume` | decision | average daily dollar volume |
+| `overnight_move_atr` | decision | overnight move, in ATRs (night passes) |
+| `live_move_atr` | decision | move at the pass's live price, in ATRs |
+| `hedge` | decision | the hedge the screen suggested |
+| `hedge_corr` | decision | 60-day correlation with that hedge |
+| `hedge_beta` | decision | 60-day beta to that hedge |
+| `hedge_weak` | decision | True when no hedge moves with it much |
+| `next_earnings` | decision | next earnings date the screen knew of |
+| `decision` | decision | take or pass |
+| `verdict` | decision | take, pass, or a finer label from learn.py |
+| `conviction` | decision | 1-5 |
+| `p_win` | decision | the judge's chance the plan makes money, 5-95 (required from v5) |
+| `scale` | decision | conviction scale: 1 before Conviction v2, 2 from v5 |
+| `rank` | decision | the judge's rank among the pass's verdicts |
+| `ranked` | decision | how many verdicts the pass ranked |
+| `legs` | decision | what the plan holds |
+| `custom` | decision | True when the judge changed the default legs or plan |
+| `horizon_days` | decision | planned hold, sessions |
+| `stop_pct` | decision | the plan's stop, percent loss on the spread |
+| `through_earnings` | decision | the judge's note when the plan holds through earnings |
+| `leg_corr` | decision | 60-day correlation of the plan's two sides |
+| `leg_beta` | decision | 60-day beta of the plan's two sides |
+| `reasoning_recorded` | decision | True when the structured reasoning (what changed, story, chart, coming, case against) was recorded |
+| `research_agents` | decision | research agents that covered the name in that pass |
+| `research_searches` | decision | web searches on the name, over its agents |
+| `research_reads` | decision | pages read on the name, over its agents |
+| `research_chars` | decision | length of the agents' reports on the name |
+| `reason` | decision | the judge's reason |
+| `wrong_if` | decision | what would prove it wrong |
+| `screen_why` | decision | the screen's one-line why |
+| `plan_status` | outcome | open, stopped, time or unpriced |
+| `settled` | outcome | True once the plan has finished and its time limit has passed: what the tests count |
+| `plan_bps` | outcome | the plan's result, basis points before costs (blank until it finishes) |
+| `plan_so_far_bps` | outcome | the plan's mark while open |
+| `plan_best_bps` | outcome | best point along the way |
+| `plan_worst_bps` | outcome | worst point along the way |
+| `plan_sessions` | outcome | sessions scored so far |
+| `plan_exit` | outcome | the session it finished |
+| `plan_due` | key | the session its time limit ends (known at record time; for splitting by date) |
+| `plan_note` | outcome | how it ended |
+| `spy_bps` | outcome | SPY over the same days |
+| `default_plan_bps` | outcome | the same verdict scored on the default legs and plan: the like-for-like take-vs-pass number |
+| `outright_bps` | outcome | scored without its hedge |
+| `hedged_bps` | outcome | scored with its hedge |
+| `fill_status` | outcome | filled or unfilled (takes only) |
+| `unfilled_reason` | outcome | why a take didn't fill: gateway fault, spread or liquidity, capital cap |
+| `trade_id` | outcome | the book's trade id (an outcome: only a take that filled has one) |
+| `trade_state` | outcome | open or closed |
+| `entry_date` | outcome | session it entered |
+| `exit_date` | outcome | session it exited |
+| `notional_usd` | outcome | dollars on, as filled |
+| `book_share` | outcome | notional as a share of the book's capital |
+| `pnl_usd` | outcome | profit or loss after commissions, dollars |
+| `commission_usd` | outcome | commissions, dollars |
+| `paper_bps` | outcome | real result after commissions, basis points of notional (closed trades) |
+| `real_minus_replay_bps` | outcome | paper_bps minus plan_bps: how far the replay was from what the book got |
+| `slippage_bps` | outcome | real result against the book's own model of entry and exit prices |
+| `exit_reason` | outcome | why it closed: stop, time limit, review, close job |
+| `managed` | outcome | early exit or extended, when a pass's review changed the plan |
+| `tag` | outcome | post-mortem tag: right_reason, right_luck, thesis_broke or noise |
+| `lesson` | outcome | post-mortem lesson |
+| `fills` | outcome | each leg as filled: side shares symbol entry -> exit |
