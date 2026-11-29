@@ -57,7 +57,7 @@ class IBMarket:
         if contract is not None and getattr(contract, "conId", 0) and code not in QUOTE_NOISE:
             self.errors[contract.conId] = (code, message)
 
-    async def __aexit__(self, *exc):
+    async def __aexit__(self, *_):
         if self.ib:
             self.ib.disconnect()
 
@@ -114,7 +114,6 @@ class IBMarket:
             if not todo:
                 break
         self.missing.update({s: w for s, w in why.items() if s not in self.books})
-        self._contracts_cache = contracts
         return out
 
 

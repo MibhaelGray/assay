@@ -38,7 +38,7 @@ Everything runs on one Mac through launchd (times Central, trading days):
 | When | Job | What it does |
 |---|---|---|
 | 3:30 PM | `fr bars` | daily bars from Yahoo |
-| 6:00 PM | nightly | brief, earnings dates, scan and screen; commits and pushes `journal/` |
+| 6:00 PM | nightly | brief, earnings dates and screen; commits and pushes `journal/` |
 | 7:30 PM (Sun–Thu) | night pass | judges the after-hours screen for the next session |
 | 8:45 AM | morning pass | judges the pre-market and first minutes of trading |
 | 12:00 PM | midday pass | judges the morning's trading, reviews open trades |

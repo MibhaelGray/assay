@@ -227,8 +227,7 @@ def limit_price(action: str, price: float, where: str = "extended", is_exit: boo
     return round(price * (1 + slip) if action == "BUY" else price * (1 - slip), 2)
 
 
-def _mid_order(trade_id: str, symbol: str, action: str, shares: int, book_: tuple[float, float], where: str,
-               now: datetime, session: date) -> dict | None:
+def _mid_order(trade_id: str, symbol: str, action: str, shares: int, book_: tuple[float, float], where: str) -> dict | None:
     """A passive midpoint limit order for regular hours when the spread is wide enough to sit strictly inside."""
     if where != "regular" or book_[1] - book_[0] < MIN_MID_SPREAD:
         return None
@@ -356,13 +355,17 @@ def overdue(t: dict, session: date, reviews: dict) -> str | None:
     return f"time limit: it ended at the close on {last:%m-%d} with the trade still open, so it goes out at the next open"
 
 
+def _exited_shares(trade_id: str, h: dict, fills_map: dict) -> int:
+    side = "SLD" if h["side"] == "long" else "BOT"
+    return int(round(sum(f["shares"] for f in fills_map.get((trade_id, h["symbol"]), []) if f["side"] == side)))
+
+
 def _exit_left(t: dict, fills_map: dict) -> list[tuple[dict, int]]:
     """(held leg, shares still to exit) for a trade on its way out, counting the exit fills pulled a moment ago
     as well as the ones the trade was read with, so a retry never sends for shares that have just filled."""
     out = []
     for h in t["held"]:
-        side = "SLD" if h["side"] == "long" else "BOT"
-        done = int(round(sum(f["shares"] for f in fills_map.get((t["id"], h["symbol"]), []) if f["side"] == side)))
+        done = _exited_shares(t["id"], h, fills_map)
         if (n := h["shares"] - max(h["exit_shares"], done)) > 0:
             out.append((h, n))
     return out
@@ -689,7 +692,7 @@ async def run(now: datetime | None = None, broker=None, dry: bool = False, quote
                 committed[t["id"]] = {**got, **{leg["symbol"]: got[leg["symbol"]] + n for leg, n in due}}
                 for leg, n in due:
                     action = "BUY" if leg["side"] == "long" else "SELL"
-                    if not dry and (mo := _mid_order(t["id"], leg["symbol"], action, n, books[leg["symbol"]], where, now, session)):
+                    if not dry and (mo := _mid_order(t["id"], leg["symbol"], action, n, books[leg["symbol"]], where)):
                         mid_orders.append(mo)
                         mid_trades.setdefault(t["id"], []).append(leg)
                         mid_target[(t["id"], leg["symbol"])] = got[leg["symbol"]] + n
@@ -809,12 +812,7 @@ async def run(now: datetime | None = None, broker=None, dry: bool = False, quote
                 # Confirm intraday exits actually filled before marking the trade closing; an unfilled/rejected
                 # exit stays open so the next check retries immediately instead of abandoning it until 2:45 PM CT.
                 for t, ex_rec in pending_exits:
-                    now_out = {}
-                    for h in t["held"]:
-                        exit_side = "SLD" if h["side"] == "long" else "BOT"
-                        now_out[h["symbol"]] = int(round(sum(
-                            f["shares"] for f in fills_map.get((t["id"], h["symbol"]), []) if f["side"] == exit_side
-                        )))
+                    now_out = {h["symbol"]: _exited_shares(t["id"], h, fills_map) for h in t["held"]}
                     progressed = any(now_out[h["symbol"]] > h["exit_shares"] for h in t["held"])
                     all_done = all(now_out[h["symbol"]] >= h["shares"] for h in t["held"])
                     if progressed or all_done:

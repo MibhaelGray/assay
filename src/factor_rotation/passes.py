@@ -56,6 +56,7 @@ DISALLOWED = [
     # records for scoring. The judge sees the list the screen gives it and nothing the list left out.
     "Read(**/screens/hits/**)", "Grep(**/screens/hits/**)", "Glob(**/screens/hits/**)",
     "Read(**/market_caps.json)", "Grep(**/market_caps.json)",
+    "Read(**/market_caps_past.json)", "Grep(**/market_caps_past.json)",
     "Bash(uv run fr paper dataset*)", "Bash(*fr paper dataset*)",
     "Bash(uv run fr paper learn*)", "Bash(*fr paper learn*)",
     "Bash(uv run fr paper holds*)", "Bash(*fr paper holds*)",

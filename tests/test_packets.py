@@ -3,7 +3,7 @@
 import json
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 

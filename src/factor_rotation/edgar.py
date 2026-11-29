@@ -178,12 +178,13 @@ def parse_form4(xml: bytes | str) -> dict:
     owners = []
     for o in root.findall("reportingOwner"):
         rel = o.find("reportingOwnerRelationship")
-        flag = lambda k: ((rel.findtext(k) if rel is not None else None) or "").strip().lower() in ("1", "true")  # noqa: E731
+        def _flag(k: str, rel=rel) -> bool:
+            return ((rel.findtext(k) if rel is not None else None) or "").strip().lower() in ("1", "true")
         owners.append({
             "name": (o.findtext("reportingOwnerId/rptOwnerName") or "").strip(),
-            "director": flag("isDirector"),
-            "officer": flag("isOfficer"),
-            "ten_pct": flag("isTenPercentOwner"),
+            "director": _flag("isDirector"),
+            "officer": _flag("isOfficer"),
+            "ten_pct": _flag("isTenPercentOwner"),
             "title": ((rel.findtext("officerTitle") if rel is not None else "") or "").strip(),
         })
     buys = []

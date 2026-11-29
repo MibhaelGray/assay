@@ -2,13 +2,13 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
 from factor_rotation import journal, watch
 from factor_rotation.config import NY
-from factor_rotation.paper import book, entries
+from factor_rotation.paper import book
 
 
 def at(text: str) -> datetime:

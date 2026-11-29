@@ -189,7 +189,7 @@ def trades() -> list[dict]:
     for t in recorded():
         t = {**t, "planned_horizon_days": t["horizon_days"], "horizon_days": t["horizon_days"] + longer.get(t["id"], 0),
              "extended": t["id"] in longer}
-        held, out_legs, commission = [], [], 0.0
+        held, commission = [], 0.0
         for leg in t["legs"]:
             entry_side, exit_side = ("BOT", "SLD") if leg["side"] == "long" else ("SLD", "BOT")
             fs = fills.get((t["id"], leg["symbol"]), [])
@@ -199,7 +199,6 @@ def trades() -> list[dict]:
             if n_in:
                 held.append({"symbol": leg["symbol"], "side": leg["side"], "shares": n_in, "entry_price": px_in,
                              "exit_shares": n_out, "exit_price": px_out})
-            out_legs.append(leg["symbol"])
         ex = exits.get(t["id"])
         if ex and held and all(h["exit_shares"] >= h["shares"] for h in held):
             state = "closed"
@@ -257,52 +256,49 @@ async def sync(today: date, broker=None) -> dict:
         return await _pull(b, today)
 
 
-async def _pull_fills(b, today: date) -> dict:
-    """Fast fills-only pull for mid-run order checks (entries.py): skips account summary and marks so a slow
-    gateway never stalls a 30-second timeout between a lead fill and its hedge follow-up."""
+def _save_fills(today: date, new: list[dict], *, positions: dict | None = None,
+                nav: float | None = None, marks: dict | None = None, full: bool = False) -> dict:
+    """Merge `new` fills into fills/<today>.json under lock, updating positions/nav/marks when supplied."""
     path = ROOT / "fills" / f"{today}.json"
-    new = await b.fills()
+    now_iso = datetime.now(NY).isoformat()
     with _fills_lock():
         existing = _read(path) or {}
         old = existing.get("fills", [])
         seen = {f["exec_id"] for f in new}
         payload = {
             "session": today.isoformat(),
-            "pulled_at": existing.get("pulled_at") or datetime.now(NY).isoformat(),
-            "fills_pulled_at": datetime.now(NY).isoformat(),
+            "pulled_at": now_iso if full else (existing.get("pulled_at") or now_iso),
+            **({} if full else {"fills_pulled_at": now_iso}),
             "fills": [*[f for f in old if f["exec_id"] not in seen], *new],
-            "positions": existing.get("positions", {}),
-            "net_liquidation": existing.get("net_liquidation"),
-            "marks": existing.get("marks", {}),
+            "positions": positions if positions is not None else existing.get("positions", {}),
+            "net_liquidation": nav if nav is not None else existing.get("net_liquidation"),
+            "marks": marks if marks is not None else existing.get("marks", {}),
         }
         _write(path, payload)
+    if positions is not None:
+        payload["mismatches"] = reconcile(positions)
     return payload
+
+
+async def _pull_fills(b, today: date) -> dict:
+    """Fast fills-only pull for mid-run order checks (entries.py): skips account summary and marks so a slow
+    gateway never stalls a 30-second timeout between a lead fill and its hedge follow-up."""
+    return _save_fills(today, await b.fills())
 
 
 async def _pull(b, today: date) -> dict:
     """`sync` on a connection that is already open."""
-    path = ROOT / "fills" / f"{today}.json"
     new = await b.fills()
     positions = await b.positions()
     try:
         nav = await b.net_liquidation()
     except Exception as e:  # noqa: BLE001 - a slow account summary must never block closing exits
         log.warning("paper_nav_failed %r", e)
-        nav = (_read(path) or {}).get("net_liquidation")
+        nav = None
     # IBKR's own prices for what the account holds. With nothing held there is nothing to price, and the gateway
     # doesn't answer the request at all: it timed out after 30 seconds on every pull of an empty account.
     marks = await b.marks() if positions and hasattr(b, "marks") else {}
-    with _fills_lock():
-        existing = _read(path) or {}
-        old = existing.get("fills", [])
-        seen = {f["exec_id"] for f in new}
-        payload = {"session": today.isoformat(), "pulled_at": datetime.now(NY).isoformat(),
-                   "fills": [*[f for f in old if f["exec_id"] not in seen], *new], "positions": positions,
-                   "net_liquidation": nav if nav is not None else existing.get("net_liquidation"),
-                   "marks": marks}
-        _write(path, payload)
-    payload["mismatches"] = reconcile(positions)
-    return payload
+    return _save_fills(today, new, positions=positions, nav=nav, marks=marks, full=True)
 
 
 def _gaps(positions: dict[str, float]) -> dict[str, tuple[float, float]]:
@@ -339,25 +335,7 @@ def reconcile(positions: dict[str, float]) -> list[str]:
 async def _pull_for_close(b, today: date) -> dict:
     """Fast fills+positions pull for close_session: skips net_liquidation() and marks() so slow account-summary
     RPCs (which crashed paper-close on 2026-11-24) can never delay or fail closing exits before the MOC cutoff."""
-    path = ROOT / "fills" / f"{today}.json"
-    new = await b.fills()
-    positions = await b.positions()
-    with _fills_lock():
-        existing = _read(path) or {}
-        old = existing.get("fills", [])
-        seen = {f["exec_id"] for f in new}
-        payload = {
-            "session": today.isoformat(),
-            "pulled_at": existing.get("pulled_at") or datetime.now(NY).isoformat(),
-            "fills_pulled_at": datetime.now(NY).isoformat(),
-            "fills": [*[f for f in old if f["exec_id"] not in seen], *new],
-            "positions": positions,
-            "net_liquidation": existing.get("net_liquidation"),
-            "marks": existing.get("marks", {}),
-        }
-        _write(path, payload)
-    payload["mismatches"] = reconcile(positions)
-    return payload
+    return _save_fills(today, await b.fills(), positions=await b.positions())
 
 
 def close_complete(today: date) -> tuple[bool, str | None]:
@@ -664,9 +642,9 @@ def pnl_by_session(fills: list[dict] | None = None) -> list[dict]:
     start = journal.previous_trading_day(first)
     out = [{"date": start.isoformat(), "pnl": 0.0, "final": True, "spy": spy_on(start)}]
     for d in days:
-        def mark(symbol: str, latest: dict) -> float:
+        def mark(symbol: str, latest: dict, day: date = d) -> float:
             s = closes.get(symbol)
-            s = s[s.index <= d] if s is not None else None
+            s = s[s.index <= day] if s is not None else None
             if s is None or not len(s) or s.index[-1] < latest["session"]:
                 return latest["price"]
             rs = raw_closes.get(symbol)
@@ -674,7 +652,7 @@ def pnl_by_session(fills: list[dict] | None = None) -> list[dict]:
                 f0 = float(s.loc[latest["session"]]) / float(rs.loc[latest["session"]])
                 return float(s.iloc[-1]) / f0
             if rs is not None:
-                rs_le = rs[rs.index <= d]
+                rs_le = rs[rs.index <= day]
                 if len(rs_le) and rs_le.index[-1] >= latest["session"]:
                     return float(rs_le.iloc[-1])
             return float(s.iloc[-1])
@@ -705,12 +683,12 @@ def pnl_intraday(sessions: int = 5, fills: list[dict] | None = None) -> dict:
         if not done:
             continue
 
-        def mark(symbol: str, latest: dict) -> float:
+        def mark(symbol: str, latest: dict, at: pd.Timestamp = t) -> float:
             s = closes.get(symbol)
             if s is None:
                 missing.add(symbol)
                 return latest["price"]
-            s = s[s.index <= t]
+            s = s[s.index <= at]
             return float(s.iloc[-1]) if len(s) and s.index[-1] + bar >= latest["at"] else latest["price"]
         spy = closes.get("SPY")
         spy = spy[spy.index <= t] if spy is not None else None

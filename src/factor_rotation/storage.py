@@ -1,12 +1,8 @@
 """Parquet storage on a local directory or S3 (FR_DATA_ROOT=s3://bucket/prefix).
 
 Layout:
-  options_raw/date=YYYY-MM-DD/underlying=SYM/HHMMSS.parquet   one file per snapshot
-  exposures/date=YYYY-MM-DD/HHMMSS.parquet                    per-underlying summary
-  exposures_by_strike/date=YYYY-MM-DD/underlying=SYM/HHMMSS.parquet
-  bars_daily/symbol=SYM.parquet                               full history, rewritten on update
-  technicals/date=YYYY-MM-DD.parquet                          one row per symbol
-  factor_pairs/date=YYYY-MM-DD.parquet                        one row per factor pair
+  bars_daily/symbol=SYM.parquet   full daily bar history, rewritten on update
+  bars_5m/symbol=SYM.parquet      5-minute regular-session closes for verdict stop replay
 """
 
 import os

@@ -10,8 +10,8 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 from ..calendars import NYSE
-
 from ..universe import LEVERAGED
+from .technicals import atr
 
 TREND_ASSETS = ["SPY", "QQQ", "IWM", "EFA", "EEM", "TLT", "IEF", "GLD", "USO", "UUP"]
 TREND_LOOKBACKS = [20, 60, 120, 250]
@@ -137,7 +137,7 @@ def _period_drift(close: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -
             "drift_60_40_pp": float((weight - 0.6) * 100)}
 
 
-def pension(bars: pd.DataFrame, as_of: date) -> dict:
+def pension(bars: pd.DataFrame) -> dict:
     """Month- and quarter-to-date drift of a 60/40 SPY/AGG portfolio, ranked against past periods.
 
     Positive drift means stocks are overweight, so balanced funds sell stocks and buy bonds into the
@@ -206,17 +206,13 @@ def trend(bars: pd.DataFrame) -> list[dict]:
         c = df["close"].reset_index(drop=True)
         if len(c) < max(TREND_LOOKBACKS) + 1:
             continue
-        prev = c.shift()
-        tr = pd.concat([df["high"].reset_index(drop=True) - df["low"].reset_index(drop=True),
-                        (df["high"].reset_index(drop=True) - prev).abs(),
-                        (df["low"].reset_index(drop=True) - prev).abs()], axis=1).max(axis=1)
-        atr = tr.ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]
+        atr_val = atr(df.reset_index(drop=True)).iloc[-1]
         last = c.iloc[-1]
         lookbacks = []
         for n in TREND_LOOKBACKS:
             flip = c.iloc[-n]  # tomorrow's n-day return is measured from this close
             lookbacks.append({"days": n, "signal": int(np.sign(last / c.iloc[-1 - n] - 1)),
-                              "flip_price": _num(flip, 2), "flip_distance_atr": _num((flip - last) / atr, 2)})
+                              "flip_price": _num(flip, 2), "flip_distance_atr": _num((flip - last) / atr_val, 2)})
         nearest = min(lookbacks, key=lambda x: abs(x["flip_distance_atr"]))
         rows.append({"symbol": symbol, "close": _num(last, 2), "score": _num(np.mean([x["signal"] for x in lookbacks]), 2),
                      "nearest_flip": nearest, "lookbacks": lookbacks})
@@ -227,7 +223,7 @@ def build(bars: pd.DataFrame, as_of: date, reference: dict | None) -> dict:
     return {
         "calendar": calendar(as_of),
         "leveraged_etfs": leveraged(bars, as_of, reference),
-        "pension_rebalance": pension(bars, as_of),
+        "pension_rebalance": pension(bars),
         "vol_control": vol_control(bars),
         "trend": trend(bars),
     }

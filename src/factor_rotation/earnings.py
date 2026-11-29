@@ -8,11 +8,11 @@ import json
 import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 
 import pandas as pd
 
-from . import journal
+from . import journal, storage
 from .config import NY
 from .universe import CONSTITUENTS, INDEX_STOCKS
 
@@ -80,7 +80,6 @@ REPORT_WINDOW = (3, 10)        # days before today, days after
 
 def _due(names: list[str], kept: dict, pulled: dict, today) -> list[str]:
     """The names to pull tonight, core first (see above)."""
-    from datetime import date, timedelta
     wide = set(INDEX_STOCKS) - set(_core())
     core = [s for s in names if s not in wide]
     lo, hi = today - timedelta(days=REPORT_WINDOW[0]), today + timedelta(days=REPORT_WINDOW[1])
@@ -109,7 +108,6 @@ def merge(new: list[dict], old: list[dict], today) -> list[dict]:
     leave out. On 2026-11-17 Yahoo listed Nvidia's report that afternoon and dropped it from the 6:00 PM CT pull, an hour
     after it reported, so the Earnings view lost it. A kept row is skipped when the new rows have a report within 10
     days of it (Yahoo moved the date rather than dropped it)."""
-    from datetime import date, timedelta
     have = [date.fromisoformat(r["date"]) for r in new]
     extra = []
     for r in old:
@@ -147,5 +145,5 @@ def pull(sleep=None, now=None) -> dict:
                "pulled": {s: stamp if got.get(s) is not None else pulled[s] for s in sorted(wanted)
                           if got.get(s) is not None or s in pulled},
                "failed": failed}
-    PATH.write_text(json.dumps(payload, indent=1) + "\n")
+    storage.atomic_write_text(PATH, json.dumps(payload, indent=1) + "\n")
     return {"path": str(PATH), "names": len(payload["names"]), "pulled": len(todo), "failed": failed}

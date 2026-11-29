@@ -24,7 +24,7 @@ from .config import CT, NY
 
 log = logging.getLogger(__name__)
 
-OPEN, CLOSE = time(9, 30), time(16, 0)
+OPEN = time(9, 30)
 BAR = pd.Timedelta(minutes=5)
 SESSION_MINUTES = 390
 

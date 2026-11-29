@@ -77,13 +77,14 @@ def _regime(as_of: date) -> list[dict]:
         else pd.DataFrame()
     rows = []
     for d in idx:
-        get = lambda s: index_close.at[d, s] if s in index_close and d in index_close.index else None  # noqa: E731
-        px = lambda s: _num(close.at[d, s], 2) if s in close and d in close.index else None  # noqa: E731
-        tnx = get("TNX")
+        tnx = index_close.at[d, "TNX"] if "TNX" in index_close and d in index_close.index else None
+        vix = index_close.at[d, "VIX"] if "VIX" in index_close and d in index_close.index else None
+        vix3m = index_close.at[d, "VIX3M"] if "VIX3M" in index_close and d in index_close.index else None
+        px = {s: _num(close.at[d, s], 2) if s in close and d in close.index else None for s in ("SPY", "QQQ", "IWM")}
         rows.append({"section": "regime", "date": d.strftime("%Y-%m-%d"), "pct_above_50": _num(breadth.get(d)),
-                     "sector_corr_20d": _num(corr[d]), "spy_rv20": _num(rv.get(d)), "vix": _num(get("VIX"), 2),
-                     "vix3m": _num(get("VIX3M"), 2), "ten_year": _num(tnx / 10 if tnx is not None else None, 3),
-                     "spy": px("SPY"), "qqq": px("QQQ"), "iwm": px("IWM")})
+                     "sector_corr_20d": _num(corr[d]), "spy_rv20": _num(rv.get(d)), "vix": _num(vix, 2),
+                     "vix3m": _num(vix3m, 2), "ten_year": _num(tnx / 10 if tnx is not None else None, 3),
+                     "spy": px["SPY"], "qqq": px["QQQ"], "iwm": px["IWM"]})
     return rows
 
 
@@ -315,18 +316,21 @@ def build(as_of: date | None = None, workers=None) -> list[dict]:
     newest, briefs = _newest_bar(), _saved_dates("briefs")
     live = as_of is None and newest is not None and (not briefs or newest > briefs[-1])
     as_of = newest if live else (as_of or briefs[-1])
+    started = _restart()
+    pass_screen = _pass_screen() if started else []
     brief_job = _start(workers, _unsaved_brief, as_of) if live else None
-    screen_job = _start(workers, _live_screen) if _screen_is_stale(newest) else None
+    screen_job = _start(workers, _live_screen) if not pass_screen and _screen_is_stale(newest) else None
     rows_first = [*_regime(as_of), *_baskets(), *_earnings(_latest_session()), *_paper()]
     brief = _finish(brief_job, _unsaved_brief, as_of) if live else _brief(as_of)
     meta = {"section": "meta", "as_of": brief["as_of"], "built_at": brief["built_at"],
             "bars_through": brief.get("bars_through"),
             "next_session": journal.next_trading_day(as_of).isoformat(), **book.marks_info()}
-    if started := _restart():   # the restarted book: one swing book, three passes a day (paper/restart.py)
+    if started:   # the restarted book: one swing book, three passes a day (journal/paper/book.json)
         meta |= {"design": started.get("design"), "book_started": started.get("started"), "book_capital": started.get("capital")}
     pairs = _live_pairs(brief, as_of)
     meta["factor_live"] = pairs is not brief
-    return [meta, *_factors(pairs), *_flows(brief), *_screen(newest, screen_job), *rows_first, *_routine(), *_portfolio()]
+    screen_rows = pass_screen or _screen(newest, screen_job)
+    return [meta, *_factors(pairs), *_flows(brief), *screen_rows, *rows_first, *_routine(), *_portfolio()]
 
 
 def _restart() -> dict | None:
@@ -392,10 +396,6 @@ def _paper() -> list[dict]:
             rows.append({"section": "paper_test", **learn.main_test(verdicts)})
         except Exception as e:
             logging.getLogger(__name__).warning("paper_test_failed error=%r", e)
-    try:
-        rows += [{"section": "paper_pnl", **r} for r in book.pnl_by_session()]
-    except Exception as e:
-        logging.getLogger(__name__).warning("paper_pnl_failed error=%r", e)
     if not any(r["section"] == "paper" for r in rows) and not _restart():
         return rows
     fills = sorted((book.ROOT / "fills").glob("*.json"))

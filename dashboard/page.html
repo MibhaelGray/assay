@@ -29,7 +29,6 @@
   .fr-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--cds-gap-md); padding: var(--cds-pad-sm) 0 var(--cds-pad-md); }
   .fr-detail .fr-wide { grid-column: 1 / -1; }
   .fr-detail p { margin: 0; }
-  .fr-inlist { margin: var(--cds-gap-xs) 0 0; padding-left: 1.1rem; font-size: var(--cds-font-size-caption); color: var(--fr-muted); }
   .fr-nw, .fr-nw b { white-space: nowrap; }
   .fr-tabsep { flex: none; width: 1px; margin: .45rem .2rem; background: var(--fr-line); }
   .fr-rtchip { background: none; cursor: pointer; font: inherit; font-size: var(--cds-font-size-caption); }
@@ -136,8 +135,6 @@
   .fr-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); list-style: none; margin: 0; padding: 0; font-size: var(--cds-font-size-caption); color: var(--fr-muted); }
   .fr-legend li { display: inline-flex; gap: var(--cds-gap-xs); align-items: center; }
   .fr-legend .fr-dot { margin: 0; }
-  .fr-sw { width: .75rem; height: .75rem; border-radius: 2px; display: inline-block; background: var(--cds-chart-muted); }
-  .fr-sw.is-line { height: 2px; }
 
   /* Rows with a name, a zero-centered bar and a value: basket movers and the factor board. */
   .fr-bars { display: grid; }
@@ -222,10 +219,6 @@
   .fr-chbar form { display: flex; gap: var(--cds-gap-xs); }
   .fr-chbar input[type=text] { font: inherit; font-size: var(--cds-font-size-body); width: 9rem; color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--fr-line); border-radius: 6px; padding: .3rem .5rem; text-transform: uppercase; }
   .fr-chbar label { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); color: var(--fr-muted); }
-  .fr-subtabs { display: flex; gap: .25rem; margin: 0 0 .9rem; border-bottom: 1px solid var(--fr-line); overflow-x: auto; scrollbar-width: none; }
-  .fr-subtabs button { background: none; border: 0; padding: .45rem .8rem; color: var(--fr-muted); cursor: pointer; white-space: nowrap; font-weight: var(--cds-font-weight-medium); }
-  .fr-subtabs button:hover { color: var(--color-fg); }
-  .fr-subtabs button[aria-current=page] { color: var(--color-fg); box-shadow: inset 0 -2px 0 var(--color-fg); }
   .fr-seg { display: inline-flex; border: 1px solid var(--fr-line); border-radius: 6px; padding: 2px; }
   .fr-seg button { background: none; border: 0; border-radius: 4px; padding: .15rem .55rem; cursor: pointer; color: var(--fr-muted); font-size: var(--cds-font-size-caption); }
   .fr-seg button[aria-pressed=true] { background: var(--color-fg); color: var(--color-bg); }
@@ -267,7 +260,6 @@
 
   .fr-routine td { vertical-align: top; }
   .fr-routine .fr-rt-detail { display: block; margin-top: 2px; font-size: var(--cds-font-size-caption); color: var(--fr-muted); max-width: 26rem; }
-  .fr-routine .fr-rt-who { font-size: var(--cds-font-size-caption); color: var(--fr-muted); }
   .fr-routine tr.is-now td { box-shadow: inset 0 1px 0 var(--color-fg); }
   /* Portfolio page: summary strip, help hovers, sortable headers, exposure bars. */
   .fr-pfstrip { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
@@ -693,7 +685,6 @@
   const day = (s, f) => s ? d3.utcFormat(f || '%b %-d')(new Date(`${s}T00:00:00Z`)) : '—';
   const human = (s) => { const t = String(s || '').replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
   const etTime = (t, withDay) => t ? `${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', ...(withDay ? { weekday: 'short', month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' }).format(new Date(t))} CT` : '—';
-  const nyToCt = (c) => { const m = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(c || ''); if (!m) return c; const h = (Number(m[1]) % 12 + (m[3] === 'PM' ? 12 : 0) + 23) % 24; return `${h % 12 || 12}:${m[2]} ${h >= 12 ? 'PM' : 'AM'}`; };
   const fmtUsd = (v) => { if (v == null) return '—'; const a = Math.abs(v); const s = a >= 1e9 ? `$${d3.format('.1f')(a / 1e9)}B` : a >= 1e6 ? `$${d3.format('.0f')(a / 1e6)}M` : `$${d3.format(',.0f')(a)}`; return `${v < 0 ? '−' : ''}${s}`; };
   const failed = () => h('div', 'fr-failed', 'Failed to load');
   const fmtPnl = (v) => v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}$${d3.format(',.0f')(Math.abs(v))}`;
@@ -794,7 +785,7 @@
     fn: (market) => market.filter((r) => r.section === 'earnings') });
   dash.calc('mkt_paper', { inputs: ['market'], title: 'Paper trades', description: 'Every paper trade on the IBKR paper account: plan, state, result after commissions and the difference from the daily-bar model.',
     fn: (market) => market.filter((r) => r.section === 'paper' && (r.book || 'swing') === 'swing').sort((a, b) => b.entry_date.localeCompare(a.entry_date) || a.id.localeCompare(b.id)) });
-  dash.calc('mkt_paper_all', { inputs: ['market'], title: 'Paper trades, every book', description: 'Every paper trade of every book: the $1M swing book and the $25k book that trades the same verdicts at its own size.',
+  dash.calc('mkt_paper_all', { inputs: ['market'], title: 'Paper trades, every book', description: 'Every paper trade across the swing book.',
     fn: (market) => market.filter((r) => r.section === 'paper').sort((a, b) => b.entry_date.localeCompare(a.entry_date) || a.id.localeCompare(b.id)) });
   dash.calc('mkt_paper_proposals', { inputs: ['market'], title: 'Research verdicts', description: 'Every candidate the research pass judged for the swing book: take or pass, conviction, reasoning, and the result of its own plan on daily bars.',
     fn: (market) => market.filter((r) => r.section === 'paper_proposal').sort((a, b) => b.session.localeCompare(a.session) || (a.rank || 1e6) - (b.rank || 1e6) || a.id.localeCompare(b.id)) });
@@ -1795,7 +1786,6 @@
       block('Plan result', r.plan_bps != null ? `${fmtBp(r.plan_bps)} · ${r.plan_note}${r.plan_mature === false && r.plan_due ? ` (enters settled averages after ${day(r.plan_due, '%a %b %-d')})` : ''}` : r.plan_so_far_bps != null ? `${fmtBp(r.plan_so_far_bps)} so far` : 'Not started'),
       block('From', r.source));
     if (r.trade_id) box.append(block('Paper trade', `${r.trade_id} · ${human(r.state)}${r.paper_bps != null ? ` · ${fmtBp(r.paper_bps)} after commissions` : ''}${r.exit_reason ? ` · ${r.exit_reason}` : ''}`));
-    if (r.preopen) box.append(block('Before the open', `${r.preopen.decision === 'stand_down' ? 'Stood down' : 'Stands'}: ${r.preopen.reason}`, true));
     if (r.why) box.append(block('What the screen saw', r.why, true));
     STEPS.forEach(([k, label]) => { if (r.reasoning && r.reasoning[k]) box.append(block(label, r.reasoning[k], true)); });
     if (r.hedge_why) box.append(block('Why this hedge', r.hedge_why, true));
@@ -1805,21 +1795,6 @@
     return dt;
   };
   const twoLine = (cls, top, sub) => { const td = h('td', cls, top); if (sub) td.append(h('small', 'fr-cellsub', sub)); return td; };
-  const paperTable = (el, cols, rows, makeRow, detail = paperDetail) => {
-    const table = h('table', 'fr-table'); const hr = h('tr');
-    cols.forEach(([t, c]) => { const th = h('th', c || null, t); th.scope = 'col'; hr.append(th); });
-    const thead = h('thead'); thead.append(hr); const tbody = h('tbody');
-    rows.forEach((r) => {
-      const open = paperUi.open.has(r.id);
-      const tr = h('tr', `is-row${open ? ' is-open' : ''}`);
-      tr.dataset.trade = r.id;
-      makeRow(tr, r, open);
-      tr.addEventListener('click', () => { if (open) paperUi.open.delete(r.id); else paperUi.open.add(r.id); drawPaperTables(); });
-      tbody.append(tr);
-      if (open) tbody.append(detail(r, cols.length));
-    });
-    table.append(thead, tbody); el.replaceChildren(table);
-  };
   const PASS_ORDER = { night: 1, late: 2, late2: 3, late3: 4, late4: 5, morning: 6, midday: 7 };
   const passKeyOf = (r) => `${r.session}|${r.pass || ''}`;
   const passLabelOf = (r) => `${day(r.session, '%a %b %-d')}${PASS_NAME[r.pass] ? ` · ${PASS_NAME[r.pass]}` : ''}`;

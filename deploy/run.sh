@@ -167,13 +167,11 @@ case "$1" in
       echo "data/ backup to iCloud Drive failed; tomorrow's run tries again" >&2
     uv run fr earnings || echo "earnings dates failed; keeping the last pull" >&2
     uv run fr brief
-    uv run fr gaps || echo "earnings gap table failed; keeping the last one" >&2
-    uv run fr scan || echo "stock scan failed; run it by hand tonight" >&2
     uv run fr screen || echo "screen failed; run it by hand tonight" >&2
     # The verdict table (paper/dataset.py): every verdict with its outcome so far, rebuilt from the journal.
     uv run fr paper dataset || echo "verdict table failed; tomorrow's run rebuilds it" >&2
     written=()
-    for d in journal/briefs journal/scans journal/screens journal/paper journal/research journal/dataset journal/archive journal/reference/earnings.json journal/reference/earnings_gaps.json; do [ -e "$d" ] && written+=("$d"); done
+    for d in journal/briefs journal/screens journal/paper journal/research journal/dataset journal/archive journal/reference/earnings.json; do [ -e "$d" ] && written+=("$d"); done
     git add -- "${written[@]}"
     git diff --cached --quiet -- "${written[@]}" ||
       git commit --quiet -m "Journal $(TZ=America/New_York date +%F): brief, screen and paper book" -- "${written[@]}"

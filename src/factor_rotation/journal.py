@@ -10,7 +10,7 @@ vocabulary of a proposal), what counts as a tradable symbol, and the helpers tha
 import json
 import os
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 

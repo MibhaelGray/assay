@@ -27,7 +27,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from . import storage
-from .config import NY
+from .config import CT, NY
 
 STATE = Path("data/watch.json")
 REPEAT = timedelta(hours=3)
@@ -86,6 +86,17 @@ def telegram_chats() -> list[str]:
     return [f"{i} ({n})" for i, n in chats.items()]
 
 
+def mac_notify(title: str, text: str) -> None:
+    """Show a macOS notification (best effort; no-op off macOS)."""
+    if sys.platform != "darwin":
+        return
+    script = 'on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run'
+    try:
+        subprocess.run(["osascript", "-e", script, text[:240], title], capture_output=True, timeout=10)
+    except Exception:
+        pass
+
+
 def send(title: str, text: str) -> bool:
     """Push to ntfy and Telegram, whichever are set up, and raise a Mac notification. True if any phone push went out."""
     sent = telegram(title, text)
@@ -99,12 +110,7 @@ def send(title: str, text: str) -> bool:
                 sent = 200 <= r.status < 300 or sent
         except Exception as e:
             print(f"ntfy push failed: {e!r}", file=sys.stderr)
-    if sys.platform == "darwin":
-        script = 'on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run'
-        try:
-            subprocess.run(["osascript", "-e", script, text[:240], title], capture_output=True, timeout=10)
-        except Exception:
-            pass
+    mac_notify(title, text)
     return sent
 
 
@@ -260,7 +266,7 @@ def missing_passes(now: datetime, trading=None) -> list[tuple[str, str, str]]:
             if _pass_recorded(kind, day, trading):
                 continue
             mine = [d for p, at, d in logs if p == kind and begin - timedelta(minutes=10) <= at <= begin + timedelta(hours=3)]
-            when = begin.astimezone(_ct()).strftime("%-I:%M %p CT")
+            when = begin.astimezone(CT).strftime("%-I:%M %p CT")
             if any(d.get("ok") for d in mine):
                 continue
             if not mine:
@@ -310,7 +316,7 @@ def missing_close(now: datetime, trading=None) -> list[tuple[str, str, str]]:
     if ok:
         return []
     # If the book has no open or closing trades AND exits file isn't there, still alert because paper-close should always write exits/<today>.json.
-    when_ct = close_dt.astimezone(_ct()).strftime("%-I:%M %p CT")
+    when_ct = close_dt.astimezone(CT).strftime("%-I:%M %p CT")
     return [(f"close:{today}", "Paper close missed or failed",
              f"Today's close job (market closes {when_ct}) has not completed cleanly: {why}. Check ~/Library/Logs/factor-rotation/paper-close.log.")]
 
@@ -356,11 +362,6 @@ def stuck_closing(now: datetime, trading=None) -> list[tuple[str, str, str]]:
         return []
     return [(f"closing:stuck:{today}:{','.join(sorted(stuck))}", "Trades stuck closing",
              f"{len(stuck)} trade(s) still have unexited shares in closing state. Check paper-enter.log and fr paper report.")]
-
-
-def _ct():
-    from .config import CT
-    return CT
 
 
 def refused_quotes(now: datetime) -> list[tuple[str, str, str]]:

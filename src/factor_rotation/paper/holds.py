@@ -167,16 +167,6 @@ def _path(p: dict, px: dict, settled, trade: dict | None = None,
     return held, stopped, source
 
 
-def _stopped(path: list[float], stop_pct: float | None) -> list[float]:
-    """The path with a close-only stop applied: from the close that is past the stop, the result stays there."""
-    out, hit = [], None
-    for v in path:
-        if hit is None and stop_pct is not None and v / 100 <= stop_pct:
-            hit = v
-        out.append(v if hit is None else hit)
-    return out
-
-
 def rows() -> list[dict]:
     """One row per idea that could be traded as written: who it was, fill status, and its two paths."""
     props = {p["id"]: p for p in proposals.every()}

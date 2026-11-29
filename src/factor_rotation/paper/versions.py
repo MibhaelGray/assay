@@ -41,7 +41,7 @@ VERSIONS = (
 PARTS = {
     "skill": [".claude/skills/swing-pass"],            # the judge's instructions and the research agents' brief
     "prompts": ["deploy/passes"],                      # what each headless pass is started with
-    "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/scan.py", "src/factor_rotation/universe.py",
+    "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/universe.py",
                "src/factor_rotation/index_stocks.json", "src/factor_rotation/foreign_stocks.json",
                "src/factor_rotation/smallmid_stocks.json",
                "src/factor_rotation/paper/packets.py"],

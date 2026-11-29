@@ -243,7 +243,7 @@ def table(rows: list[dict] | None = None) -> dict:
             if ic is not None:
                 ics.append(ic)
                 ideas += len(pairs)
-        sd = (sum((v - mean(ics)) ** 2 for v in ics) / (len(ics) - 1)) ** 0.5 if len(ics) > 2 else 0
+        sd = learn._sample_sd(ics) if len(ics) > 2 else None
         out[f] = {"nights": len(ics), "ideas": ideas, "ic": round(mean(ics), 3) if ics else None,
                   "t": round(mean(ics) / (sd / len(ics) ** 0.5), 2) if sd else None}
     return {"recorded_nights": len(list((proposals.root() / "side").glob("*.json"))), "scored_nights": len(nights),

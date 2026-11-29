@@ -65,8 +65,6 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--port", type=int, default=8765)
 
     sub.add_parser("earnings", help="refresh the earnings dates for the radar, from Yahoo Finance")
-    sub.add_parser("gaps", help="rebuild the table of what stocks did after earnings gaps")
-    sub.add_parser("scan", help="list tonight's stock and basket candidates")
     c = sub.add_parser("caps", help="refresh the market value of every stock in the universe, about monthly (caps.py)")
     c.add_argument("--past", action="store_true", help="instead, look up the value on its own day of every stock verdict recorded without one")
     c = sub.add_parser("smallmid", help="rebuild the small/mid tier of the universe (smallmid.py); shows what would change")
@@ -176,13 +174,6 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "serve":
         from . import serve
         serve.run(a.port)
-    elif a.cmd == "gaps":
-        from .analytics import earnings_gaps
-        df = earnings_gaps.events()
-        rows = earnings_gaps.table(df)
-        earnings_gaps.PATH.write_text(json.dumps({"events": len(df), "from": str(df["session"].min().date()),
-                                                  "to": str(df["session"].max().date()), "rows": rows}, indent=1) + "\n")
-        print(f"{earnings_gaps.PATH}  events={len(df)}")
     elif a.cmd == "pass":
         from . import passes
         out = passes.run(a.name, a.shadow)
@@ -233,11 +224,6 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(f"fr caps refused: {e}")
         print(caps.write(doc))
         print(json.dumps(change))
-    elif a.cmd == "scan":
-        from . import scan
-        path, payload = scan.write()
-        print(f"{path}  tonight={len(payload['reports']['tonight'])} traded={len(payload['reports']['traded_today'])} "
-              f"settled={payload['bars_settled']}")
     elif a.cmd == "screen":
         from . import screen
         try:
@@ -307,16 +293,12 @@ def _notify(job: str, warnings: list[str]) -> None:
     log. Best effort: a notification that can't be shown changes nothing."""
     for w in warnings:
         print(f"  ! {w}")
-    if not warnings or sys.platform != "darwin":
+    if not warnings:
         return
-    import subprocess
+    from . import watch
 
     text = warnings[0] if len(warnings) == 1 else f"{len(warnings)} warnings. First: {warnings[0]}"
-    script = 'on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run'
-    try:
-        subprocess.run(["osascript", "-e", script, text[:240], f"Paper {job}"], capture_output=True, timeout=10)
-    except Exception:
-        pass
+    watch.mac_notify(f"Paper {job}", text)
 
 
 def _keep_depth(session: str) -> None:

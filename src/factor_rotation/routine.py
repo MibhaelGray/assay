@@ -21,7 +21,7 @@ STEPS = [
     ("paper-close", time(15, 41), "Paper close", "Enforces stops and time limits; exits go as market-on-close orders.", "job", "session", 20),
     ("paper-sync", time(16, 20), "Paper sync", "Pulls the day's fills, positions and account value.", "job", "session", 20),
     ("bars", time(16, 30), "Bars", "Five years of daily prices for every name.", "job", "session", 30),
-    ("nightly", time(19, 0), "Nightly job", "Brief, earnings dates, scan and screen.", "job", "session", 60),
+    ("nightly", time(19, 0), "Nightly job", "Brief, earnings dates and screen.", "job", "session", 60),
     ("pass-night", time(20, 30), "Night pass", "Judges the after-hours screen and records take or pass for the next session.", "research", "eve", 120),
 ]
 

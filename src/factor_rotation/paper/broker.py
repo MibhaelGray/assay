@@ -126,7 +126,7 @@ class IBPaper:
         log.info("paper_connected port=%s account=%s readonly=%s", self.s.port, self.s.account, self.readonly)
         return self
 
-    async def __aexit__(self, *exc):
+    async def __aexit__(self, *_):
         if self.ib:
             self.ib.disconnect()
 
@@ -217,20 +217,6 @@ class IBPaper:
                         "time": f.time.isoformat() if f.time else None, "exec_id": e.execId})
         return out
 
-    async def orders(self) -> list[dict]:
-        """Today's orders on the paper account with their latest status, finished and still working. The
-        gateway keeps no reason for a cancelled order, only that it was cancelled."""
-        done = await _answer(self.ib.reqCompletedOrdersAsync(False), "completed orders")
-        live = await _answer(self.ib.reqAllOpenOrdersAsync(), "open orders")
-        out = {}
-        for t in [*done, *live]:  # a working order's status wins over a finished one with the same ref and side
-            key = unref(t.order.orderRef)
-            if not key or (t.order.account and t.order.account != self.s.account):
-                continue
-            out[(*key, t.order.action)] = {"trade_id": key[0], "symbol": key[1], "action": t.order.action,
-                                           "shares": float(t.order.totalQuantity), "status": t.orderStatus.status}
-        return list(out.values())
-
     async def positions(self) -> dict[str, float]:
         return {p.contract.symbol: float(p.position) for p in self.ib.positions(self.s.account) if p.position}
 
@@ -270,7 +256,7 @@ class DryRun:
     async def __aenter__(self):
         return self
 
-    async def __aexit__(self, *exc):
+    async def __aexit__(self, *_):
         return None
 
     async def place(self, orders: list[dict]) -> list[dict]:
@@ -282,9 +268,6 @@ class DryRun:
         return 0
 
     async def fills(self) -> list[dict]:
-        return []
-
-    async def orders(self) -> list[dict]:
         return []
 
     async def positions(self) -> dict[str, float]:

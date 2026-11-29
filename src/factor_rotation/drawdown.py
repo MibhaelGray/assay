@@ -50,7 +50,8 @@ def status(book_: str, value: float | None = None) -> dict:
     restart = _restarts().get(book_)
     since = date.fromisoformat(restart["at"][:10]) if restart else None
     peak = restart["value"] if restart else capital
-    for r in book.pnl_by_session(portfolio.fills(book_)) if portfolio.fills(book_) else []:
+    fs = portfolio.fills(book_)
+    for r in book.pnl_by_session(fs) if fs else []:
         if since is None or date.fromisoformat(r["date"]) > since:
             peak = max(peak, capital + r["pnl"])
     peak = max(peak, value)

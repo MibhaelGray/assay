@@ -4,15 +4,15 @@
 """
 
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from unittest import mock
 
 import pandas as pd
 
 from factor_rotation.config import NY
-from factor_rotation.paper import entries, holds, learn, proposals
+from factor_rotation.paper import entries, holds, learn
 
-from test_paper_book import DAY, Case, fill, frame, pair
+from test_paper_book import Case, fill, pair
 
 
 def _intraday(symbol: str, day: date, prices: list[tuple[int, int, float]]) -> pd.Series:

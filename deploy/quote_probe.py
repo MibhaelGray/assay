@@ -25,7 +25,8 @@ LOG = Path("data/quote-probe.log")
 async def forex(ib) -> str:
     from ib_async import Forex
     errors = []
-    on_error = lambda req_id, code, message, contract: errors.append(f"{code}: {message}")  # noqa: E731
+    def on_error(_req_id, code, message, _contract):
+        errors.append(f"{code}: {message}")
     ib.errorEvent += on_error
     c = Forex("EURUSD")
     await ib.qualifyContractsAsync(c)

@@ -163,8 +163,6 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(502, {"error": str(e)})
 
     def _portfolio_pnl(self, query: str):
-        from urllib.parse import parse_qs
-
         from . import portfolio
 
         try:

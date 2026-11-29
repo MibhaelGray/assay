@@ -179,8 +179,6 @@ def _day_ready(day: date, legs: list[str], close: dict, ix: dict | None, replay:
 
 def _outright_and_hedged_legs(p: dict) -> tuple[tuple[list[str], list[str]], tuple[list[str], list[str]] | None]:
     """(outright_legs, hedged_legs) for a proposal. Factor pairs have no separate hedge."""
-    from . import rules
-
     longs, shorts = list(p["long"]), list(p["short"])
     if p.get("kind") == "factor":
         return (longs, shorts), (longs, shorts)
@@ -249,9 +247,25 @@ def unfilled_reason(p: dict, entry_doc: dict | None) -> str:
     return "other"
 
 
+def _index_bars(px: pd.DataFrame) -> tuple[dict[str, pd.Series], dict[str, pd.Series]]:
+    """Pre-index daily bars into (close_by_sym, raw_close_by_sym) so _mark_outcome doesn't re-slice `px` per verdict."""
+    if px.empty:
+        return {}, {}
+    has_raw = "raw_close" in px.columns
+    close: dict[str, pd.Series] = {}
+    raw_close: dict[str, pd.Series] = {}
+    for s, g in px.groupby("symbol"):
+        indexed = g.assign(day=g["date"].dt.date).set_index("day")
+        close[s] = indexed["close"]
+        if has_raw:
+            raw_close[s] = indexed["raw_close"].dropna()
+    return close, raw_close
+
+
 def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date | None = None,
                   override_legs: tuple[list[str], list[str]] | None = None,
-                  override_plan: dict | None = None, marks: dict | None = None) -> dict | None:
+                  override_plan: dict | None = None, marks: dict | None = None,
+                  _indexed: tuple[dict[str, pd.Series], dict[str, pd.Series]] | None = None) -> dict | None:
     """The plan result of a verdict from one of the three daily passes: from each leg's price when the order job
     first acted on the pass (entries marks: the same moment for a take and a pass) to the close where its stop
     is hit or its time limit ends, before costs. A morning or midday verdict is already partway through its
@@ -282,12 +296,10 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     first = entries.first_session(p["pass"], session)
     days = ([session] if first != session else []) + journal.sessions_from(first, horizon)
     due = days[-1]
-    sub = px[px["symbol"].isin([*legs, "SPY"])]
-    close = {s: g.assign(day=g["date"].dt.date).set_index("day")["close"] for s, g in sub.groupby("symbol")}
-    raw_close = (
-        {s: g.assign(day=g["date"].dt.date).set_index("day")["raw_close"].dropna() for s, g in sub.groupby("symbol")}
-        if "raw_close" in sub.columns else {}
-    )
+    if _indexed is not None:
+        close, raw_close = _indexed
+    else:
+        close, raw_close = _index_bars(px[px["symbol"].isin([*legs, "SPY"])])
 
     def factor_on(sym: str, day: date) -> float:
         cs, rs = close.get(sym), raw_close.get(sym)
@@ -389,21 +401,22 @@ def outcomes() -> list[dict]:
     default_hedges = {h for p in props if (h := (p.get("signal") or {}).get("hedge"))}
     symbols = sorted({s for p in props for s in [*p["long"], *p["short"]]} | default_hedges | {"SPY"})
     px = bars.load(symbols)
+    indexed = _index_bars(px)
     ix = bars.load_intraday([s for s in symbols if s in set(intraday_symbols()) | default_hedges])
     out = []
     for p in props:
         plan = outright = hedged = def_plan_res = None
         if p["plan"] and (p["long"] or p["short"]) and not px.empty:
-            plan = _mark_outcome(p, px, ix)
+            plan = _mark_outcome(p, px, ix, _indexed=indexed)
             out_legs, hdg_legs = _outright_and_hedged_legs(p)
             own_legs = (list(p["long"]), list(p["short"]))
-            outright = plan if out_legs == own_legs else _mark_outcome(p, px, ix, override_legs=out_legs)
-            hedged = plan if hdg_legs == own_legs else (_mark_outcome(p, px, ix, override_legs=hdg_legs) if hdg_legs else None)
+            outright = plan if out_legs == own_legs else _mark_outcome(p, px, ix, override_legs=out_legs, _indexed=indexed)
+            hedged = plan if hdg_legs == own_legs else (_mark_outcome(p, px, ix, override_legs=hdg_legs, _indexed=indexed) if hdg_legs else None)
             def_legs, def_plan = _default_legs_and_plan(p)
             if def_legs == own_legs and def_plan == p["plan"]:
                 def_plan_res = plan
             else:
-                def_plan_res = _mark_outcome(p, px, ix, override_legs=def_legs, override_plan=def_plan)
+                def_plan_res = _mark_outcome(p, px, ix, override_legs=def_legs, override_plan=def_plan, _indexed=indexed)
         done = bool(plan) and plan["status"] in ("time", "stopped")
         out_done = bool(outright) and outright["status"] in ("time", "stopped")
         hdg_done = bool(hedged) and hedged["status"] in ("time", "stopped")
@@ -599,7 +612,7 @@ def _rank_summary(groups: list[tuple[str, list[tuple[dict, float]]]]) -> dict:
     for row in scored:
         by_session.setdefault(row["session"], []).append(row["ic"])
     session_ics = [mean(vs) for _, vs in sorted(by_session.items())]
-    sd = (sum((v - mean(session_ics)) ** 2 for v in session_ics) / (len(session_ics) - 1)) ** 0.5 if len(session_ics) > 2 else 0
+    sd = _sample_sd(session_ics) if len(session_ics) > 2 else None
     third = lambda r: min(2, (r["rank"] - 1) * 3 // r["ranked"])  # noqa: E731
     done = [item for _, items in groups for item in items]
     return {"finished": len(done), "nights": len(session_ics), "passes": len(scored), "nights_needed": RANK_NIGHTS,
@@ -632,6 +645,26 @@ def rank_table(rows: list[dict] | None = None) -> dict:
 
 def _default_settled(r: dict) -> bool:
     return r.get("default_plan_bps") is not None and r.get("default_plan_mature", True)
+
+
+def _mh_stratified(subset: list[dict], cost_bps: float) -> tuple[float | None, int, int, int]:
+    """Mantel-Haenszel harmonic-weighted take-minus-pass gap (after cost_bps) within (setup, direction) strata."""
+    strata: dict[tuple[str, str], tuple[list[float], list[float]]] = {}
+    for r in subset:
+        if r["verdict"] in ("take", "pass"):
+            bucket = strata.setdefault((r["setup"], r["direction"]), ([], []))
+            (bucket[0] if r["verdict"] == "take" else bucket[1]).append(float(r["default_plan_bps"]))
+    w_sum = num = 0.0
+    matched_strata = matched_t = matched_p = 0
+    for st, sp in strata.values():
+        if st and sp:
+            matched_strata += 1
+            matched_t += len(st)
+            matched_p += len(sp)
+            w = (len(st) * len(sp)) / (len(st) + len(sp))
+            w_sum += w
+            num += w * (mean(st) - mean(sp))
+    return (num / w_sum - cost_bps if w_sum > 0 else None), matched_strata, matched_t, matched_p
 
 
 def main_test(rows: list[dict] | None = None, cost_bps: float = EST_COST_BPS) -> dict:
@@ -677,39 +710,16 @@ def main_test(rows: list[dict] | None = None, cost_bps: float = EST_COST_BPS) ->
         if ts and ps:
             sess_gaps.append(mean(ts) - mean(ps) - cost_bps)
         # Within-session stratification by (setup, direction).
-        strata_s: dict[tuple[str, str], tuple[list[float], list[float]]] = {}
-        for r in grp:
-            bucket = strata_s.setdefault((r["setup"], r["direction"]), ([], []))
-            (bucket[0] if r["verdict"] == "take" else bucket[1]).append(float(r["default_plan_bps"]))
-        w_sum = num = 0.0
-        for st, sp in strata_s.values():
-            if st and sp:
-                w = (len(st) * len(sp)) / (len(st) + len(sp))
-                w_sum += w
-                num += w * (mean(st) - mean(sp))
-        if w_sum > 0:
-            sess_strat_gaps.append(num / w_sum - cost_bps)
+        mh_gap, _, _, _ = _mh_stratified(grp, cost_bps)
+        if mh_gap is not None:
+            sess_strat_gaps.append(mh_gap)
     session_clustered = _session_stat(sess_gaps)
 
     # Pooled stratification by (setup, direction) across all settled sessions (default plan, after costs).
-    pooled_strata: dict[tuple[str, str], tuple[list[float], list[float]]] = {}
-    for r in def_settled:
-        if r["verdict"] in ("take", "pass"):
-            bucket = pooled_strata.setdefault((r["setup"], r["direction"]), ([], []))
-            (bucket[0] if r["verdict"] == "take" else bucket[1]).append(float(r["default_plan_bps"]))
-    w_sum = num = 0.0
-    matched_strata = matched_t = matched_p = 0
-    for st, sp in pooled_strata.values():
-        if st and sp:
-            matched_strata += 1
-            matched_t += len(st)
-            matched_p += len(sp)
-            w = (len(st) * len(sp)) / (len(st) + len(sp))
-            w_sum += w
-            num += w * (mean(st) - mean(sp))
+    pooled_gap, matched_strata, matched_t, matched_p = _mh_stratified(def_settled, cost_bps)
     stratified = {
         "strata": matched_strata, "takes": matched_t, "passes": matched_p,
-        "mean_bps": round(num / w_sum - cost_bps, 1) if w_sum > 0 else None,
+        "mean_bps": round(pooled_gap, 1) if pooled_gap is not None else None,
         "session_clustered": _session_stat(sess_strat_gaps),
     }
 

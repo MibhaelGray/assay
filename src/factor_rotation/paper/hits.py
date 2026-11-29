@@ -34,7 +34,6 @@ from pathlib import Path
 from .. import bars, caps, journal
 from . import holds, learn, rules
 
-ROLES_NOTE = "decision: known when the screen was built; outcome: known only afterwards; key: ids and dates"
 NUMBERS = ("atr_pct", "rsi", "ret_1d", "ret_5d", "ret_20d", "vol_ratio", "dist20_atr", "trend", "tightness", "usd_volume",
            "overnight_move_atr", "live_move_atr")
 COLUMNS = [
@@ -130,6 +129,7 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
     if px is None:
         px = bars.load(sorted({s for d in docs for h in d["hits"] for s in [*h["long"], *h["short"]]} | {"SPY"}))
     by_day, seen = holds._table(px), {}
+    indexed = learn._index_bars(px)
     closes = caps._closes(px)
 
     def settled(day) -> bool:
@@ -147,7 +147,7 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
             res = path = None
             if h.get("plan") and (h["long"] or h["short"]) and not px.empty:
                 trade = {"session": d["session"], "pass": d["slot"], "long": h["long"], "short": h["short"], "plan": h["plan"]}
-                res = learn._mark_outcome(trade, px, None, marks=marks)
+                res = learn._mark_outcome(trade, px, None, marks=marks, _indexed=indexed)
                 path = holds._path(trade, by_day, settled, marks=marks)   # every hold, 1 to 10 sessions
             held, stopped = (path[0], path[1]) if path else ([], [])
             done = bool(res) and res["status"] in ("time", "stopped")

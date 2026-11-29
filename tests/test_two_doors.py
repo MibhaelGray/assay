@@ -13,8 +13,8 @@ import pandas as pd
 
 from factor_rotation import edgar, passes, screen
 from factor_rotation.config import NY
-from factor_rotation.paper import book, daily, entries, learn, proposals
-from test_paper_book import DAY, NEXT, Case, frame
+from factor_rotation.paper import daily, entries, learn, proposals
+from test_paper_book import DAY, Case, frame
 
 
 FORM4_BUY_XML = b"""<?xml version="1.0"?>
