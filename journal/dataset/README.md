@@ -1,6 +1,6 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-28T21:22-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-28T22:30-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
@@ -73,7 +73,13 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `scale` | decision | conviction scale: 1 before Conviction v2, 2 from v5 |
 | `rank` | decision | the judge's rank among the pass's verdicts |
 | `ranked` | decision | how many verdicts the pass ranked |
-| `legs` | decision | what the plan holds |
+| `legs` | decision | what the plan holds, as text |
+| `structure` | decision | pair (long and short legs), outright_long, outright_short, or none (no legs) |
+| `long_legs` | decision | tickers held long, space-separated |
+| `short_legs` | decision | tickers held short, space-separated |
+| `n_long` | decision | how many long legs |
+| `n_short` | decision | how many short legs |
+| `hedge_legs` | decision | in a pair, the legs on the other side from `direction` (the hedge); blank for an outright trade |
 | `custom` | decision | True when the judge changed the default legs or plan |
 | `horizon_days` | decision | planned hold, sessions |
 | `stop_pct` | decision | the plan's stop, percent loss on the spread |
@@ -120,3 +126,4 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `tag` | outcome | post-mortem tag: right_reason, right_luck, thesis_broke or noise |
 | `lesson` | outcome | post-mortem lesson |
 | `fills` | outcome | each leg as filled: side shares symbol entry -> exit |
+| `filled_structure` | outcome | the shape the book actually held: pair, outright_long or outright_short (a pair whose hedge never filled shows as outright); blank if nothing filled |

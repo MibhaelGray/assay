@@ -90,7 +90,13 @@ COLUMNS = [
     ("scale", "decision", "conviction scale: 1 before Conviction v2, 2 from v5"),
     ("rank", "decision", "the judge's rank among the pass's verdicts"),
     ("ranked", "decision", "how many verdicts the pass ranked"),
-    ("legs", "decision", "what the plan holds"),
+    ("legs", "decision", "what the plan holds, as text"),
+    ("structure", "decision", "pair (long and short legs), outright_long, outright_short, or none (no legs)"),
+    ("long_legs", "decision", "tickers held long, space-separated"),
+    ("short_legs", "decision", "tickers held short, space-separated"),
+    ("n_long", "decision", "how many long legs"),
+    ("n_short", "decision", "how many short legs"),
+    ("hedge_legs", "decision", "in a pair, the legs on the other side from `direction` (the hedge); blank for an outright trade"),
     ("custom", "decision", "True when the judge changed the default legs or plan"),
     ("horizon_days", "decision", "planned hold, sessions"),
     ("stop_pct", "decision", "the plan's stop, percent loss on the spread"),
@@ -139,6 +145,8 @@ COLUMNS = [
     ("tag", "outcome", "post-mortem tag: right_reason, right_luck, thesis_broke or noise"),
     ("lesson", "outcome", "post-mortem lesson"),
     ("fills", "outcome", "each leg as filled: side shares symbol entry -> exit"),
+    ("filled_structure", "outcome", "the shape the book actually held: pair, outright_long or outright_short (a pair whose "
+                                    "hedge never filled shows as outright); blank if nothing filled"),
 ]
 NAMES = [c for c, _, _ in COLUMNS]
 ROLE = {c: r for c, r, _ in COLUMNS}
@@ -195,6 +203,18 @@ class _Cache:
         return sum(len(a.get("report") or "") for run in doc.get("runs", []) for a in run.get("agents", []) if name in (a.get("names") or []))
 
 
+def structure(longs: list, shorts: list) -> str:
+    """pair, outright_long, outright_short or none."""
+    return "pair" if longs and shorts else "outright_long" if longs else "outright_short" if shorts else "none"
+
+
+def _legs(p: dict) -> dict:
+    longs, shorts = list(p.get("long") or []), list(p.get("short") or [])
+    hedge = (shorts if p.get("direction") == "long" else longs) if longs and shorts else []
+    return {"structure": structure(longs, shorts), "long_legs": " ".join(longs) or None, "short_legs": " ".join(shorts) or None,
+            "n_long": len(longs), "n_short": len(shorts), "hedge_legs": " ".join(hedge) or None}
+
+
 def rows() -> list[dict]:
     """Every verdict, oldest first, with its outcome so far."""
     props = {p["id"]: p for p in proposals.every()}
@@ -240,7 +260,7 @@ def rows() -> list[dict]:
             "hedge_weak": fit.get("weak"), "next_earnings": sig.get("next_earnings"),
             "decision": p["decision"], "verdict": o.get("verdict"), "conviction": p["conviction"], "p_win": p.get("p_win"),
             "scale": p.get("scale", 1), "rank": p.get("rank"), "ranked": p.get("ranked"), "legs": o.get("legs"),
-            "custom": o.get("custom"), "horizon_days": o.get("horizon_days"), "stop_pct": o.get("stop_pct"),
+            **_legs(p), "custom": o.get("custom"), "horizon_days": o.get("horizon_days"), "stop_pct": o.get("stop_pct"),
             "through_earnings": p.get("through_earnings"), "leg_corr": stats.get("corr_60d"), "leg_beta": stats.get("beta_60d"),
             "reasoning_recorded": bool(p.get("reasoning")),
             **cache.research(p["session"], p.get("recorded_at"), p["name"]),
@@ -259,6 +279,8 @@ def rows() -> list[dict]:
             "real_minus_replay_bps": (round(o["paper_bps"] - o["plan_bps"], 1)
                                       if o.get("paper_bps") is not None and o.get("plan_bps") is not None else None),
             "slippage_bps": r and r.get("slippage_bps"),
+            "filled_structure": (structure([h for h in t["held"] if h["side"] == "long"], [h for h in t["held"] if h["side"] == "short"])
+                                 if t and t.get("held") else None),
             "fills": "; ".join(f"{leg['side']} {leg['shares']} {leg['symbol']} {leg['entry']:g} -> {leg['last']:g}"
                                for leg in (r or {}).get("leg_detail") or []) or None,
         }

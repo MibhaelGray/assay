@@ -63,6 +63,17 @@ class Roles(unittest.TestCase):
             self.assertEqual(dataset.ROLE[c], "key", c)
 
 
+class Structure(unittest.TestCase):
+    def test_a_pair_names_its_hedge_and_an_outright_trade_has_none(self):
+        self.assertEqual(dataset._legs({"direction": "long", "long": ["CRWD"], "short": ["IGV"]}),
+                         {"structure": "pair", "long_legs": "CRWD", "short_legs": "IGV", "n_long": 1, "n_short": 1, "hedge_legs": "IGV"})
+        basket = dataset._legs({"direction": "short", "long": ["XLB"], "short": ["SHW", "ECL"]})
+        self.assertEqual((basket["structure"], basket["hedge_legs"], basket["short_legs"]), ("pair", "XLB", "SHW ECL"))
+        self.assertEqual(dataset._legs({"direction": "short", "long": [], "short": ["TGT"]})["structure"], "outright_short")
+        self.assertEqual(dataset._legs({"direction": "long", "long": ["LI"], "short": []})["hedge_legs"], None)
+        self.assertEqual(dataset._legs({"direction": "long", "long": [], "short": []})["structure"], "none")
+
+
 class StampAndTable(Pass):
     def test_every_verdict_and_the_pass_carry_the_version_and_fingerprint(self):
         self.screen("night", "AAA", "BBB")
