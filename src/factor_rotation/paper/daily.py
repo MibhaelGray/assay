@@ -131,6 +131,8 @@ def record(draft: dict, now: datetime | None = None) -> tuple[Path, dict, list[s
         p["tier"] = cap_tier(p["name"], p["kind"])
         # Its market value at the last nightly pull (caps.py), for cutting results by size. Never shown either.
         p["market_cap"] = caps.of(p["name"], p["kind"], cap_doc)
+        # The day that value was pulled: pulls are about monthly, so the table scales it to the verdict's own day.
+        p["market_cap_as_of"] = (cap_doc.get("caps", {}).get(p["name"]) or {}).get("as_of") if p["market_cap"] else None
         if p["name"] in {x["name"] for x in new}:
             raise ValueError(f"{p['name']} has two verdicts in this draft")
         new.append(p)

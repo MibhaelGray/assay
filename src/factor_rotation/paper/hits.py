@@ -31,7 +31,7 @@ import gzip
 import json
 from pathlib import Path
 
-from .. import bars, journal
+from .. import bars, caps, journal
 from . import holds, learn, rules
 
 ROLES_NOTE = "decision: known when the screen was built; outcome: known only afterwards; key: ids and dates"
@@ -59,7 +59,7 @@ COLUMNS = [
     ("list_size", "decision", "how many candidates that screen listed"),
     ("run", "decision", "passes in a row this name has hit on this setup and direction, 1 the first: keep 1 to count each move once"),
     ("tier", "decision", "universe tier: smallmid, etf_basket or large_mid"),
-    ("market_cap", "decision", "the stock's market value in dollars at the last (about monthly) pull; blank for funds, baskets and pairs"),
+    ("market_cap", "decision", "the stock's market value in dollars on the last session before the pass: the latest pull (about monthly, caps.py) scaled by the stock's price change since; blank for funds, baskets and pairs"),
     ("atr_pct", "decision", "average true range as a share of price"),
     ("rsi", "decision", "14-day RSI"),
     ("ret_1d", "decision", "return on the last session"),
@@ -130,6 +130,7 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
     if px is None:
         px = bars.load(sorted({s for d in docs for h in d["hits"] for s in [*h["long"], *h["short"]]} | {"SPY"}))
     by_day, seen = holds._table(px), {}
+    closes = caps._closes(px)
 
     def settled(day) -> bool:
         if day not in seen:
@@ -155,6 +156,9 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
                 "session": d["session"], "pass": d["slot"], "built_at": d.get("built_at"),
                 **{k: h.get(k) for k in ("name", "setup", "direction", "kind", "door", "route", "status", "rank", "score",
                                          "strength", "tier", "market_cap", "hedge", "why")},
+                # the value on the pass's own day: the pull is about monthly (caps.on_day)
+                "market_cap": (caps.on_day(h["market_cap"], h.get("market_cap_as_of"), d["session"], closes.get(h["name"]))
+                               if h.get("market_cap") else None),
                 "listed": h.get("status") == "listed", "hits": len(d["hits"]), "list_size": d.get("listed"), "run": now[key],
                 **{k: num.get(k) for k in NUMBERS},
                 "hedge_corr": fit.get("corr_60d"), "hedge_beta": fit.get("beta_60d"), "hedge_weak": fit.get("weak"),

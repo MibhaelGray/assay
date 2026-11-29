@@ -19,7 +19,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from .. import journal
+from .. import bars, caps, journal
 from ..config import NY
 from . import book, hits, learn, proposals, rules, spreads, versions
 
@@ -60,7 +60,8 @@ COLUMNS = [
     ("door_recorded", "decision", "True when the screen recorded door and route (from 2026-11-25); False when derived from the setup"),
     ("tier", "decision", "universe tier: smallmid ($600M to $3B, $25M a day; listed from 2026-11-29), etf_basket (fund, basket or factor pair) or large_mid (the rest)"),
     ("tier_recorded", "decision", "True when the tier was stamped as the verdict was recorded (from 2026-11-29); False when read from today's lists"),
-    ("market_cap", "decision", "the stock's market value in dollars at the last pull before the verdict, which is refreshed about monthly (caps.py; from 2026-11-29); blank for funds, baskets and pairs, and before then"),
+    ("market_cap", "decision", "the stock's market value in dollars on the last session before the verdict: the latest pull (about monthly, caps.py) scaled by the stock's price change since it was pulled; blank for funds, baskets, pairs and the judge's own ideas"),
+    ("market_cap_recorded", "decision", "True when the value was stamped as the verdict was recorded (from 2026-11-29); False when looked up afterwards (`fr caps --past`: also corrected for shares issued or bought back, where Yahoo keeps a history)"),
     ("screen_rank", "decision", "its place on that pass's screen list (#1 is the screen's top score)"),
     ("screen_size", "decision", "how many candidates the screen passed to the judge"),
     ("screen_score", "decision", "the screen's score"),
@@ -227,6 +228,15 @@ def _legs(p: dict) -> dict:
             "n_long": len(longs), "n_short": len(shorts), "hedge_legs": " ".join(hedge) or None}
 
 
+def _market_cap(p: dict, closes: dict, past: dict) -> dict:
+    """The stock's market value on the last session before its verdict, and whether it was stamped when recorded."""
+    if p.get("market_cap"):
+        return {"market_cap": caps.on_day(p["market_cap"], p.get("market_cap_as_of"), p["session"], closes.get(p["name"])),
+                "market_cap_recorded": True}
+    return {"market_cap": caps.past_of(p["name"], p["session"], past) if p.get("kind") == "stock" else None,
+            "market_cap_recorded": False}
+
+
 def rows() -> list[dict]:
     """Every verdict, oldest first, with its outcome so far."""
     props = {p["id"]: p for p in proposals.every()}
@@ -238,6 +248,11 @@ def rows() -> list[dict]:
     except Exception:  # noqa: BLE001  (an old journal with no book.json)
         capital = None
     cache = _Cache()
+    # Market values (caps.py): a stamped one is scaled from the day it was pulled to the verdict's own day; a verdict
+    # recorded without one reads the lookup `fr caps --past` made.
+    stocks = sorted({p["name"] for p in props.values() if p.get("market_cap")})
+    closes = caps._closes(bars.load(stocks)) if stocks else {}
+    past = caps.load_past()
     out = []
     for pid, p in props.items():
         o = outs.get(pid, {})
@@ -260,7 +275,8 @@ def rows() -> list[dict]:
             "agent_model": fp.get("agent_model"), "commit": fp.get("commit"),
             "name": p["name"], "kind": p["kind"], "direction": p["direction"], "setup": p["setup"],
             "door": o.get("door"), "route": o.get("route"), "door_recorded": bool(p.get("door") or sig.get("door")),
-            "tier": o.get("tier"), "tier_recorded": bool(o.get("tier_recorded")), "market_cap": o.get("market_cap"),
+            "tier": o.get("tier"), "tier_recorded": bool(o.get("tier_recorded")),
+            **_market_cap(p, closes, past),
             "screen_rank": _screen_rank(p.get("source")), "screen_size": len(screen.get("candidates") or []) or None,
             "screen_score": sig.get("score"),
             "setup_hits": (screen.get("hits_by_setup") or {}).get(p["setup"]),

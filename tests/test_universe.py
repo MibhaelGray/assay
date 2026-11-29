@@ -185,6 +185,38 @@ class MarketCaps(unittest.TestCase):
         self.assertEqual([caps.of("SPY", k, doc) for k in ("etf", "basket", "factor")], [None, None, None])
         self.assertIsNone(caps.of("ZZZ", "stock", doc))
 
+    BARS = [("2026-11-16", 50.0, 50.0), ("2026-11-17", 55.0, 55.0), ("2026-11-27", 100.0, 100.0)]
+
+    def test_a_value_is_scaled_to_the_day_before_the_verdict_by_the_price_change(self):
+        from factor_rotation import caps
+        self.assertEqual(caps.on_day(1000, "2026-11-29", "2026-11-18", self.BARS), 550)     # 55 then, 100 when pulled
+        self.assertEqual(caps.on_day(1000, "2026-11-29", "2026-11-30", self.BARS), 1000)
+        self.assertEqual(caps.on_day(1000, None, "2026-11-18", self.BARS), 1000)            # pull date unknown: as it is
+        self.assertEqual(caps.on_day(1000, "2026-11-29", "2026-11-18", None), 1000)
+
+    def test_a_split_between_the_two_days_is_not_a_price_change(self):
+        from factor_rotation import caps
+        # a 2-for-1 split on 11-20: the raw close halves, the adjusted close doesn't
+        split = [("2026-11-17", 50.0, 100.0), ("2026-11-27", 60.0, 60.0)]
+        self.assertEqual(caps.price_ratio(split, "2026-11-18", "2026-11-29"), (50.0 / 60.0, True))
+
+    def test_old_verdicts_are_looked_up_and_share_changes_are_counted(self):
+        import pandas as pd
+
+        from factor_rotation import caps
+        px = pd.DataFrame({"symbol": "AAA", "date": pd.to_datetime([b[0] for b in self.BARS]),
+                           "close": [b[1] for b in self.BARS], "raw_close": [b[2] for b in self.BARS]})
+        doc = {"caps": {"AAA": {"cap": 1000, "as_of": "2026-11-29"}}}
+        verdicts = [{"name": "AAA", "kind": "stock", "session": "2026-11-18"}, {"name": "AAA", "kind": "stock", "session": "2026-11-17"},
+                    {"name": "AAA", "kind": "stock", "session": "2026-11-30", "market_cap": 1000},     # stamped: not looked up
+                    {"name": "SPY", "kind": "etf", "session": "2026-11-18"}, {"name": "ZZZ", "kind": "stock", "session": "2026-11-18"}]
+        out, change = caps.build_past(verdicts, shares=lambda n, s, a: 0.9, px=px, doc=doc)
+        self.assertEqual(out["caps"], {"AAA": {"2026-11-17": 450, "2026-11-18": 495}})   # 10% fewer shares then
+        self.assertEqual((change["with_share_history"], change["not_in_the_pull"]), (1, ["ZZZ"]))
+        out, change = caps.build_past(verdicts, shares=lambda n, s, a: None, px=px, doc=doc)
+        self.assertEqual((out["caps"]["AAA"]["2026-11-18"], out["price_only"]), (550, ["AAA"]))
+        self.assertEqual(caps.past_of("AAA", "2026-11-18", out), 550)
+
 
 if __name__ == "__main__":
     unittest.main()

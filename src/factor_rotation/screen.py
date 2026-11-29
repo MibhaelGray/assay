@@ -300,6 +300,7 @@ def _every_hit(kept: list[dict], top: list[dict], rest: list[dict], in_book: dic
         door, route = route_of(c["setup"], c["kind"])
         row.update({"status": status, "rank": rank, "score": round(_score(c), 3), "door": door, "route": route,
                     "tier": cap_tier(c["name"], c["kind"]), "market_cap": caps.of(c["name"], c["kind"], cap_doc),
+                    "market_cap_as_of": (cap_doc.get("caps", {}).get(c["name"]) or {}).get("as_of") if c["kind"] == "stock" else None,
                     "long": sides[0] if sides else [], "short": sides[1] if sides else [],
                     "plan": rules.default_plan(c) if sides else None})
         for sym in [*row["long"], *row["short"]]:

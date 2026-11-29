@@ -1,6 +1,6 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-29T15:56-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-29T16:34-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
@@ -45,7 +45,8 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `door_recorded` | decision | True when the screen recorded door and route (from 2026-11-25); False when derived from the setup |
 | `tier` | decision | universe tier: smallmid ($600M to $3B, $25M a day; listed from 2026-11-29), etf_basket (fund, basket or factor pair) or large_mid (the rest) |
 | `tier_recorded` | decision | True when the tier was stamped as the verdict was recorded (from 2026-11-29); False when read from today's lists |
-| `market_cap` | decision | the stock's market value in dollars at the last pull before the verdict, which is refreshed about monthly (caps.py; from 2026-11-29); blank for funds, baskets and pairs, and before then |
+| `market_cap` | decision | the stock's market value in dollars on the last session before the verdict: the latest pull (about monthly, caps.py) scaled by the stock's price change since it was pulled; blank for funds, baskets, pairs and the judge's own ideas |
+| `market_cap_recorded` | decision | True when the value was stamped as the verdict was recorded (from 2026-11-29); False when looked up afterwards (`fr caps --past`: also corrected for shares issued or bought back, where Yahoo keeps a history) |
 | `screen_rank` | decision | its place on that pass's screen list (#1 is the screen's top score) |
 | `screen_size` | decision | how many candidates the screen passed to the judge |
 | `screen_score` | decision | the screen's score |

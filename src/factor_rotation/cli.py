@@ -67,7 +67,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("earnings", help="refresh the earnings dates for the radar, from Yahoo Finance")
     sub.add_parser("gaps", help="rebuild the table of what stocks did after earnings gaps")
     sub.add_parser("scan", help="list tonight's stock and basket candidates")
-    sub.add_parser("caps", help="refresh the market value of every stock in the universe, about monthly (caps.py)")
+    c = sub.add_parser("caps", help="refresh the market value of every stock in the universe, about monthly (caps.py)")
+    c.add_argument("--past", action="store_true", help="instead, look up the value on its own day of every stock verdict recorded without one")
     c = sub.add_parser("smallmid", help="rebuild the small/mid tier of the universe (smallmid.py); shows what would change")
     c.add_argument("--write", action="store_true", help="write smallmid_stocks.json and pull bar history for the names added")
     c = sub.add_parser("baskets", help="check: do the themed baskets' members move together beyond their hedge? (basket_check.py)")
@@ -222,6 +223,10 @@ def main(argv: list[str] | None = None) -> None:
             print("nothing written; --write writes the file")
     elif a.cmd == "caps":
         from . import caps
+        if a.past:
+            doc, change = caps.build_past()
+            print(caps.write_past(doc))
+            return print(json.dumps(change))
         try:
             doc, change = caps.build()
         except ValueError as e:
