@@ -40,6 +40,21 @@ whose answer matters whichever way it comes out, and something to build and lear
   no new trades, its exits still go out, and it stays paused until resumed by hand with
   `fr paper resume --book swing`.
 
+## How the system gets better
+
+Every verdict, taken or passed, is kept with what it was based on, so the record grows into a corpus: the data the
+system is improved from (the owner, 2026-11-28).
+
+- **Until then, the judge stays uninfluenced.** No pass reads the record, the scorecards, the lessons or the side
+  facts. That is what makes the corpus worth learning from: every verdict tests the research on its own.
+- **The owner decides when to influence it, and how, from the corpus.** A change to the judge (its prompt or skill,
+  the screen, the models, the data it sees, the sizing) is made on purpose, never by results leaking in.
+- **Each change is a new version of the system.** It is dated, written here, and measured against the version
+  before it, so the record can show whether the change helped.
+
+That is the flywheel: the corpus shows what works, the owner changes the system, and the new version builds its own
+record.
+
 ## How it is built
 
 **Technical signals find the candidates; AI research decides; code trades.** There is one book, the swing book:
