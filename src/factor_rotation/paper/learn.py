@@ -35,6 +35,12 @@ LESSONS = "lessons.md"
 EST_COST_BPS = 25.0           # transparent round-trip cost assumption (spread + commissions) for plan tests
 UNINFLUENCED_FROM = "2026-11-26"  # first session where the judge ran without lessons.md / fr paper learn
 CONVICTION_V2_FROM = "2026-11-30" # first session on scale 2 (redefined 4/5 conviction + required p_win)
+# The owner, 2026-11-28: count replays of what the book could have traded, never of what the market wouldn't let it.
+# From v5 every verdict's spread is measured the same way, takes and passes alike (spreads.py), so from then on a
+# verdict marked not tradeable leaves the tests on both sides. Tradeability unknown (no look, a gateway fault) stays
+# in: a gateway fault is a trade we could have made. Before v5 only takes were ever checked, by their fills, so
+# dropping them alone would tilt the comparison: pre-v5 is scored as it was.
+TRADEABLE_FROM = CONVICTION_V2_FROM
 P_WIN_BINS = ((5, 39), (40, 49), (50, 59), (60, 69), (70, 95))   # fixed before any p_win was scored
 GATE_FOURS = 30               # settled scale-2 takes at conviction 4 or 5 before the sizing review
 MONITOR_TAKES = 30            # collapse monitor window (latest scale-2 takes)
@@ -366,9 +372,10 @@ def outcomes() -> list[dict]:
     (`default_plan_bps`) for apples-to-apples take-vs-pass testing, fill status / unfilled reason, its door/route,
     and for a take that was traded, the paper result after commissions."""
     from ..screen import route_of
-    from . import entries
+    from . import entries, spreads
 
     props = proposals.every()
+    spread_docs: dict[str, dict | None] = {}
     if not props:
         return []
     paper = {r["proposal_id"]: r for r in book.rows(book.MAIN) if r.get("proposal_id")}
@@ -414,6 +421,9 @@ def outcomes() -> list[dict]:
         reason = (r or {}).get("reason") or ""
         managed = "early exit" if reason.startswith(("review:", "midday check:")) else "extended" if (r or {}).get("extended") else None
         m = tags.get((r or {}).get("id"))
+        if p["session"] not in spread_docs:
+            spread_docs[p["session"]] = spreads.load(p["session"])
+        trade = spreads.verdict(p, spread_docs[p["session"]], fill_status, u_reason)
         out.append({
             "id": p["id"], "session": p["session"], "name": p["name"], "kind": p["kind"], "setup": p["setup"],
             "door": door, "route": route, "direction": p["direction"],
@@ -442,10 +452,30 @@ def outcomes() -> list[dict]:
             "hedged_mature": bool(hedged and hedged.get("mature")),
             "hedged_so_far_bps": hedged["bps"] if hedged and not hdg_done and "bps" in hedged else None,
             "fill_status": fill_status, "unfilled_reason": u_reason,
+            "tradeable": trade["tradeable"], "tradeable_source": trade["tradeable_source"],
             "trade_id": r and r["id"], "state": r and r["state"], "paper_bps": r["bps"] if r and r["state"] == "closed" else None,
             "exit_reason": reason or None, "managed": managed, "tag": m and m["tag"], "lesson": m and m["lesson"],
         })
     return out
+
+
+def _untradeable(r: dict) -> bool:
+    return (r.get("session") or "") >= TRADEABLE_FROM and r.get("tradeable") is False
+
+
+def scored(rows: list[dict]) -> list[dict]:
+    """The verdicts the tests count: all of them, but from TRADEABLE_FROM none the market wouldn't have let the
+    book enter (takes and passes alike)."""
+    return [r for r in rows if not _untradeable(r)]
+
+
+def tradeable_counts(rows: list[dict]) -> dict:
+    """From TRADEABLE_FROM: how many takes and passes left the tests as not tradeable, and how many are unknown."""
+    since = [r for r in rows if (r.get("session") or "") >= TRADEABLE_FROM and r.get("verdict") in ("take", "pass")]
+    count = lambda verdict, want: sum(r["verdict"] == verdict and r.get("tradeable") is want for r in since)  # noqa: E731
+    return {"from": TRADEABLE_FROM, "verdicts": len(since),
+            "dropped": {"takes": count("take", False), "passes": count("pass", False)},
+            "unknown": {"takes": count("take", None), "passes": count("pass", None)}}
 
 
 def _settled(r: dict) -> bool:
@@ -578,7 +608,7 @@ def rank_table(rows: list[dict] | None = None) -> dict:
     only once every priceable idea in it has reached its scheduled time limit (so early stop-outs don't score a pass
     before its surviving ideas finish). `so_far` scores every pass right now using final results for finished ideas
     and latest mark-to-market returns for open ones."""
-    rows = outcomes() if rows is None else rows
+    rows = scored(outcomes() if rows is None else rows)
     ranked = [r for r in rows if r.get("rank")]
     passes: dict[tuple, list[dict]] = {}
     for r in ranked:
@@ -612,7 +642,8 @@ def main_test(rows: list[dict] | None = None, cost_bps: float = EST_COST_BPS) ->
       - power: takes needed for 80% power at one-sided p < 0.05 given observed take/pass dispersion
       - execution: realized filled paper book vs unfilled takes broken out by reason
     """
-    rows = outcomes() if rows is None else rows
+    all_rows = outcomes() if rows is None else rows
+    rows = scored(all_rows)
     settled = [r for r in rows if _settled(r)]
     raw_t = [float(r["plan_bps"]) for r in settled if r["verdict"] == "take"]
     raw_p = [float(r["plan_bps"]) for r in settled if r["verdict"] == "pass"]
@@ -708,7 +739,7 @@ def main_test(rows: list[dict] | None = None, cost_bps: float = EST_COST_BPS) ->
              "takes_for_200bp": takes_200, "takes_for_100bp": takes_100, "verdict": verdict}
 
     # Execution breakdown: filled vs unfilled takes (execution leak diagnostic).
-    takes_all = [r for r in rows if r["verdict"] == "take"]
+    takes_all = [r for r in all_rows if r["verdict"] == "take"]   # execution counts every take, tradeable or not
     filled_all = [r for r in takes_all if r.get("fill_status") == "filled"]
     unfilled_all = [r for r in takes_all if r.get("fill_status") == "unfilled"]
     closed_paper = [float(r["paper_bps"]) for r in filled_all if r.get("paper_bps") is not None]
@@ -782,6 +813,7 @@ def main_test(rows: list[dict] | None = None, cost_bps: float = EST_COST_BPS) ->
         "execution": execution,
         "vs_spy": vs_spy,
         "regimes": regimes,
+        "tradeable": tradeable_counts(all_rows),
     }
 
 
@@ -812,7 +844,7 @@ def _p_score(rs: list[dict], key: str = "plan_bps") -> dict:
 def p_win_table(rows: list[dict] | None = None) -> dict:
     """Calibration and discrimination of scale-2 `p_win` on settled proposals (scored on `plan_bps > 0`,
     plus `takes_default` against `default_plan_bps > 0` for pooled ML target comparison)."""
-    rows = outcomes() if rows is None else rows
+    rows = scored(outcomes() if rows is None else rows)
     done = [r for r in rows if _v2(r) and _settled(r)]
     takes = [r for r in done if r["verdict"] == "take"]
     passes: dict[tuple, list[dict]] = {}
@@ -838,7 +870,7 @@ def p_win_table(rows: list[dict] | None = None) -> dict:
 def conviction_gate(rows: list[dict] | None = None) -> dict:
     """Pre-registered sizing review: once GATE_FOURS scale-2 takes at conviction 4+ settle, compare them with
     scale-2 3s (one difference per session that has both). If 4+ is not ahead, flatten `rules.CONVICTION_RISK`."""
-    rows = outcomes() if rows is None else rows
+    rows = scored(outcomes() if rows is None else rows)
     takes = [r for r in rows if r.get("scale") == 2 and r["verdict"] == "take" and _settled(r)]
     high, base = [r for r in takes if r["conviction"] >= 4], [r for r in takes if r["conviction"] == 3]
     diffs = []
@@ -904,7 +936,8 @@ def tables(rows: list[dict] | None = None) -> dict:
     door, route, setup, and hedged vs outright, plus `so_far` across all priced proposals (open and finished,
     marked to latest prices), the paper results of the trades taken, the trades the review managed against
     their original plans, and post-mortem tags."""
-    rows = outcomes() if rows is None else rows
+    all_rows = outcomes() if rows is None else rows
+    rows = scored(all_rows)
     done = [r for r in rows if _settled(r)]
     early_stopped = sum(r["plan_bps"] is not None and not _settled(r) for r in rows)
     live = [(r, v) for r in rows if (v := _current_bps(r)) is not None]
@@ -913,7 +946,7 @@ def tables(rows: list[dict] | None = None) -> dict:
     traded = [r for r in rows if r["paper_bps"] is not None]
     managed = [r for r in traded if r["managed"] and r["plan_bps"] is not None]
     return {
-        "proposals": len(rows), "finished": len(done), "early_stopped": early_stopped,
+        "proposals": len(all_rows), "finished": len(done), "early_stopped": early_stopped,
         "by_verdict": by(lambda r: r["verdict"]),
         "so_far": {"n": len(live),
                    "by_verdict": {k: _stat([v for r, v in live if r["verdict"] == k]) for k in sorted({r["verdict"] for r, _ in live})}},
@@ -925,9 +958,9 @@ def tables(rows: list[dict] | None = None) -> dict:
         },
         "p_win": p_win_table(rows),
         "conviction_gate": conviction_gate(rows),
-        "judge_monitor": judge_monitor(rows),
+        "judge_monitor": judge_monitor(all_rows),   # the judge's verdicts, not results: every one counts
         "rank": rank_table(rows),
-        "main_test": main_test(rows),
+        "main_test": main_test(all_rows),
         "by_door": {f"{door} · {verdict}": s for (door, verdict), s in by(lambda r: (r["door"], "take" if r["verdict"] == "take" else "not taken")).items()},
         "by_route": {f"{route} · {verdict}": s for (route, verdict), s in by(lambda r: (r["route"], "take" if r["verdict"] == "take" else "not taken")).items()},
         "so_far_by_route": {f"{route} · {verdict}": s for (route, verdict), s in by_live(lambda r: (r["route"], "take" if r["verdict"] == "take" else "not taken")).items()},
@@ -987,6 +1020,11 @@ def desk() -> str:
 def _main_test_lines(mt: dict) -> list[str]:
     """Plain-text rendering of main_test() for the owner report."""
     lines = ["", f"Main test (takes minus passes, settled, after {mt['cost_bps']:g} bp est. round-trip cost)"]
+    tr = mt.get("tradeable") or {}
+    if tr.get("verdicts"):
+        d, u = tr["dropped"], tr["unknown"]
+        lines.append(f"  {'Not tradeable (left out, from ' + tr['from'] + ')':<34} {d['takes']} takes, {d['passes']} passes"
+                     f"   (tradeability unknown, kept: {u['takes']} takes, {u['passes']} passes)")
     if mt["raw_gap_bps"] is None and mt["default_gap_bps"] is None:
         lines.append("  not enough settled takes and passes yet")
     else:

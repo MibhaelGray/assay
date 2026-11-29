@@ -114,6 +114,39 @@ class Tradeable(unittest.TestCase):
         self.assertIn("Read(**/paper/spreads/**)", passes.DISALLOWED)
 
 
+class ScoredOnlyIfTradeable(unittest.TestCase):
+    """learn.py from v5: a verdict the market wouldn't have let the book enter leaves the tests, takes and passes alike."""
+
+    @staticmethod
+    def row(i, session, verdict, bps, tradeable, fill=None):
+        return {"id": f"{session}-P{i:02d}", "session": session, "verdict": verdict, "plan_bps": bps, "default_plan_bps": bps,
+                "plan_mature": True, "default_plan_mature": True, "setup": "breakout", "direction": "long", "spy_bps": 0.0,
+                "fill_status": fill, "paper_bps": None, "tradeable": tradeable, "recorded_at": f"{session}T21:00:00-05:00"}
+
+    def rows(self):
+        from factor_rotation.paper import learn
+        v5, old = learn.TRADEABLE_FROM, "2026-11-20"
+        return [self.row(1, v5, "take", 900.0, False, "unfilled"), self.row(2, v5, "take", 100.0, True, "filled"),
+                self.row(3, v5, "take", 50.0, None, "unfilled"), self.row(4, v5, "pass", -800.0, False),
+                self.row(5, v5, "pass", 0.0, None), self.row(6, v5, "pass", 20.0, True),
+                self.row(7, old, "take", 700.0, False, "unfilled"), self.row(8, old, "pass", 10.0, None)]
+
+    def test_from_v5_untradeable_verdicts_leave_both_sides_and_unknowns_stay(self):
+        from factor_rotation.paper import learn
+        kept = {r["id"][-3:] for r in learn.scored(self.rows())}
+        self.assertEqual(kept, {"P02", "P03", "P05", "P06", "P07", "P08"})   # pre-v5 P07 stays: only takes were checked then
+        counts = learn.tradeable_counts(self.rows())
+        self.assertEqual((counts["dropped"], counts["unknown"]), ({"takes": 1, "passes": 1}, {"takes": 1, "passes": 1}))
+
+    def test_the_main_test_leaves_them_out_but_execution_still_counts_every_take(self):
+        from factor_rotation.paper import learn
+        mt = learn.main_test(self.rows(), cost_bps=0.0)
+        self.assertEqual((mt["n_takes"], mt["n_passes"]), (3, 3))
+        self.assertEqual(mt["execution"]["unfilled_takes"], 3)
+        self.assertEqual(mt["tradeable"]["dropped"], {"takes": 1, "passes": 1})
+        self.assertTrue(any("Not tradeable" in line for line in learn._main_test_lines(mt)))
+
+
 class StampAndTable(Pass):
     def test_the_spreads_are_taken_after_each_pass_and_again_at_835_for_a_night_pass(self):
         from factor_rotation.paper import book, entries
