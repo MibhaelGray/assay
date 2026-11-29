@@ -30,7 +30,11 @@ VERSIONS = (
     {"label": "v5", "from": "2026-11-30",
      "note": "Conviction v2 (scale 2): 4 and 5 redefined and sized 1.5x and 2x, p_win 5-95 required on every verdict. "
              "Judge Fable 5.2 at high effort; research agents Sonnet 5.5 at medium; uninfluenced (no lessons, no learn output). "
-             "The agent brief offers `fr quotes` (latest price and day's move for any symbols) as an option, not an instruction."},
+             "The agent brief offers `fr quotes` (latest price and day's move for any symbols) as an option, not an instruction. "
+             "The screen's universe gains a small/mid tier from the first v5 pass: about 200 operating companies worth $600M to $3B "
+             "trading $25M a day or more (smallmid.py), tagged `tier` on every verdict. Every verdict also carries the stock's "
+             "`market_cap` (caps.py), and every live screen saves all of its hits, listed or not, for scoring "
+             "(journal/screens/hits, paper/hits.py); neither is shown to a pass."},
 )
 
 # What each part of the fingerprint hashes, relative to the repository.
@@ -39,6 +43,7 @@ PARTS = {
     "prompts": ["deploy/passes"],                      # what each headless pass is started with
     "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/scan.py", "src/factor_rotation/universe.py",
                "src/factor_rotation/index_stocks.json", "src/factor_rotation/foreign_stocks.json",
+               "src/factor_rotation/smallmid_stocks.json",
                "src/factor_rotation/paper/packets.py"],
     "sizing": ["src/factor_rotation/paper/rules.py", "src/factor_rotation/paper/proposals.py"],
 }

@@ -67,6 +67,9 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("earnings", help="refresh the earnings dates for the radar, from Yahoo Finance")
     sub.add_parser("gaps", help="rebuild the table of what stocks did after earnings gaps")
     sub.add_parser("scan", help="list tonight's stock and basket candidates")
+    sub.add_parser("caps", help="refresh the market value of every stock in the universe, about monthly (caps.py)")
+    c = sub.add_parser("smallmid", help="rebuild the small/mid tier of the universe (smallmid.py); shows what would change")
+    c.add_argument("--write", action="store_true", help="write smallmid_stocks.json and pull bar history for the names added")
     c = sub.add_parser("baskets", help="check: do the themed baskets' members move together beyond their hedge? (basket_check.py)")
     c.add_argument("action", choices=["check"])
     c.add_argument("--json", action="store_true")
@@ -194,6 +197,37 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "baskets":
         from . import basket_check
         basket_check.main(a.json)
+    elif a.cmd == "smallmid":
+        from . import smallmid
+        doc, change = smallmid.build()
+        print(f"{change['names']} names from a pool of {change['pool']}; {len(change['added'])} added, {len(change['left'])} left")
+        if change["added"]:
+            print("added: " + " ".join(change["added"]))
+        for s, why in sorted(change["left"].items()):
+            print(f"left: {s} ({why})")
+        if a.write:
+            print(smallmid.write(doc))
+            if change["added"]:   # the screen needs their history tonight; the daily pull would only come tomorrow
+                print(json.dumps(bars.collect(change["added"], "5y")))
+            # Market values come from the same listing and are refreshed about as often (caps.py). The names just
+            # added are named here: the universe this process loaded doesn't have them yet.
+            from . import caps
+            try:
+                cap_doc, cap_change = caps.build(want=sorted({*caps.names(), *doc["stocks"]}))
+                print(caps.write(cap_doc))
+                print(json.dumps(cap_change))
+            except ValueError as e:
+                print(f"market values not refreshed: {e}; run `fr caps`")
+        else:
+            print("nothing written; --write writes the file")
+    elif a.cmd == "caps":
+        from . import caps
+        try:
+            doc, change = caps.build()
+        except ValueError as e:
+            sys.exit(f"fr caps refused: {e}")
+        print(caps.write(doc))
+        print(json.dumps(change))
     elif a.cmd == "scan":
         from . import scan
         path, payload = scan.write()

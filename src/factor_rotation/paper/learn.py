@@ -251,7 +251,7 @@ def unfilled_reason(p: dict, entry_doc: dict | None) -> str:
 
 def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date | None = None,
                   override_legs: tuple[list[str], list[str]] | None = None,
-                  override_plan: dict | None = None) -> dict | None:
+                  override_plan: dict | None = None, marks: dict | None = None) -> dict | None:
     """The plan result of a verdict from one of the three daily passes: from each leg's price when the order job
     first acted on the pass (entries marks: the same moment for a take and a pass) to the close where its stop
     is hit or its time limit ends, before costs. A morning or midday verdict is already partway through its
@@ -265,7 +265,9 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     from . import entries
 
     session = date.fromisoformat(p["session"])
-    m = entries.marks(session, p["pass"])
+    # `marks` stands in for the order job's prices: a screen hit that was never a verdict is scored from the
+    # screen's own live prices (paper/hits.py).
+    m = marks or entries.marks(session, p["pass"])
     if not m:
         return None
     longs, shorts = override_legs if override_legs is not None else (p["long"], p["short"])
@@ -372,6 +374,7 @@ def outcomes() -> list[dict]:
     (`default_plan_bps`) for apples-to-apples take-vs-pass testing, fill status / unfilled reason, its door/route,
     and for a take that was traded, the paper result after commissions."""
     from ..screen import route_of
+    from ..universe import cap_tier
     from . import entries, spreads
 
     props = proposals.every()
@@ -427,6 +430,9 @@ def outcomes() -> list[dict]:
         out.append({
             "id": p["id"], "session": p["session"], "name": p["name"], "kind": p["kind"], "setup": p["setup"],
             "door": door, "route": route, "direction": p["direction"],
+            # stamped when recorded from 2026-11-29; before that, where the name sits in today's lists
+            "tier": p.get("tier") or cap_tier(p["name"], p["kind"]), "tier_recorded": "tier" in p,
+            "market_cap": p.get("market_cap"),
             "source": p["source"], "pass": p.get("pass"), "verdict": _verdict(p), "decision": p["decision"],
             "conviction": p["conviction"], "p_win": p.get("p_win"), "scale": p.get("scale", 1),
             "judge": p.get("judge"), "custom": bool(plan) and def_plan_res is not plan, "reason": p["reason"],
@@ -964,6 +970,8 @@ def tables(rows: list[dict] | None = None) -> dict:
         "by_door": {f"{door} · {verdict}": s for (door, verdict), s in by(lambda r: (r["door"], "take" if r["verdict"] == "take" else "not taken")).items()},
         "by_route": {f"{route} · {verdict}": s for (route, verdict), s in by(lambda r: (r["route"], "take" if r["verdict"] == "take" else "not taken")).items()},
         "so_far_by_route": {f"{route} · {verdict}": s for (route, verdict), s in by_live(lambda r: (r["route"], "take" if r["verdict"] == "take" else "not taken")).items()},
+        "by_tier": {f"{tier} · {verdict}": s for (tier, verdict), s in by(lambda r: (r.get("tier") or "large_mid", "take" if r["verdict"] == "take" else "not taken")).items()},
+        "so_far_by_tier": {f"{tier} · {verdict}": s for (tier, verdict), s in by_live(lambda r: (r.get("tier") or "large_mid", "take" if r["verdict"] == "take" else "not taken")).items()},
         "by_mode": {"hedged": _mode_table(rows, "hedged"), "outright": _mode_table(rows, "outright")},
         "by_setup": {f"{setup} · {verdict}": s for (setup, verdict), s in by(lambda r: (r["setup"], "take" if r["verdict"] == "take" else "not taken")).items()},
         "paper": _stat([r["paper_bps"] for r in traded]),
@@ -1111,6 +1119,11 @@ def brief() -> str:
     lines += ["", "By route (settled)"] + ([_line(k, s) for k, s in t["by_route"].items()] or ["  nothing settled yet"])
     if t["so_far_by_route"]:
         lines += ["", "By route (all so far)"] + [_line(k, s) for k, s in t["so_far_by_route"].items()]
+    # The small/mid tier (universe.cap_tier, from 2026-11-29) is scored apart: its names move about twice as much
+    # a day and cost more to cross than the flat estimate the tests use, so it mustn't hide in the totals.
+    lines += ["", "By universe tier (settled, before costs)"] + ([_line(k, s) for k, s in t["by_tier"].items()] or ["  nothing settled yet"])
+    if t["so_far_by_tier"]:
+        lines += ["", "By universe tier (all so far)"] + [_line(k, s) for k, s in t["so_far_by_tier"].items()]
     by_sc = t.get("by_conviction_by_scale") or {}
     if len(by_sc) > 1 or "2" in by_sc:
         lines += ["", "By conviction (settled, separated by scale)"]

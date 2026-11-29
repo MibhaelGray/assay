@@ -229,6 +229,48 @@ class Shortlist(unittest.TestCase):
         self.assertEqual(len(top) + len(rest), len(ranked))
 
 
+class EveryHit(unittest.TestCase):
+    """screen._every_hit: every name that hit a setup, with where it ended up, for paper/hits.py."""
+
+    def hit(self, name, setup, strength=1.0, kind="stock", direction="long", **more):
+        return {"name": name, "kind": kind, "setup": setup, "direction": direction, "strength": strength, "why": "w",
+                "hedge": "SPY", "numbers": {"atr_pct": 0.02}, **more}
+
+    def test_each_hit_says_where_it_ended_up_and_carries_its_default_trade(self):
+        r = returns(SPY=(1, 0, 0.001))
+        cap = screen.CAP_BY_FAMILY["stretched"]
+        kept = [self.hit("HELD", "turn", 3), self.hit("SEEN", "turn", 2.5), self.hit("GONE", "turn", 2.4), self.hit("T1", "turn", 2)]
+        kept += [self.hit(f"S{i}", "stretched", 1 - i / 10, direction="short") for i in range(cap + 1)]
+        for c in kept:
+            c["score"] = screen._score(c)
+        book, again = {"HELD": "the book holds it"}, [{"name": "SEEN"}]
+        top, rest, _ = screen._shortlist([c for c in kept if c["name"] not in ("SEEN", "GONE")], r, book)
+        feats = {s: {"live": {"price": 10.0}} for s in ["SPY", "T1", *(f"S{i}" for i in range(cap + 1))]}
+        out = screen._every_hit(kept, top, rest, book, again, {"GONE": {}}, [self.hit("FOLD", "breakout")],
+                                [self.hit("RPT", "turn")], feats)
+        status = {h["name"]: h["status"] for h in out["hits"]}
+        self.assertEqual(status, {"HELD": "in_book", "SEEN": "judged_recently", "GONE": "overnight_spread", "T1": "listed",
+                                  **{f"S{i}": "listed" for i in range(cap)}, f"S{cap}": "setup_cap",
+                                  "FOLD": "in_basket", "RPT": "earnings_next_session"})
+        by = {h["name"]: h for h in out["hits"]}
+        self.assertEqual([by[n]["rank"] for n in ("HELD", "SEEN", "GONE", "T1", "FOLD")], [1, 2, 3, 4, None])
+        self.assertEqual((by["S0"]["long"], by["S0"]["short"]), (["SPY"], ["S0"]))      # the default trade, hedged
+        self.assertEqual(by["T1"]["plan"]["stop"], {"spread_pct": -3.0})                # and the default plan
+        self.assertIn(by["T1"]["tier"], ("large_mid", "smallmid"))
+        self.assertEqual(out["prices"]["SPY"], 10.0)
+        self.assertNotIn("HELD", out["prices"])                                         # no live price: left out, not guessed
+
+    def test_below_a_full_list_is_list_full(self):
+        r = returns(SPY=(1, 0, 0.001))
+        kept = [self.hit(f"N{i}", s, 3 - i / 100) for i, s in enumerate(s for s in list(screen.WEIGHTS) for _ in range(3))]
+        for c in kept:
+            c["score"] = screen._score(c)
+        top, rest, _ = screen._shortlist(kept, r, {})
+        out = screen._every_hit(kept, top, rest, {}, [], {}, [], [], {})
+        self.assertEqual(sum(h["status"] == "listed" for h in out["hits"]), screen.TOP)
+        self.assertIn("list_full", {h["status"] for h in out["hits"]})
+
+
 class BookNames(unittest.TestCase):
     def test_open_and_recently_closed_names(self):
         from datetime import date

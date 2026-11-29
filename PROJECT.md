@@ -61,8 +61,9 @@ record.
 $1,000,000 on the IBKR paper account, trades held 1 to 10 sessions. It is the closest to how Michael trades.
 
 - **Three full passes a day, each the same thing:** 7:30 PM CT (Sunday to Thursday, for the next session),
-  8:45 AM CT and 12:00 PM CT. Code screens the whole universe (about 1,240 names since 2026-11-18, when big
-  US-listed foreign companies such as TSMC were added) on the latest prices, whether after-hours, pre-market or
+  8:45 AM CT and 12:00 PM CT. Code screens the whole universe (about 1,440 names: big US-listed foreign companies such as TSMC were added on
+  2026-11-18, and a small/mid tier of about 200 companies worth $600M to $3B that trade $25M a day or more on
+  2026-11-28, live from the first v5 pass; every verdict is tagged with its tier so the tiers are scored apart) on the latest prices, whether after-hours, pre-market or
   the regular session, never the prior close. A research agent studies each shortlisted name. The judge gives
   every candidate a verdict, a conviction and a rank, adds up to three ideas of its own, and reviews every open
   trade. A second night pass (`late`) can be run by hand for names the night pass did not judge.

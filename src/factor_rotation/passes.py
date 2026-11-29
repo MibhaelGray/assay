@@ -52,6 +52,10 @@ DISALLOWED = [
     "Read(**/journal/dataset/**)", "Grep(**/journal/dataset/**)", "Glob(**/journal/dataset/**)",
     # Each verdict's bid and ask after the pass (paper/spreads.py): a record for scoring, not for the judge.
     "Read(**/paper/spreads/**)", "Grep(**/paper/spreads/**)", "Glob(**/paper/spreads/**)",
+    # Every hit of every screen, listed or not (screen.write_hits, paper/hits.py), and the market values (caps.py):
+    # records for scoring. The judge sees the list the screen gives it and nothing the list left out.
+    "Read(**/screens/hits/**)", "Grep(**/screens/hits/**)", "Glob(**/screens/hits/**)",
+    "Read(**/market_caps.json)", "Grep(**/market_caps.json)",
     "Bash(uv run fr paper dataset*)", "Bash(*fr paper dataset*)",
     "Bash(uv run fr paper learn*)", "Bash(*fr paper learn*)",
     "Bash(uv run fr paper holds*)", "Bash(*fr paper holds*)",

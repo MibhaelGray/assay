@@ -281,6 +281,9 @@ class Research(Case):
         verdicts = [{**v, "pass_case": PASS_CASE} if v.get("decision") == "pass" and "pass_case" not in v else v for v in verdicts]
         verdicts = [{**v, "p_win": 56 if v.get("decision") == "take" else 42} if "p_win" not in v else v for v in verdicts]
         out = daily.record({"session": DAY.isoformat(), "pass": "night", "proposals": verdicts}, SUNDAY_EVENING)
+        # every verdict is stamped with its universe tier as it is recorded (universe.cap_tier)
+        assert all(p.get("tier") in ("smallmid", "large_mid", "etf_basket") for p in out[1]["proposals"])
+        assert all("market_cap" in p for p in out[1]["proposals"])   # and with its market value, blank for a fund (caps.py)
         legs = {s for p in out[1]["proposals"] for s in [*p["long"], *p["short"]]} | {"SPY"}
         state = entries.load(DAY) or entries._blank(DAY)
         state["marks"]["night"] = {"at": SUNDAY_EVENING.isoformat(), "prices": {s: 100.0 for s in legs}}

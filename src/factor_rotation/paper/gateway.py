@@ -26,7 +26,10 @@ PREFLIGHT_CLIENT_ID = 76    # pre-flight health check's own connection
 QUOTE_TRIES = 3             # asks of the gateway for a bid and ask before a leg is left to wait
 SNAPSHOT_BATCH = 50
 QUALIFY_TIMEOUT = 15        # seconds per 50-symbol batch (was 60s, which could stall a sweep for 26+ minutes)
-SWEEP_TIMEOUT = 180         # hard wall-clock budget for the full overnight sweep
+# Hard wall-clock budget for the full overnight sweep. 180 s until 2026-11-28, for about 1,240 names: each batch of 50
+# waits 4 s for its quotes on top of qualifying its contracts, so the 200 names of the small/mid tier add four
+# batches and would have left almost no room.
+SWEEP_TIMEOUT = 240
 GATEWAY_LOST_CODES = {1100, 2110}
 RESTART_WAIT = 15           # seconds after docker restart for IBC to log back in (~5 s in practice)
 

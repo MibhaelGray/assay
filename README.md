@@ -1,6 +1,6 @@
 # Assay
 
-An AI-run swing trading book on an IBKR paper account. Code screens about 1,240 US-listed stocks and ETFs for unusual events, AI research decides what to trade, and code sizes and sends the orders. Every verdict, taken or passed, is kept and scored, to answer one question: can AI research produce statistically significant alpha?
+An AI-run swing trading book on an IBKR paper account. Code screens about 1,440 US-listed stocks and ETFs for unusual events, AI research decides what to trade, and code sizes and sends the orders. Every verdict, taken or passed, is kept and scored, to answer one question: can AI research produce statistically significant alpha?
 
 What the project is for, and the rules it is built by: [PROJECT.md](PROJECT.md). Read that first.
 

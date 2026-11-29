@@ -19,8 +19,10 @@ import os
 from datetime import date, datetime
 from pathlib import Path
 
+from .. import caps
 from .. import screen as screens
 from ..config import NY
+from ..universe import cap_tier
 from . import book, entries, proposals, rules, versions
 
 ACTIONS = ("hold", "exit", "extend")
@@ -121,8 +123,14 @@ def record(draft: dict, now: datetime | None = None) -> tuple[Path, dict, list[s
     stamp = {"session": session.isoformat(), "pass": kind, "recorded_at": now.isoformat(),
              "scale": proposals.SCALE, "judge": judge, **version}
     new, notes = [], []
+    cap_doc = caps.load()
     for raw, rank in zip(raws, proposals._ranks(raws)):   # every verdict ranked
         p = {**proposals._proposal(raw, session, screen, cands, kind=kind), **stamp, "rank": rank, "ranked": len(raws)}
+        # The universe tier the name was in when it was judged (universe.cap_tier): the small/mid list is rebuilt
+        # about monthly, so looking a name up later could give a different answer. The judge is never shown it.
+        p["tier"] = cap_tier(p["name"], p["kind"])
+        # Its market value at the last nightly pull (caps.py), for cutting results by size. Never shown either.
+        p["market_cap"] = caps.of(p["name"], p["kind"], cap_doc)
         if p["name"] in {x["name"] for x in new}:
             raise ValueError(f"{p['name']} has two verdicts in this draft")
         new.append(p)

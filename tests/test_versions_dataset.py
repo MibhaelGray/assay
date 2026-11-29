@@ -14,6 +14,11 @@ from test_paper_book import DAY
 from test_three_pass import SUNDAY_NIGHT, Pass, verdict
 
 
+def hits_names():
+    from factor_rotation.paper import hits
+    return hits.NAMES
+
+
 class Labels(unittest.TestCase):
     def test_everything_before_conviction_v2_is_one_bucket_and_v5_starts_on_11_30(self):
         self.assertEqual([versions.label(s) for s in ("2026-11-09", "2026-11-27", "2026-11-29", "2026-11-30", "2027-01-04")],
@@ -112,6 +117,8 @@ class Tradeable(unittest.TestCase):
 
     def test_the_judge_cannot_read_it(self):
         self.assertIn("Read(**/paper/spreads/**)", passes.DISALLOWED)
+        self.assertIn("Read(**/screens/hits/**)", passes.DISALLOWED)     # nor the hits its list left out
+        self.assertIn("Read(**/market_caps.json)", passes.DISALLOWED)    # nor the market values
 
 
 class ScoredOnlyIfTradeable(unittest.TestCase):
@@ -210,6 +217,46 @@ class StampAndTable(Pass):
         self.assertTrue((dataset.folder() / "versions.csv").exists())
         readme = (dataset.folder() / "README.md").read_text()
         self.assertTrue(all(f"`{c}`" in readme for c in dataset.NAMES))
+
+    def test_every_hit_is_scored_from_the_screens_prices_and_a_repeat_is_counted(self):
+        """paper/hits.py: a hit the list left out is replayed on its default trade from the screen's live prices,
+        and a name that hits two passes running says so."""
+        import pandas as pd
+
+        from factor_rotation.paper import hits
+
+        def hit(name, status, **more):
+            return {"name": name, "kind": "stock", "setup": "turn", "direction": "long", "status": status, "rank": 1,
+                    "score": 3.0, "tier": "large_mid", "market_cap": 5e9, "numbers": {"rsi": 40.0},
+                    "long": [name], "short": ["SPY"], "plan": {"horizon_days": 2, "stop": {"spread_pct": -3.0}}, **more}
+
+        days = pd.to_datetime(["2026-11-16", "2026-11-17", "2026-11-18"])
+        px = pd.concat([pd.DataFrame({"symbol": s, "date": days, "open": c, "close": c})
+                        for s, c in {"AAA": [100, 102, 104], "BBB": [50, 50, 50], "SPY": [400, 400, 404]}.items()])
+        first = {"session": "2026-11-17", "slot": "night", "built_at": "2026-11-16T20:30:00-05:00", "listed": 1,
+                 "prices": {"AAA": 100.0, "SPY": 400.0}, "hits": [hit("AAA", "list_full"), hit("BBB", "listed")]}
+        second = {**first, "slot": "morning", "built_at": "2026-11-17T09:45:00-05:00", "hits": [hit("AAA", "list_full")]}
+        table = hits.rows(docs=[first, second], px=px)
+        self.assertEqual([(r["name"], r["pass"], r["run"], r["listed"]) for r in table],
+                         [("AAA", "night", 1, False), ("BBB", "night", 1, True), ("AAA", "morning", 2, False)])
+        a, b = table[0], table[1]
+        self.assertEqual((a["plan_status"], a["plan_bps"], a["spy_bps"], a["plan_exit"]), ("time", 300.0, 100.0, "2026-11-18"))
+        self.assertEqual((a["market_cap"], a["rsi"], a["long_legs"], a["short_legs"]), (5e9, 40.0, "AAA", "SPY"))
+        self.assertEqual(b["plan_status"], "unpriced")                 # BBB had no live price on the screen: not guessed
+        # nobody set a hold for a hit the list left out, so it is scored at every hold: two sessions have settled
+        self.assertEqual([a[f"held_{n}"] for n in (1, 2, 3)], [200.0, 300.0, None])
+        self.assertEqual([a[f"stopped_{n}"] for n in (1, 2)], [200.0, 300.0])
+        self.assertIsNone(b["held_1"])
+        self.assertEqual(list(table[0]), hits.NAMES)
+        self.assertTrue(all(role in dataset.ROLES for _, role, _ in hits.COLUMNS))
+
+    def test_the_table_folder_gets_the_hits_table_too(self):
+        self.screen("night", "AAA")
+        self.record("night", SUNDAY_NIGHT, verdict("AAA", 1))
+        r = dataset.build()
+        self.assertEqual(r["hits"], 0)                                 # no saved hits in this journal: an empty table
+        with open(dataset.folder() / "hits.csv") as f:
+            self.assertEqual(next(csv.reader(f)), hits_names())
 
     def test_a_verdict_recorded_before_stamps_existed_reads_its_version_from_the_date(self):
         self.screen("night", "AAA")

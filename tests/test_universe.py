@@ -5,7 +5,7 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
-from factor_rotation import earnings, universe
+from factor_rotation import earnings, smallmid, universe
 from factor_rotation.config import NY
 
 
@@ -23,6 +23,23 @@ class Tiers(unittest.TestCase):
         self.assertTrue(set(universe.FOREIGN_STOCKS) <= set(universe.screen_universe()))
         self.assertTrue(all(universe.INDEX_STOCK_INFO[s]["usd_volume_20d"] >= 20_000_000 for s in universe.FOREIGN_STOCKS))
 
+    def test_the_small_mid_tier_is_screened_and_tagged(self):
+        self.assertGreater(len(universe.SMALLMID_STOCKS), 100)
+        self.assertTrue(set(universe.SMALLMID_STOCKS) <= set(universe.screen_universe()))
+        self.assertTrue(set(universe.SMALLMID_STOCKS) <= set(universe.bar_universe()))
+        self.assertFalse(set(universe.SMALLMID_STOCKS) & set(universe.CONSTITUENTS))
+        self.assertFalse(set(universe.SMALLMID_STOCKS) & set(universe.ETFS))
+        for s in universe.SMALLMID_STOCKS:
+            info = universe.INDEX_STOCK_INFO[s]
+            self.assertGreaterEqual(info["usd_volume_60d"], smallmid.KEEP_FLOOR, s)
+            self.assertTrue(smallmid.KEEP_CAP[0] <= info["market_cap"] <= smallmid.KEEP_CAP[1], s)
+            self.assertEqual(universe.cap_tier(s, "stock"), "smallmid")
+        self.assertEqual(universe.cap_tier("NVDA", "stock"), "large_mid")
+        self.assertEqual(universe.cap_tier("SPY", "etf"), "etf_basket")
+        self.assertEqual(universe.cap_tier("SPY", "own"), "etf_basket")           # the judge's own idea on a fund
+        self.assertEqual(universe.cap_tier("AI semis", "basket"), "etf_basket")
+        self.assertEqual(universe.cap_tier("NOTLISTED", "own"), "large_mid")
+
     def test_the_added_industry_funds_are_in_the_fund_list(self):
         self.assertTrue(set(universe.MORE_INDUSTRIES) <= set(universe.ETFS))
 
@@ -30,6 +47,63 @@ class Tiers(unittest.TestCase):
         for p in universe.FACTOR_PAIRS:
             self.assertIn(p.long, universe.idea_universe(), p.name)
             self.assertIn(p.short, universe.idea_universe(), p.name)
+
+
+class SmallMidList(unittest.TestCase):
+    """What gets a name into the small/mid tier, and the looser bar that keeps it there (smallmid.py)."""
+
+    def row(self, symbol, cap, name=None, industry="Semiconductors"):
+        return {"symbol": symbol, "name": name or f"{symbol} Inc. Common Stock", "cap": cap, "country": "United States",
+                "sector": "Technology", "industry": industry}
+
+    def vol(self, usd60, price=20.0, sessions=250, usd20=None):
+        return {"price": price, "sessions": sessions, "usd_volume_60d": usd60, "usd_volume_20d": usd20 or usd60}
+
+    def build(self, rows, vols, now=None, have=frozenset()):
+        return smallmid.build(today=date(2026, 11, 28), rows=rows, vols=lambda symbols: {s: vols[s] for s in symbols if s in vols},
+                              now=now or {}, have=set(have))
+
+    def test_the_band_the_floor_the_price_and_the_history(self):
+        rows = [self.row("GOOD", 1.5e9), self.row("BIG", 3.5e9), self.row("TINY", 500e6), self.row("THIN", 1e9),
+                self.row("CHEAP", 1e9), self.row("NEW", 1e9), self.row("HELD", 1e9), self.row("NOBARS", 1e9)]
+        vols = {"GOOD": self.vol(30e6, usd20=18e6), "BIG": self.vol(90e6), "TINY": self.vol(90e6), "THIN": self.vol(24e6),
+                "CHEAP": self.vol(90e6, price=4.5), "NEW": self.vol(90e6, sessions=150), "HELD": self.vol(90e6)}
+        doc, change = self.build(rows, vols, have={"HELD"})
+        self.assertEqual(list(doc["stocks"]), ["GOOD"])                 # the 60-session median decides, not the 20
+        self.assertEqual(change["added"], ["GOOD"])
+        self.assertEqual(doc["stocks"]["GOOD"]["index"], "smallmid")
+        self.assertEqual(doc["stocks"]["GOOD"]["added"], "2026-11-28")
+
+    def test_funds_trusts_shells_and_other_securities_are_left_out(self):
+        rows = [self.row("REIT", 1e9, industry="Real Estate Investment Trusts"), self.row("SPAC", 1e9, industry="Blank Checks"),
+                self.row("WARR", 1e9, name="Thing Corp. Warrants"), self.row("PREF", 1e9, name="Thing Corp. 6% Preferred Stock"),
+                self.row("FUND", 1e9, name="Thing Income Fund"), self.row("AB.C", 1e9), self.row("ADR", 1e9, name="Thing Ltd. American Depositary Shares"),
+                self.row("TRUSTCO", 1e9, name="TrustCo Bank Corp Common Stock")]
+        doc, _ = self.build(rows, {r["symbol"]: self.vol(90e6) for r in rows})
+        self.assertEqual(list(doc["stocks"]), ["TRUSTCO"])
+
+    def test_a_name_in_the_list_stays_on_the_looser_bar_and_keeps_its_date(self):
+        steady = ["KA", "KB", "KC", "KD"]                                # enough stayers that the rebuild isn't refused
+        now = {s: {"index": "smallmid", "added": "2026-10-01"} for s in ("SLIPPED", "GREW", "FADED", "GONE", "JOINED", *steady)}
+        rows = [self.row("SLIPPED", 2e9), self.row("GREW", 3.8e9), self.row("FADED", 2e9), self.row("JOINED", 2e9), self.row("FRESH", 2e9),
+                self.row("LARGE", 3.8e9), *(self.row(s, 2e9) for s in steady)]
+        vols = {"SLIPPED": self.vol(16e6), "GREW": self.vol(40e6), "FADED": self.vol(14e6), "JOINED": self.vol(40e6), "FRESH": self.vol(16e6),
+                "LARGE": self.vol(40e6), **{s: self.vol(40e6) for s in steady}}
+        doc, change = self.build(rows, vols, now=now, have={"JOINED"})
+        self.assertEqual(sorted(doc["stocks"]), ["GREW", *steady, "SLIPPED"])     # $16M and $3.8B keep a name; neither gets one in
+        self.assertEqual(doc["stocks"]["SLIPPED"]["added"], "2026-10-01")
+        self.assertEqual(change["added"], [])
+        self.assertEqual(set(change["left"]), {"FADED", "GONE", "JOINED"})
+        self.assertIn("$14M", change["left"]["FADED"])
+
+    def test_a_rebuild_that_would_gut_the_list_is_refused(self):
+        now = {s: {"index": "smallmid"} for s in "ABCDEFGHIJ"}
+        with self.assertRaises(ValueError):
+            self.build([self.row("A", 2e9)], {"A": self.vol(40e6)}, now=now)
+
+    def test_a_short_listing_is_a_bad_reply(self):
+        with mock.patch.object(smallmid, "listing", lambda: [self.row("GOOD", 1.5e9)]), self.assertRaises(ValueError):
+            smallmid.build(now={}, have=set())
 
 
 class EarningsRotation(unittest.TestCase):
@@ -75,6 +149,41 @@ class EarningsRotation(unittest.TestCase):
         self.assertEqual(doc["names"]["AAA"], rows)
         self.assertEqual(len(doc["names"]), 402)                       # names not pulled tonight are kept
         self.assertEqual(sum(v.startswith("2026-11-12") for v in doc["pulled"].values()), 1 + earnings.WIDE_PER_NIGHT)
+
+
+class MarketCaps(unittest.TestCase):
+    """caps.py: the market value of every stock in the universe, refreshed by hand about monthly."""
+
+    ROWS = [{"symbol": "AAA", "cap": 5e9}, {"symbol": "BRK/B", "cap": 1.2e12}, {"symbol": "ZERO", "cap": 0.0}]
+
+    def build(self, want, ask=lambda s: None, now=None, rows=None):
+        from factor_rotation import caps
+        return caps.build(today=date(2026, 11, 29), rows=self.ROWS if rows is None else rows, ask=ask, want=want, now=now or {})
+
+    def test_a_share_class_is_matched_and_a_name_the_listing_lacks_is_asked_of_yahoo(self):
+        with mock.patch("factor_rotation.caps.MIN_COVER", 0):
+            doc, change = self.build(["AAA", "BRK B", "YYY"], ask=lambda s: 7e9 if s == "YYY" else None)
+        self.assertEqual(doc["caps"]["BRK B"], {"cap": 1200000000000, "as_of": "2026-11-29", "source": "nasdaq"})
+        self.assertEqual(doc["caps"]["YYY"]["source"], "yahoo")
+        self.assertEqual(change["from_yahoo"], ["YYY"])
+
+    def test_a_name_nobody_values_keeps_its_last_value_and_its_date(self):
+        old = {"caps": {"ZERO": {"cap": 9, "as_of": "2026-10-30", "source": "nasdaq"}}}
+        with mock.patch("factor_rotation.caps.MIN_COVER", 0):
+            doc, change = self.build(["AAA", "ZERO", "NEW"], now=old)
+        self.assertEqual(doc["caps"]["ZERO"]["as_of"], "2026-10-30")
+        self.assertEqual((change["kept_old"], change["missing"]), (["ZERO"], ["NEW"]))
+
+    def test_a_thin_pull_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.build(["AAA", "B", "C", "D"])
+
+    def test_a_fund_a_basket_and_a_pair_have_no_market_value(self):
+        from factor_rotation import caps
+        doc = {"caps": {"AAA": {"cap": 5}, "SPY": {"cap": 6}}}
+        self.assertEqual(caps.of("AAA", "stock", doc), 5)
+        self.assertEqual([caps.of("SPY", k, doc) for k in ("etf", "basket", "factor")], [None, None, None])
+        self.assertIsNone(caps.of("ZZZ", "stock", doc))
 
 
 if __name__ == "__main__":

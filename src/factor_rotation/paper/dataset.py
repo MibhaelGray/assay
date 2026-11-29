@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .. import journal
 from ..config import NY
-from . import book, learn, proposals, rules, spreads, versions
+from . import book, hits, learn, proposals, rules, spreads, versions
 
 # Every column's role says when its value became known, so a study or a model can't learn from the future:
 ROLES = {
@@ -58,6 +58,9 @@ COLUMNS = [
     ("door", "decision", "disclosure (something was published) or market_move (the price moved)"),
     ("route", "decision", "earnings, edgar_filing, peer_readthrough, volume_shock, macro_etf_shock, chart_control or own"),
     ("door_recorded", "decision", "True when the screen recorded door and route (from 2026-11-25); False when derived from the setup"),
+    ("tier", "decision", "universe tier: smallmid ($600M to $3B, $25M a day; listed from 2026-11-29), etf_basket (fund, basket or factor pair) or large_mid (the rest)"),
+    ("tier_recorded", "decision", "True when the tier was stamped as the verdict was recorded (from 2026-11-29); False when read from today's lists"),
+    ("market_cap", "decision", "the stock's market value in dollars at the last pull before the verdict, which is refreshed about monthly (caps.py; from 2026-11-29); blank for funds, baskets and pairs, and before then"),
     ("screen_rank", "decision", "its place on that pass's screen list (#1 is the screen's top score)"),
     ("screen_size", "decision", "how many candidates the screen passed to the judge"),
     ("screen_score", "decision", "the screen's score"),
@@ -257,6 +260,7 @@ def rows() -> list[dict]:
             "agent_model": fp.get("agent_model"), "commit": fp.get("commit"),
             "name": p["name"], "kind": p["kind"], "direction": p["direction"], "setup": p["setup"],
             "door": o.get("door"), "route": o.get("route"), "door_recorded": bool(p.get("door") or sig.get("door")),
+            "tier": o.get("tier"), "tier_recorded": bool(o.get("tier_recorded")), "market_cap": o.get("market_cap"),
             "screen_rank": _screen_rank(p.get("source")), "screen_size": len(screen.get("candidates") or []) or None,
             "screen_score": sig.get("score"),
             "setup_hits": (screen.get("hits_by_setup") or {}).get(p["setup"]),
@@ -332,14 +336,19 @@ def _versions(table: list[dict]) -> list[dict]:
     return out
 
 
-def _readme(built: str, n: int) -> str:
+def _readme(built: str, n: int, hit_count: int = 0) -> str:
     lines = ["# The verdict table", "",
              f"Rebuilt by `uv run fr paper dataset` (the nightly job). Last built {built}, {n} verdicts. "
              "Don't edit these files: they are rebuilt from the journal's day files, which stay the record.", "",
              "- `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once "
              "recorded; the outcome columns fill in as plans and trades finish.",
              "- `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.",
-             "- `columns.csv`: every column with its role and meaning, for scripts.", "",
+             "- `columns.csv`: every column with its role and meaning, for scripts.",
+             f"- `hits.csv` ({hit_count} rows; columns in `hits_columns.csv`): every name that hit a setup on a pass's screen "
+             "from 2026-11-29, on the judge's list or not, scored on the default trade and plan from the screen's live "
+             "price. It answers what the list left out. Its replay is not a verdict's: the entry is the screen's price, "
+             "the stop is checked at closes only, and nothing says a hit could have been entered "
+             "(src/factor_rotation/paper/hits.py). Keep `run` = 1 to count a name that hits pass after pass once.", "",
              "Every column has a role, which says when its value became known:", "",
              *[f"- **{r}**: {d}." for r, d in ROLES.items()], "",
              "To study or train on the table: inputs are the `decision` columns only, the target is one `outcome` column, "
@@ -360,8 +369,14 @@ def build() -> dict:
     _write_csv(d / "verdicts.csv", NAMES, table)
     _write_csv(d / "versions.csv", list(vs[0]) if vs else ["label"], vs)
     _write_csv(d / "columns.csv", ["column", "role", "meaning"], [{"column": c, "role": r, "meaning": m} for c, r, m in COLUMNS])
+    # Every screen hit, listed or not, scored on the default plan (paper/hits.py): its own table, since a hit the
+    # list left out has no verdict.
+    hit_rows = hits.rows()
+    _write_csv(d / "hits.csv", hits.NAMES, hit_rows)
+    _write_csv(d / "hits_columns.csv", ["column", "role", "meaning"], [{"column": c, "role": r, "meaning": m} for c, r, m in hits.COLUMNS])
     built = datetime.now(NY).isoformat(timespec="minutes")
-    (d / "README.md").write_text(_readme(built, len(table)))
+    (d / "README.md").write_text(_readme(built, len(table), len(hit_rows)))
     return {"path": str(d / "verdicts.csv"), "verdicts": len(table), "takes": sum(r["decision"] == "take" for r in table),
+            "hits": len(hit_rows),
             "settled": sum(bool(r["settled"]) for r in table), "closed": sum(r["trade_state"] == "closed" for r in table),
             "versions": {v["label"]: v["verdicts"] for v in vs}}

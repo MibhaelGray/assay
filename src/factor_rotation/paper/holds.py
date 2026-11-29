@@ -34,7 +34,11 @@ THIRDS = ("top third", "middle third", "bottom third")
 
 def _prices(symbols: list[str]) -> dict[str, dict[date, tuple[float, float, float | None]]]:
     """symbol -> day -> (open, close, raw_close)."""
-    px = bars.load(symbols)
+    return _table(bars.load(symbols))
+
+
+def _table(px) -> dict[str, dict[date, tuple[float, float, float | None]]]:
+    """The same, from daily bars already loaded."""
     if px.empty:
         return {}
     has_raw = "raw_close" in px.columns
@@ -66,14 +70,16 @@ def _anchor_factor(sym_px: dict, anchor_day: date) -> float:
     return _bar_factor(sym_px[earlier[-1]]) if earlier else 1.0
 
 
-def _entry_for(p: dict, px: dict, trade: dict | None) -> tuple[dict[str, float], list[date], datetime | None, str] | None:
-    """(entry prices by symbol, hold close dates, pass mark timestamp, source label), or None if unpriceable."""
+def _entry_for(p: dict, px: dict, trade: dict | None,
+               marks: dict | None = None) -> tuple[dict[str, float], list[date], datetime | None, str] | None:
+    """(entry prices by symbol, hold close dates, pass mark timestamp, source label), or None if unpriceable.
+    `marks` stands in for the order job's prices: a screen hit is priced from its screen (paper/hits.py)."""
     w = journal._weights({"long": p["long"] or None, "short": p["short"] or None})
     if not w:
         return None
     session = date.fromisoformat(p["session"])
     kind = p.get("pass")
-    m = entries.marks(session, kind) if kind else None
+    m = marks or (entries.marks(session, kind) if kind else None)
     mark_at = datetime.fromisoformat(m["at"]).astimezone(NY) if m and m.get("at") else None
 
     # 1. Filled take: exact IBKR entry fill prices.
@@ -101,10 +107,11 @@ def _entry_for(p: dict, px: dict, trade: dict | None) -> tuple[dict[str, float],
 
 
 def _path(p: dict, px: dict, settled, trade: dict | None = None,
-          ix: dict | None = None, today: date | None = None) -> tuple[list[float], list[float], str] | None:
+          ix: dict | None = None, today: date | None = None,
+          marks: dict | None = None) -> tuple[list[float], list[float], str] | None:
     """(held bps by hold 1..k, stopped bps by hold 1..k, entry_source), or None if no first hold has settled."""
     w = journal._weights({"long": p["long"] or None, "short": p["short"] or None})
-    info = _entry_for(p, px, trade)
+    info = _entry_for(p, px, trade, marks)
     if info is None:
         return None
     entry_px, hold_days, mark_at, source = info

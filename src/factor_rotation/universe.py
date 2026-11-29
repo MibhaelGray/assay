@@ -75,10 +75,25 @@ CONSTITUENTS = [
 # sub-industry (index_stocks.json).
 # Since 2026-11-18 also big foreign companies listed in the US that neither index holds, such as TSMC
 # (foreign_stocks.json, "index": "foreign"), on the same $20M floor.
-INDEX_STOCK_INFO: dict[str, dict] = {**json.loads((Path(__file__).with_name("index_stocks.json")).read_text())["stocks"],
+# Since 2026-11-28 (the owner; live from the first v5 pass) also the small/mid tier: operating companies worth
+# $600M to $3B that trade $25M a day or more over 60 sessions (smallmid_stocks.json, "index": "smallmid", rebuilt
+# by smallmid.py). A name the other two lists hold is theirs, so a small/mid name that joins an index changes tier.
+_SMALLMID = Path(__file__).with_name("smallmid_stocks.json")
+INDEX_STOCK_INFO: dict[str, dict] = {**(json.loads(_SMALLMID.read_text())["stocks"] if _SMALLMID.exists() else {}),
+                                     **json.loads((Path(__file__).with_name("index_stocks.json")).read_text())["stocks"],
                                      **json.loads((Path(__file__).with_name("foreign_stocks.json")).read_text())["stocks"]}
 FOREIGN_STOCKS = sorted(s for s, i in INDEX_STOCK_INFO.items() if i["index"] == "foreign")
+SMALLMID_STOCKS = sorted(s for s, i in INDEX_STOCK_INFO.items() if i["index"] == "smallmid" and s not in CONSTITUENTS)
 INDEX_STOCKS = sorted(s for s in INDEX_STOCK_INFO if s not in CONSTITUENTS)
+
+
+def cap_tier(name: str, kind: str = "stock") -> str:
+    """The universe tier a verdict's name belongs to, for scoring the tiers apart: smallmid (the $600M to $3B
+    tier), etf_basket (a fund, a basket or a factor pair) or large_mid (everything else: the S&P 500 and 400, the
+    big foreign listings, and any name from outside the lists)."""
+    if kind in ("etf", "basket", "factor") or name in ETFS:
+        return "etf_basket"
+    return "smallmid" if name in SMALLMID_STOCKS else "large_mid"
 
 
 @dataclass(frozen=True)

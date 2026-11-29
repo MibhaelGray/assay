@@ -265,6 +265,64 @@ def _shortlist(ranked: list[dict], r60: pd.DataFrame, in_book: dict[str, str], j
     return top, rest, held
 
 
+def _every_hit(kept: list[dict], top: list[dict], rest: list[dict], in_book: dict[str, str], again: list[dict],
+               dropped: dict[str, dict], folded: list[dict], held_back: list[dict], feats: dict[str, dict]) -> dict:
+    """Every name that hit a setup on this screen, on the list or not, with what the screen knew of it, where it
+    ended up (`status`) and the live price of each leg of its default trade, so the names the list left out can be
+    scored the way the listed ones are (the owner, 2026-11-29; paper/hits.py). Kept apart from the screen the pass
+    reads: nothing here is shown to the judge.
+
+    status: listed; list_full or setup_cap (ranked below the list, or cut by its setup's cap); in_book;
+    judged_recently; twin_fund (a fund that gave the same signal as a listed one and moves with it);
+    overnight_spread (a night candidate dropped for its overnight market); in_basket (a stock folded into its
+    flagged basket); earnings_next_session (held back: it reports inside the next session)."""
+    from . import caps
+    from .paper import rules
+    from .universe import cap_tier
+
+    where = {id(c): "listed" for c in top}
+    used: dict[str, int] = {}
+    for c in top:
+        kind = FAMILY.get(c["setup"], c["setup"])
+        used[kind] = used.get(kind, 0) + 1
+    for c in rest:
+        kind = FAMILY.get(c["setup"], c["setup"])
+        where[id(c)] = "setup_cap" if used.get(kind, 0) >= CAP_BY_FAMILY.get(kind, MAX_PER_SETUP) else "list_full"
+    judged = {a["name"] for a in again}
+    cap_doc = caps.load()
+    rows, prices = [], {}
+
+    def add(c: dict, status: str, rank: int | None) -> None:
+        sides = rules._sides(c)
+        row = {k: c[k] for k in ("name", "kind", "setup", "direction", "strength", "why", "adjust", "hedge", "hedge_fit",
+                                 "numbers", "next_earnings", "also", "baskets", "basket_id", "members",
+                                 "members_reporting_within_5", "factor", "moved_with") if k in c}
+        door, route = route_of(c["setup"], c["kind"])
+        row.update({"status": status, "rank": rank, "score": round(_score(c), 3), "door": door, "route": route,
+                    "tier": cap_tier(c["name"], c["kind"]), "market_cap": caps.of(c["name"], c["kind"], cap_doc),
+                    "long": sides[0] if sides else [], "short": sides[1] if sides else [],
+                    "plan": rules.default_plan(c) if sides else None})
+        for sym in [*row["long"], *row["short"]]:
+            if (x := (feats.get(sym) or {}).get("live")) and x.get("price"):
+                prices[sym] = x["price"]
+        rows.append(row)
+
+    for rank, c in enumerate(kept, 1):
+        status = where.get(id(c))
+        if status is None:
+            status = ("overnight_spread" if c["name"] in dropped
+                      else "in_book" if c["kind"] in ("stock", "etf") and c["name"] in in_book
+                      else "judged_recently" if c["name"] in judged else "twin_fund")
+        add(c, status, rank)
+    for c in folded:
+        add(c, "in_basket", None)
+    for c in held_back:
+        add(c, "earnings_next_session", None)
+    if (x := (feats.get("SPY") or {}).get("live")) and x.get("price"):
+        prices["SPY"] = x["price"]
+    return {"hits": rows, "prices": prices}
+
+
 def _score(hit: dict) -> float:
     return WEIGHTS[hit["setup"]] + min(hit["strength"], 6) / 6 + sum((hit.get("adjust") or {}).values())
 
@@ -1037,12 +1095,13 @@ def _run(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | No
 
     # A stock moving with its flagged basket is folded into the basket, unless Door 1 (disclosure/earnings/peer) is its setup.
     flagged = {c["name"]: c for c in found if c["kind"] == "basket"}
-    kept = []
+    kept, folded = [], []
     for c in found:
         if c["kind"] == "stock" and c["setup"] not in DISCLOSURE_SETUPS:
             home = next((flagged[b] for b in c["baskets"] if b in flagged and flagged[b]["direction"] == c["direction"]), None)
             if home:
                 home["members_flagged"].append(f"{c['name']}: {c['setup']}")
+                folded.append(c)
                 continue
         kept.append(c)
     for c in kept:
@@ -1107,6 +1166,8 @@ def _run(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | No
         **({"edgar": edgar_meta} if edgar_meta is not None else {}),
         **({"overnight": check.report(dropped)} if check else {}),
         **({"overnight_sweep": _sweep_report(swept, feats, spy_overnight)} if swept is not None else {}),
+        # Every hit, listed or not, for the record (write_live keeps it in its own file; no pass is shown it).
+        **({"_hits": _every_hit(kept, top, rest, in_book, again, dropped, folded, held_back, feats)} if live_ else {}),
     }
 
 
@@ -1160,6 +1221,28 @@ def live_path(session: date | str, slot: str):
     return journal.JOURNAL / "screens" / "live" / f"{session}-{slot}.json"
 
 
+def hits_path(session: date | str, slot: str):
+    """Where a pass's full list of hits is kept (gzipped: about 100 hits a pass, three passes a day)."""
+    return journal.JOURNAL / "screens" / "hits" / f"{session}-{slot}.json.gz"
+
+
+def write_hits(payload: dict, every: dict):
+    """Save every hit of a live screen beside what the scoring needs to place it in time. A screen built again for
+    the same pass replaces the file, as it replaces the screen."""
+    import gzip
+
+    doc = {**{k: payload.get(k) for k in ("session", "slot", "as_of", "built_at", "prices_at", "phase", "session_minutes",
+                                           "screened")},
+           "listed": len(payload["candidates"]), **every}
+    path = hits_path(payload["session"], payload["slot"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as out:
+        out.write((json.dumps(doc, default=journal._json_default) + "\n").encode())
+    tmp.replace(path)
+    return path
+
+
 def write_live(slot: str, now: datetime | None = None) -> tuple[str, dict]:
     from . import storage
 
@@ -1167,6 +1250,8 @@ def write_live(slot: str, now: datetime | None = None) -> tuple[str, dict]:
     path = live_path(payload["session"], slot)
     if raw := payload.pop("_sweep_quotes", None):   # every quote the sweep saw, beside the screen
         storage.atomic_write_text(path.with_name(path.stem + "-overnight.json"), json.dumps(raw) + "\n")
+    if every := payload.pop("_hits", None):   # every hit, listed or not: its own file, which no pass opens
+        write_hits(payload, every)
     storage.atomic_write_text(path, json.dumps(payload, indent=1, default=journal._json_default) + "\n")
     return str(path), payload
 
