@@ -1,0 +1,156 @@
+/* Ledger: the dashboard's default look since 2026-11-29. It is the same page (dashboard/page.html) with this
+   sheet laid over it: ivory paper, the logo's navy and brass, serif headline figures, ruled sections instead
+   of boxed panels. localdash.py puts this sheet in the page's head and the class "ledger" on <html>; every
+   rule here is prefixed with .ledger so it outranks the page's own styles, which come later in the body.
+   The classic look is the page without this sheet (dashboard/classic.html). */
+
+:root.ledger:not([data-theme=light]) {
+  --font-anthropic-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-anthropic-serif: "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --fr-mono: var(--font-anthropic-sans);
+  --cds-radius: 0px;
+  --color-fg: #13294B; --color-fg-muted: #56617A; --color-bg: #F7F5EF; --color-panel: #F7F5EF; --color-border-line: #DAD5C8;
+  --color-ok: #1F6B4A; --color-bad: #A8322B; --color-warn: #96650F;
+  --cds-border: #DAD5C8; --cds-text-secondary: #56617A; --cds-surface-popover: #FFFEFA; --cds-shadow-popover: 0 6px 24px rgba(19, 41, 75, .14);
+  --cds-chart-axis: #8C8A80; --cds-chart-grid: #E8E4D9; --cds-chart-muted: #BDB8AA; --cds-chart-reference: #8C8A80;
+  --cds-chart-status-critical: #A8322B;
+  --fr-accent: #B38B4D;      /* brass: marks and rules only, too light for text on ivory */
+  --fr-accent-ink: #7A5A1E;  /* brass dark enough to read as text */
+  --fr-soft: #E8E4D9;        /* the lighter hairline between rows */
+  --fr-wash: #F0EDE4;        /* a faint tint for opened rows and toggles */
+  --fr-paper: #FFFEFA;       /* inputs and popovers */
+  color-scheme: light;
+}
+
+.ledger body { padding: 0 32px; }
+@media (max-width: 40rem) { .ledger body { padding: 0 16px; } }
+.ledger .fr { font-size: .875rem; gap: 2.25rem; max-width: 78rem; padding-bottom: 4.5rem; }
+.ledger .fr-view { gap: 2.75rem; }
+.ledger .fr-sub { font-size: .78rem; }
+.ledger .fr-label { font-size: .6875rem; letter-spacing: .1em; font-weight: 500; }
+.ledger .fr-note { font-size: .78rem; }
+
+/* Masthead: the logo and the data's freshness on one line, the views on the next. Only the views stay
+   pinned while the page scrolls (the negative top is the first line's height). */
+.ledger .fr-bar { top: -4.75rem; margin-inline: 0; padding: 0; gap: 0 2rem; background: var(--color-bg); border-bottom: 2px solid var(--color-fg); }
+.ledger .fr-name { order: 1; height: 4.75rem; display: flex; align-items: center; gap: .875rem;
+  font-family: Optima, "Optima nova", "Avenir Next", "Helvetica Neue", Arial, sans-serif; font-size: 1.5rem; font-weight: 600; letter-spacing: .3125rem; text-transform: uppercase; }
+.ledger .fr-name::before { content: ""; width: 2.5rem; height: 2.5rem; flex: none; background: url(assay-logo.svg) center / contain no-repeat; }
+.ledger .fr-fresh { order: 2; margin-left: auto; font-size: .8125rem; gap: .5rem .75rem; }
+.ledger .fr-fresh::before { width: .5rem; height: .5rem; box-shadow: none; }
+.ledger .fr-tabs { order: 3; flex-basis: 100%; gap: 0 1.875rem; border-top: 1px solid var(--fr-line); }
+.ledger .fr-tabs button { min-height: 2.875rem; padding: 0; font-size: .875rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.ledger .fr-tabs button:hover { background: none; color: var(--color-fg); }
+.ledger .fr-tabs button[aria-current=page] { background: none; color: var(--color-fg); font-weight: 600; box-shadow: inset 0 -3px 0 var(--fr-accent); }
+.ledger .fr-tabsep { margin: .9rem 0; }
+@media (max-width: 60rem) {
+  .ledger .fr-name { height: 4rem; font-size: 1.25rem; }
+  .ledger .fr-name::before { width: 2rem; height: 2rem; }
+  .ledger .fr-bar { top: -4rem; }
+  .ledger .fr-tabs { margin-inline: 0; padding-inline: 0; gap: 0 1.375rem; }
+}
+
+/* Buttons and small controls */
+.ledger .fr-btn { border: 1px solid var(--color-fg); border-radius: 2px; color: var(--color-fg); padding: .3rem .75rem; font-size: .8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ledger .fr-fresh .fr-btn { padding: .6rem 1rem; }
+.ledger .fr-btn:hover:not(:disabled) { background: var(--color-fg); border-color: var(--color-fg); color: var(--color-bg); }
+.ledger .fr-btn:disabled { color: var(--fr-muted); border-color: var(--fr-line); }
+.ledger .fr-btn[aria-pressed=true] { background: var(--color-fg); border-color: var(--color-fg); color: var(--color-bg); }
+.ledger .fr-seg { border-color: var(--color-fg); border-radius: 2px; padding: 0; }
+.ledger .fr-seg button { border-radius: 0; padding: .3rem .7rem; font-size: .78rem; }
+.ledger .fr-chip { border-radius: 2px; font-size: .72rem; }
+.ledger .fr-link { color: var(--color-fg); font-size: .8125rem; font-weight: 500; text-decoration: none; }
+.ledger .fr-link:hover { color: var(--fr-accent-ink); }
+.ledger .fr-phead .fr-link::after, .ledger .fr-viewhead .fr-link::after { content: " →"; }
+.ledger .fr-search, .ledger .fr-select, .ledger .fr-chbar input[type=text] { background: var(--fr-paper); border-color: var(--fr-line); border-radius: 2px; font-size: .8125rem; padding: .35rem .6rem; }
+.ledger .fr-search:focus, .ledger .fr-select:focus { border-color: var(--color-fg); }
+.ledger .fr-subtabs button[aria-current=page] { box-shadow: inset 0 -3px 0 var(--fr-accent); font-weight: 600; }
+.ledger .fr-help { font: 400 .7rem/1 var(--font-anthropic-sans); vertical-align: .3em; }
+.ledger .fr-help:hover::after, .ledger .fr-help:focus-visible::after { background: var(--fr-paper); box-shadow: 0 6px 20px rgba(19, 41, 75, .14); }
+
+/* Page titles. Today has no heading of its own in the page, so one is drawn here. */
+.ledger #today::before { content: "Today"; margin-bottom: -1.25rem; font-family: var(--font-anthropic-serif); font-size: 2.625rem; font-weight: 600; line-height: 1.1; letter-spacing: -.01em; }
+.ledger .fr-viewhead { align-items: flex-end; }
+.ledger .fr-viewhead h2 { font-family: var(--font-anthropic-serif); font-size: 2.625rem; font-weight: 600; line-height: 1.1; letter-spacing: -.01em; text-transform: none; }
+.ledger .fr-viewhead p { font-size: .8125rem; }
+
+/* Sections: a serif heading over a navy rule, no box. A description sits under the rule. */
+.ledger .fr-panel { background: none; border: 0; border-radius: 0; padding: 0; gap: .875rem; }
+.ledger .fr-phead { border-bottom: 2px solid var(--color-fg); padding-bottom: .5rem; }
+.ledger .fr-phead:has(> p) { border-bottom: 0; padding-bottom: 0; row-gap: .5rem; }
+.ledger .fr-phead > p { border-top: 2px solid var(--color-fg); padding-top: .75rem; font-size: .78rem; }
+.ledger .fr-phead h3 { font-family: var(--font-anthropic-serif); font-size: 1.5rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.ledger .fr-cols { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 2.5rem 3.5rem; }
+.ledger .fr-grid2 { gap: 2.5rem 3.5rem; }
+@media (max-width: 960px) { .ledger .fr-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Figure strips: a navy rule above, a hairline below, hairlines between the cells. */
+.ledger .fr-band { gap: 0; overflow: hidden; background: none; border: 0; border-top: 1px solid var(--color-fg); border-bottom: 1px solid var(--fr-line); border-radius: 0; box-shadow: none; }
+.ledger .fr-band.is-book { border-top-color: var(--color-fg); border-bottom-color: var(--fr-line); box-shadow: none; }
+.ledger .fr-band > .fr-stat { background: none; padding: 1.125rem 1.25rem; box-shadow: -1px 0 0 var(--fr-line), 0 -1px 0 var(--fr-line); }
+.ledger .fr-band > .fr-stat:first-child { padding-left: 0; }
+.ledger .fr-paperband > .fr-stat:nth-child(3n+1) { padding-left: 0; }
+@media (max-width: 52rem) {
+  .ledger .fr-paperband > .fr-stat:nth-child(3n+1) { padding-left: 1.25rem; }
+  .ledger .fr-paperband > .fr-stat:nth-child(2n+1) { padding-left: 0; }
+}
+.ledger .fr-val { font-family: var(--font-anthropic-serif); font-size: 1.625rem; font-weight: 600; line-height: 1.2; letter-spacing: -.005em; font-variant-numeric: tabular-nums lining-nums; }
+.ledger .fr-num, .ledger .fr-amt, .ledger .fr table td.num, .ledger .fr-idx-px, .ledger .fr-sc-snap { font-family: var(--font-anthropic-sans); }
+.ledger .fr-statbtn:hover { background: var(--fr-wash); }
+.ledger .fr-band > .fr-statbtn[aria-pressed=true] { box-shadow: -1px 0 0 var(--fr-line), 0 -1px 0 var(--fr-line), inset 0 -3px 0 var(--fr-accent); }
+/* Today's strip: the book's two figures lead, larger, then the four market readings. */
+.ledger .fr-pulse-wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0; }
+.ledger .fr-pulse-wrap > .fr-band.is-book { order: -1; }
+.ledger .fr-pulse-wrap > .fr-band.is-book .fr-val { font-size: 2.125rem; }
+.ledger .fr-pulse-wrap > .fr-band.is-macro { border-left: 1px solid var(--fr-line); }
+.ledger .fr-pulse-wrap > .fr-band.is-macro > .fr-stat:first-child { padding-left: 1.25rem; }
+@media (max-width: 960px) {
+  .ledger .fr-pulse-wrap { grid-template-columns: minmax(0, 1fr); }
+  .ledger .fr-pulse-wrap > .fr-band.is-macro { border-left: 0; border-top: 0; }
+  .ledger .fr-pulse-wrap > .fr-band.is-macro > .fr-stat:nth-child(2n+1) { padding-left: 0; }
+}
+
+/* The swing book on Today */
+.ledger .fr-ideas { gap: 0; }
+.ledger .fr-idea { background: none; border: 0; border-bottom: 1px solid var(--fr-soft); border-radius: 0; padding: .875rem 0; }
+.ledger .fr-ideas > .fr-sublist { margin-top: 1.75rem; }
+.ledger .fr-subhead { padding-bottom: .5rem; }
+.ledger .fr-subhead b { font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.ledger .fr-legs { font-size: .9375rem; }
+.ledger .fr-conf { gap: 3px; align-items: flex-end; }
+.ledger .fr-pip { width: 5px; height: 16px; border: 0; border-radius: 0; background: var(--fr-line); }
+.ledger .fr-pip.on { background: var(--fr-accent); }
+.ledger .fr-result .fr-pip { width: 4px; height: 12px; }
+.ledger .fr-result { padding: .6rem 0; border-bottom-color: var(--fr-soft); grid-template-columns: minmax(0, 1fr) minmax(4rem, 9rem) 5.5rem; }
+.ledger .fr-result-head .fr-legs { font-size: .875rem; }
+.ledger .fr-result-sub { font-size: .78rem; }
+.ledger .fr-mid-toggle { background: var(--fr-wash); border-bottom-color: var(--fr-soft); color: var(--color-fg); padding: .7rem .5rem; font-size: .8125rem; font-weight: 500; }
+.ledger .fr-mid-toggle:hover { background: var(--fr-soft); }
+.ledger .fr-zbar { height: .625rem; }
+.ledger .fr-zbar::before { background: var(--color-fg); }
+.ledger .fr-zbar i { border-radius: 0; }
+
+/* Lists and bar rows */
+.ledger .fr-watch li { border-bottom-color: var(--fr-soft); }
+.ledger .fr-wrow { gap: .75rem; padding: .7rem 0; }
+.ledger .fr-wrow .fr-go { color: var(--color-fg); font-size: .78rem; font-weight: 500; }
+.ledger .fr-brow { padding: .55rem 0; border-bottom-color: var(--fr-soft); }
+.ledger .fr-bname { font-weight: 600; }
+.ledger .fr-bname small { font-weight: 400; }
+.ledger .fr-frow { padding: .55rem 0; border-bottom-color: var(--fr-soft); }
+.ledger .fr-frow.is-head { border-bottom-color: var(--color-fg); font-size: .6875rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 500; }
+.ledger .fr-list li { padding: .55rem 0; border-bottom-color: var(--fr-soft); }
+
+/* Tables */
+.ledger .fr table th { padding-block: .5rem; font-size: .6875rem; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; }
+.ledger .fr table td { padding-block: .6rem; border-bottom-color: var(--fr-soft); }
+.ledger .fr table tr.day td { border-bottom-color: var(--color-fg); }
+.ledger .fr table tbody tr:hover td { background: rgba(179, 139, 77, .09); }
+.ledger .fr-table tr.is-open td { border-bottom-color: transparent; }
+.ledger .fr-passrow td { background: var(--fr-wash); border-bottom-color: var(--color-fg); font-size: .78rem; }
+.ledger .fr-sc-why, .ledger .fr-sc-snap, .ledger .fr-sc-list { font-size: .78rem; }
+.ledger .fr-open { background: var(--fr-wash); border: 0; border-radius: 0; padding: 1rem 1.125rem; }
+
+/* Heat map */
+.ledger .fr-treebk { background: none; border-radius: 0; }
+.ledger .fr-treecell { border-radius: 0; }
