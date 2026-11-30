@@ -19,7 +19,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import journal, storage, transcripts
+from . import journal, storage, timestamp, transcripts
 from .config import NY  # importing config also loads FR_* settings from .env, the token among them
 
 log = logging.getLogger(__name__)
@@ -165,7 +165,7 @@ def run(name: str, shadow: bool = False) -> dict:
 
 
 def _keep(session_id: str | None, root: Path, label: str) -> str | None:
-    """Copy the judge's own record of the pass into the journal (transcripts.py), where the nightly job commits it.
+    """Copy the judge's own record of the pass into the journal (transcripts.py), where the pass's own commit picks it up (timestamp.py).
     Whatever goes wrong here, the pass itself has already run: say so in the log and carry on."""
     try:
         source = transcripts.find(session_id)
@@ -261,6 +261,8 @@ def _run(name: str, shadow: bool = False) -> dict:
                    "started": now.isoformat(timespec="seconds"),
                    "minutes": round((datetime.now(NY) - now).total_seconds() / 60, 1),
                    "error": repr(e)[:300], **({"stderr": stderr_tail} if stderr_tail else {})}
+            if not shadow and _is_recorded(root, session, name):   # it recorded and then hung: the record still goes out
+                out["committed"] = timestamp.commit(session, name, root)
             storage.atomic_write_text(log_path, json.dumps(out, indent=1) + "\n")
             return out
         recorded = _is_recorded(root, session, name)
@@ -279,6 +281,10 @@ def _run(name: str, shadow: bool = False) -> dict:
                "turns": reply.get("num_turns"), "agents": (reply.get("subagent_stats") or {}).get("spawned"),
                "refused": [f"{d.get('tool_name')}: {str(d.get('tool_input'))[:120]}" for d in reply.get("permission_denials", [])],
                "message": reply.get("result"), "transcript": _keep(reply.get("session_id"), root, f"{session}-{name}")}
+        if recorded and not shadow:
+            # The record goes to GitHub now, not at the nightly job, so the public history shows the verdicts
+            # before their outcomes (timestamp.py). After _keep, so the judge's transcript is in the same commit.
+            out["committed"] = timestamp.commit(session, name, root)
         storage.atomic_write_text(log_path, json.dumps(out, indent=1) + "\n")
         return out
     raise RuntimeError("unreachable")

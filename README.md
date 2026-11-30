@@ -29,6 +29,7 @@ What the project is for, and the rules it is built by: [PROJECT.md](PROJECT.md).
 
 - **Code and AI have separate jobs.** The passes research, decide and write files. They can't send orders: only `paper/broker.py` does, and only to a paper account.
 - **Everything is a file in `journal/`**, committed to git: screens, research notes, proposals, fills and post-mortems. The dashboard and the scoring both read from there.
+- **Verdicts are public before their outcomes.** Each pass's record is committed and pushed as the pass ends (`timestamp.py`, since 2026-11-30), so GitHub's history shows every verdict within about a minute of its recording.
 - **The judge stays uninfluenced.** Passes never see the record, lessons or side data, so every verdict tests the research on its own.
 
 ## How it runs
@@ -38,7 +39,7 @@ Everything runs on one Mac through launchd (times Central, trading days):
 | When | Job | What it does |
 |---|---|---|
 | 3:30 PM | `fr bars` | daily bars from Yahoo |
-| 6:00 PM | nightly | brief, earnings dates and screen; commits and pushes `journal/` |
+| 6:00 PM | nightly | brief, earnings dates and screen; commits and pushes the rest of `journal/` |
 | 7:30 PM (Sun–Thu) | night pass | judges the after-hours screen for the next session |
 | 8:45 AM | morning pass | judges the pre-market and first minutes of trading |
 | 12:00 PM | midday pass | judges the morning's trading, reviews open trades |
