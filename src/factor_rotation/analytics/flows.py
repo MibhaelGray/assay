@@ -50,7 +50,9 @@ def _on_or_before(d: date, sessions: set[date]) -> date:
 def calendar(as_of: date) -> dict:
     """Option expiries, VIX expiry and month/quarter ends after as_of, counted in sessions (1 = the next session)."""
     sessions = _sessions(as_of + timedelta(days=1), as_of + timedelta(days=130))
-    held = set(_sessions(as_of - timedelta(days=10), as_of + timedelta(days=130)))
+    # 45 days back: this month's third Friday and the VIX expiry before next month's can both sit more than ten days
+    # behind a month-end as_of, and _on_or_before has to find a session at or before them (first seen 2026-11-30).
+    held = set(_sessions(as_of - timedelta(days=45), as_of + timedelta(days=130)))
     index = {d: i + 1 for i, d in enumerate(sessions)}
 
     def entry(d: date, **extra) -> dict:
