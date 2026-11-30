@@ -102,16 +102,18 @@ def _side(v, who: str, side: str) -> list[str]:
     return names
 
 
-def _plan(plan, legs: list[str], who: str) -> dict:
+def _plan(plan, legs: list[str], who: str, max_stop: float | None = None) -> dict:
     """A plan inside the outer limits: a time limit of 1 to MAX_HORIZON sessions and a stop on the trade's loss
-    from entry between the two STOP_LIMITS, optionally with price levels on a leg's close."""
+    from entry between STOP_LIMITS[0] and the ATR-relative ceiling `max_stop` (default STOP_BASE_MAX = 8%),
+    optionally with price levels on a leg's close."""
     if not isinstance(plan, dict):
         raise ValueError(f"{who}: a take needs a plan: {{\"horizon_days\": 3, \"stop\": {{\"spread_pct\": -4}}}}")
     h = plan.get("horizon_days")
     if not isinstance(h, int) or isinstance(h, bool) or not 1 <= h <= rules.MAX_HORIZON:
         raise ValueError(f"{who}: horizon_days must be 1-{rules.MAX_HORIZON} sessions, counting the first")
     stop = plan.get("stop")
-    tight, wide = rules.STOP_LIMITS
+    tight = rules.STOP_LIMITS[0]
+    wide = max_stop if max_stop is not None else rules.STOP_BASE_MAX
     pct = stop.get("spread_pct") if isinstance(stop, dict) else None
     if not isinstance(pct, (int, float)) or isinstance(pct, bool) or not -wide <= pct <= -tight:
         raise ValueError(f"{who}: stop.spread_pct must be between -{tight:g} and -{wide:g}: the loss from entry, in percent, that ends the trade")
@@ -123,6 +125,26 @@ def _plan(plan, legs: list[str], who: str) -> dict:
                 raise ValueError(f"{who}: stop rule {r!r} needs a leg's symbol and one positive below or above price")
         out["stop"]["rules"] = stop["rules"]
     return out
+
+
+def _own_daily_move(longs: list[str], shorts: list[str]) -> float | None:
+    """Estimate typical daily move (ATR %) for an own idea's core side so high-ATR own ideas get the same ceiling."""
+    from ..analytics.technicals import atr
+
+    hedge = rules._hedge(longs, shorts)
+    core = [s for s in (*longs, *shorts) if s != hedge] or [*longs, *shorts]
+    if not core:
+        return None
+    try:
+        df = bars.load(core)
+        vals = []
+        for sym, g in df.groupby("symbol"):
+            g = g.sort_values("date")
+            if len(g) >= 20 and g["close"].iloc[-1] > 0:
+                vals.append(float(atr(g).iloc[-1] / g["close"].iloc[-1]))
+        return float(sum(vals) / len(vals)) if vals else None
+    except Exception:
+        return None
 
 
 def reports_inside(symbols: list[str], session: date, horizon: int, kind: str | None = None) -> list[str]:
@@ -165,14 +187,17 @@ def pair_stats(longs: list[str], shorts: list[str]) -> dict | None:
 
 def _signal(c: dict) -> dict:
     """What the screen saw, kept with the verdict so the two can be compared later."""
-    return {k: c[k] for k in ("why", "chart", "numbers", "score", "adjust", "hedge", "hedge_fit", "moved_with", "members",
-                                 "next_earnings", "also", "door", "route", "primary_links") if k in c}
+    return {k: c[k] for k in ("why", "chart", "numbers", "score", "screen_tier", "screen_rank", "fresh", "adjust",
+                                 "hedge", "hedge_fit", "moved_with", "members", "next_earnings", "also", "door", "route",
+                                 "primary_links") if k in c}
 
 
 def _from_screen(c: dict, rank: int, screen: dict) -> dict:
     from ..screen import route_of
     sides = rules._sides(c)
-    source = f"live screen {screen['session']} {screen['slot']} #{rank}" if screen.get("live") else f"screen {screen['as_of']} #{rank}"
+    # Use the hidden pre-shuffle screen rank when recorded (v6+), falling back to list position for older screens.
+    true_rank = c.get("screen_rank") or rank
+    source = f"live screen {screen['session']} {screen['slot']} #{true_rank}" if screen.get("live") else f"screen {screen['as_of']} #{true_rank}"
     door, route = (c["door"], c["route"]) if c.get("door") and c.get("route") else route_of(c["setup"], c["kind"])
     return {"name": c["name"], "kind": c["kind"], "setup": c["setup"], "door": door, "route": route,
             "direction": c["direction"], "source": source, "signal": _signal(c),
@@ -226,7 +251,13 @@ def _proposal(raw: dict, session: date, screen: dict | None, cands: dict, kind: 
     if "plan" in raw or take:
         if not legs:
             raise ValueError(f"{who}: give the legs (long and/or short); the screen has no tradable default for it")
-        p["plan"] = _plan(raw.get("plan"), legs, who)
+        c0 = cands[raw["candidate"]][1] if raw.get("candidate") else None
+        if c0:
+            nums = c0.get("numbers") or {}
+            daily_move = nums.get("atr_pct") if c0["kind"] in ("stock", "etf") else nums.get("sd_20d")
+        else:
+            daily_move = _own_daily_move(p["long"], p["short"])
+        p["plan"] = _plan(raw.get("plan"), legs, who, max_stop=rules.max_stop_pct(daily_move))
     p.update({"decision": raw["decision"], "conviction": c, "p_win": pw, "reason": raw["reason"].strip(), "reviewed": True,
               "reasoning": None, "wrong_if": None, "hedge_why": None, "through_earnings": None})
     if take:

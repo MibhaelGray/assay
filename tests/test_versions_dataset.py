@@ -20,9 +20,10 @@ def hits_names():
 
 
 class Labels(unittest.TestCase):
-    def test_everything_before_conviction_v2_is_one_bucket_and_v5_starts_on_11_30(self):
+    def test_everything_before_conviction_v2_is_one_bucket_and_v6_starts_on_11_30(self):
         self.assertEqual([versions.label(s) for s in ("2026-11-09", "2026-11-27", "2026-11-29", "2026-11-30", "2027-01-04")],
-                         ["pre-v5", "pre-v5", "pre-v5", "v5", "v5"])
+                         ["pre-v5", "pre-v5", "pre-v5", "v6", "v6"])
+        self.assertEqual([v["label"] for v in versions.VERSIONS], ["pre-v5", "v5", "v6"])
 
     def test_the_ledger_runs_forward(self):
         froms = [v["from"] for v in versions.VERSIONS[1:]]

@@ -107,6 +107,61 @@ def _frame(symbol: str, raw: pd.DataFrame, repair: bool = True) -> pd.DataFrame:
     return _fix_fresh_split(symbol, df) if repair else df
 
 
+def _expected_sessions(start: date, end: date) -> list[date]:
+    if start >= end:
+        return []
+    return [d.date() for d in NYSE.valid_days(start, end)]
+
+
+def missing_sessions(df: pd.DataFrame, lookback: int = 20) -> list[date]:
+    """NYSE trading sessions missing inside the tail of a symbol's daily bars (last `lookback` sessions)."""
+    if df is None or len(df) < 2:
+        return []
+    dates = sorted(pd.to_datetime(df["date"]).dt.date.unique())
+    tail = dates[-min(lookback, len(dates)):]
+    expected = _expected_sessions(tail[0], tail[-1])
+    have = set(tail)
+    return [d for d in expected if d not in have]
+
+
+def _repair_gaps_from_intraday(symbol: str, df: pd.DataFrame, lookback: int = 20) -> pd.DataFrame:
+    """Fill recent daily-bar holes from stored 5-minute regular-session bars when available, and log any remaining hole."""
+    gaps = missing_sessions(df, lookback=lookback)
+    if not gaps:
+        return df
+    log.warning("bars_gap_detected symbol=%s missing=%s", symbol, [d.isoformat() for d in gaps])
+    intra = _read(intraday_path(symbol))
+    if intra is None or intra.empty:
+        return df
+    sub = intra.copy()
+    sub["ny"] = pd.DatetimeIndex(sub["at"]).tz_convert(NY)
+    sub["day"] = sub["ny"].dt.date
+    med_vol = float(df["volume"].tail(20).median()) if "volume" in df.columns and not df.empty else 0.0
+    added = []
+    for g in gaps:
+        day_bars = sub[sub["day"] == g].sort_values("ny")
+        if len(day_bars) < 5:
+            continue
+        closes = day_bars["close"].astype(float)
+        added.append({
+            "symbol": symbol,
+            "date": pd.Timestamp(g),
+            "open": float(closes.iloc[0]),
+            "high": float(closes.max()),
+            "low": float(closes.min()),
+            "close": float(closes.iloc[-1]),
+            "volume": med_vol,
+            "raw_close": float(closes.iloc[-1]),
+        })
+    if not added:
+        return df
+    cols = list(df.columns)
+    patch = pd.DataFrame(added)[cols]
+    out = pd.concat([df, patch], ignore_index=True).sort_values("date").drop_duplicates(subset=["date"], keep="last").reset_index(drop=True)
+    log.warning("bars_gap_repaired symbol=%s filled=%s", symbol, [a["date"].date().isoformat() for a in added])
+    return out
+
+
 def _save(symbol: str, df: pd.DataFrame) -> bool:
     """Write a pull unless it holds less than we already have, so a bad response can't shorten the history."""
     path = bars_path(symbol)
@@ -115,7 +170,8 @@ def _save(symbol: str, df: pd.DataFrame) -> bool:
     if storage.exists(path) and pd.to_datetime(storage.read(path)["date"]).max() > df["date"].max():
         log.warning("bars_older_than_stored symbol=%s", symbol)
         return False
-    storage.write(df, path)
+    df = _repair_gaps_from_intraday(symbol, df)
+    _store(df, path)
     return True
 
 
@@ -136,6 +192,8 @@ def _merge_recent(new: pd.DataFrame, stored: pd.DataFrame) -> pd.DataFrame | Non
     if both.empty or ((both["close"] / both["close_old"] - 1).abs() > OVERLAP_TOLERANCE).any():
         return None
     merged = pd.concat([old[old["date"] < new["date"].min()], new], ignore_index=True)
+    if missing_sessions(merged):
+        return None
     return None if new["symbol"].iloc[0] not in INDEXES and _suspect(merged) else merged
 
 

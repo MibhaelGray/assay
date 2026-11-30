@@ -74,14 +74,17 @@ def crossable(book_: tuple[float, float] | None, limit: float = MAX_CROSS_SPREAD
 
 
 MAX_HORIZON = 10           # sessions, counting the first
-STOP_LIMITS = (1.0, 8.0)   # percent loss from entry: no tighter than the first, no wider than the second
+STOP_BASE_MAX = 8.0        # percent: default stop ceiling for normal-volatility names (ATR <= 4%)
+STOP_HARD_MAX = 15.0       # percent: absolute stop ceiling for high-volatility names (v6, 2026-11-30)
+STOP_ATR_MULT = 2.0        # custom stop ceiling scales as max(8%, min(2 * daily_move, 15%))
+STOP_LIMITS = (1.0, STOP_HARD_MAX)  # outer absolute bounds on stop loss from entry
 MAX_EXTENSION = 3          # sessions
 
 # How long each setup is held and how far the spread may fall before it is stopped, as a multiple of the
 # trade's typical daily move (ATR % for a stock, the spread's daily sd for a basket or factor pair). The
 # earnings horizon matches the drift measured in the gap table (next open through four sessions).
 HORIZON = {
-    "edgar_8k": 5, "edgar_13d": 5, "edgar_late_filing": 5, "edgar_insider_buy": 5,
+    "edgar_8k": 5, "edgar_13d": 5, "edgar_late_filing": 5, "edgar_insider_buy": 5, "edgar_6k": 5,
     "earnings_gap_held": 4, "earnings_gap_faded": 4, "earnings_report": 4, "peer_readthrough": 3,
     "breakout": 5, "breakdown": 5, "reclaim_200": 5,
     "lost_200": 5, "relative_strength": 3, "relative_weakness": 3, "turn": 3, "stretched": 3,
@@ -89,8 +92,24 @@ HORIZON = {
     "factor_turn": 5, "factor_stretched": 3, "live_move": 3, "overnight_move": 3,
 }
 STOP_MOVES = 1.5
-STOP_RANGE = (2.0, 8.0)    # percent
+STOP_RANGE = (2.0, STOP_HARD_MAX)  # percent (v6: widened from 8% so high-ATR default plans match 1.5 ATR up to 15%)
 DEFAULT_STOP = 3.0         # percent, when the screen gives no daily move
+
+
+def max_stop_pct(daily_move: float | None = None) -> float:
+    """ATR-relative stop ceiling (v6): max(8%, min(2 * daily_move, 15%)), or 8% when unknown.
+    Leaves names at or below 4% ATR unchanged at 8%; high-ATR names scale up to 15% while side_dollars
+    automatically shrinks notional so planned dollar risk stays fixed."""
+    if not daily_move or math.isnan(daily_move) or daily_move <= 0:
+        return STOP_BASE_MAX
+    return round(max(STOP_BASE_MAX, min(STOP_ATR_MULT * daily_move * 100, STOP_HARD_MAX)), 1)
+
+
+def r_multiple(bps: float | None, stop_pct: float | None) -> float | None:
+    """Plan or real result in R-multiples: bps / 100 / |stop_pct|, for equal-risk comparison across stop widths."""
+    if bps is None or not stop_pct or math.isnan(bps) or math.isnan(stop_pct):
+        return None
+    return round(bps / 100.0 / abs(stop_pct), 3)
 
 
 def _stop_pct(daily_move: float | None) -> float:

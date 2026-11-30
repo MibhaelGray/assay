@@ -35,6 +35,15 @@ VERSIONS = (
              "trading $25M a day or more (smallmid.py), tagged `tier` on every verdict. Every verdict also carries the stock's "
              "`market_cap` (caps.py), and every live screen saves all of its hits, listed or not, for scoring "
              "(journal/screens/hits, paper/hits.py); neither is shown to a pass."},
+    {"label": "v6", "from": "2026-11-30",
+     "note": "Hit-list redesign and ATR-relative stop ceiling (from 2026-11-30 morning; 2026-11-30 night stays stamped v5). "
+             "Selection drops the `WEIGHTS + strength/6` formula for explicit priority tiers (filings -> earnings -> live/theme shocks -> chart), "
+             "freshness-first (`run == 1`), seeded tie-break, and shuffled live presentation with hidden `screen_rank`. "
+             "Stretched family moves to 0 judged slots (scored in hits.csv only); overnight/extended thematic baskets earn 1 slot per theme with overlap collapse; "
+             "foreign Form 6-K + residual move joins Door 1 (edgar.py). Plumbing fixes: daily-bar gap detection/repair + unfrozen baskets, "
+             "midpoint + $25k `_trading` overnight pricing, reaction-day `earnings_report` direction, and 3-session rejudge window. "
+             "Stop ceiling scales ATR-relatively `max(8%, min(2*ATR, 15%))` with `STOP_RANGE=(2, 15)` and R-multiples (`plan_r`, `paper_r`) in the dataset. "
+             "Shadow-logs beta-adjusted overnight gap-z, beta-adjusted relative strength, and 60-day ATR in hits.csv."},
 )
 
 # What each part of the fingerprint hashes, relative to the repository.

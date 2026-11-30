@@ -237,7 +237,7 @@ def fetch_recent(symbols: list[str], as_of: date, lookback_days: int = 2, form4_
             cik_to_sym.setdefault(c, sym)
 
     by_symbol: dict[str, list[dict]] = {}
-    counts = {"8k_material": 0, "8k_earnings": 0, "13d": 0, "late": 0, "form4_buys": 0}
+    counts = {"8k_material": 0, "8k_earnings": 0, "6k": 0, "13d": 0, "late": 0, "form4_buys": 0}
     truncated: list[str] = []
     seen_acc: set[tuple[str, str, str]] = set()
 
@@ -275,6 +275,25 @@ def fetch_recent(symbols: list[str], as_of: date, lookback_days: int = 2, form4_
                 add(sym, {"setup": "edgar_earnings", "direction": "long", "filed": fdate, "adsh": adsh, "items": [EARNINGS_ITEM],
                           "url": url, "why": f"filed 8-K Item 2.02 (earnings release) on {fdate}"})
                 counts["8k_earnings"] += 1
+
+        # 1b. Form 6-K (foreign private issuer reports — gated on a meaningful price move in screen.py)
+        hits_6k, trunc_6k = _efts_hits("6-K", start, as_of, fetcher)
+        if trunc_6k:
+            truncated.append("6-K")
+        for h in hits_6k:
+            src = h.get("_source") or {}
+            if src.get("sequence") != 1 or (src.get("form") or "").upper() != "6-K":
+                continue
+            hit = _match_symbol(src.get("ciks") or [], cik_to_sym)
+            if not hit:
+                continue
+            sym, cik = hit
+            adsh = src.get("adsh") or ""
+            url = _doc_url(cik, h.get("_id") or "", adsh)
+            fdate = src.get("file_date") or as_of.isoformat()
+            add(sym, {"setup": "edgar_6k", "direction": "long", "filed": fdate, "adsh": adsh, "url": url,
+                      "why": f"filed Form 6-K on {fdate}"})
+            counts["6k"] += 1
 
         # 2. Initial Schedule 13Ds and NT 10-K / NT 10-Q late-filing notices
         hits_other, trunc_other = _efts_hits("SC 13D,SCHEDULE 13D,NT 10-K,NT 10-Q", start, as_of, fetcher)

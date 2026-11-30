@@ -84,6 +84,7 @@ SETUPS = {
     "edgar_13d": "filed an initial activist Schedule 13D stake",
     "edgar_late_filing": "filed a late-filing notice (NT 10-K or NT 10-Q)",
     "edgar_insider_buy": "open-market Form 4 purchase by officers or directors",
+    "edgar_6k": "filed a Form 6-K (foreign issuer report) accompanied by a meaningful price move",
     "earnings_gap_held": "gapped at least 1.5 ATR on earnings, closed strong on heavy volume and held",
     "earnings_gap_faded": "gapped on earnings and closed weak, or good news sold / bad news bought",
     "earnings_report": "reported earnings since the prior session (no move bar required)",

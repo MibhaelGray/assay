@@ -34,8 +34,9 @@ from pathlib import Path
 from .. import bars, caps, journal
 from . import holds, learn, rules
 
-NUMBERS = ("atr_pct", "rsi", "ret_1d", "ret_5d", "ret_20d", "vol_ratio", "dist20_atr", "trend", "tightness", "usd_volume",
-           "overnight_move_atr", "live_move_atr")
+NUMBERS = ("atr_pct", "atr_pct_60d", "beta_spy", "gap_sd_120d", "rsi", "ret_1d", "ret_1d_beta_adj", "ret_5d", "ret_20d",
+           "vol_ratio", "dist20_atr", "trend", "tightness", "usd_volume", "overnight_move_atr", "overnight_beta_adj",
+           "overnight_gap_z", "live_move_atr")
 COLUMNS = [
     ("session", "key", "the trading session the pass was for"),
     ("pass", "key", "night, morning or midday (late/late2: extra night passes run by hand)"),
@@ -47,21 +48,28 @@ COLUMNS = [
     ("door", "decision", "disclosure (something was published) or market_move (the price moved)"),
     ("route", "decision", "earnings, edgar_filing, peer_readthrough, volume_shock, macro_etf_shock or chart_control"),
     ("status", "decision", "where it ended up: listed; list_full (ranked below the list); setup_cap (cut by its setup's cap); "
-                           "in_book; judged_recently; twin_fund (same signal as a listed fund it moves with); overnight_spread "
+                           "in_book; judged_recently; twin_fund (same signal as a listed fund/basket it moves with); overnight_spread "
                            "(dropped for its overnight market); in_basket (folded into its flagged basket); "
-                           "earnings_next_session (held back: it reports inside the next session)"),
+                           "earnings_next_session (held back: it reports inside the next session); "
+                           "shadow_overnight / shadow_rel_beta (v6 shadow measurement triggers, unseen by the judge)"),
     ("listed", "decision", "True when it was one of the candidates the judge ruled on"),
-    ("rank", "decision", "its place among the screen's ranked hits, 1 the top score; blank for in_basket and earnings_next_session"),
-    ("score", "decision", "the screen's score"),
+    ("rank", "decision", "its place among the screen's ranked hits, 1 the top selection; blank for in_basket, held_back and shadow"),
+    ("screen_tier", "decision", "v6 priority tier (1=filings, 2=earnings, 3=live/theme shocks, 4=chart, 5=stretched)"),
+    ("fresh", "decision", "True when this (name, setup, direction) was not on the immediately preceding screen's hits"),
+    ("score", "decision", "legacy diagnostic score"),
     ("strength", "decision", "the setup's strength, before its weight"),
     ("hits", "decision", "how many hits that screen had"),
     ("list_size", "decision", "how many candidates that screen listed"),
     ("run", "decision", "passes in a row this name has hit on this setup and direction, 1 the first: keep 1 to count each move once"),
     ("tier", "decision", "universe tier: smallmid, etf_basket or large_mid"),
     ("market_cap", "decision", "the stock's market value in dollars on the last session before the pass: the latest pull (about monthly, caps.py) scaled by the stock's price change since; blank for funds, baskets and pairs"),
-    ("atr_pct", "decision", "average true range as a share of price"),
+    ("atr_pct", "decision", "14-day Wilder ATR as a share of price"),
+    ("atr_pct_60d", "decision", "slower 60-day Wilder ATR as a share of price (logged beside 14d ATR for shadow study)"),
+    ("beta_spy", "decision", "60-day beta to SPY (clamped 0-3)"),
+    ("gap_sd_120d", "decision", "120-session close-to-open gap standard deviation"),
     ("rsi", "decision", "14-day RSI"),
     ("ret_1d", "decision", "return on the last session"),
+    ("ret_1d_beta_adj", "decision", "last-session return minus beta_spy * SPY return"),
     ("ret_5d", "decision", "return over 5 sessions"),
     ("ret_20d", "decision", "return over 20 sessions"),
     ("vol_ratio", "decision", "volume against its average"),
@@ -69,7 +77,9 @@ COLUMNS = [
     ("trend", "decision", "up, down or mixed (50-day against 200-day)"),
     ("tightness", "decision", "recent daily range against the 50 sessions before"),
     ("usd_volume", "decision", "average daily dollar volume"),
-    ("overnight_move_atr", "decision", "overnight move, in ATRs (night passes)"),
+    ("overnight_move_atr", "decision", "overnight midpoint move, in ATRs (night passes)"),
+    ("overnight_beta_adj", "decision", "overnight midpoint move minus beta_spy * SPY overnight midpoint move"),
+    ("overnight_gap_z", "decision", "overnight beta-adjusted residual divided by gap_sd_120d"),
     ("live_move_atr", "decision", "move at the screen's live price, in ATRs"),
     ("hedge", "decision", "the hedge the screen picked"),
     ("hedge_corr", "decision", "60-day correlation with that hedge"),
@@ -84,6 +94,7 @@ COLUMNS = [
     ("plan_status", "outcome", "open, stopped, time or unpriced (a leg had no live price on the screen)"),
     ("settled", "outcome", "True once the plan has finished and its time limit has passed: what to count"),
     ("plan_bps", "outcome", "the default plan's result from the screen's live prices, basis points before costs (blank until it finishes)"),
+    ("plan_r", "outcome", "the default plan's result in R-multiples (plan_bps / 100 / |stop_pct|), for equal-risk comparison"),
     ("plan_so_far_bps", "outcome", "its mark while open"),
     ("plan_best_bps", "outcome", "best close along the way"),
     ("plan_worst_bps", "outcome", "worst close along the way"),
@@ -152,10 +163,12 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
             held, stopped = (path[0], path[1]) if path else ([], [])
             done = bool(res) and res["status"] in ("time", "stopped")
             num, fit = h.get("numbers") or {}, h.get("hedge_fit") or {}
+            stop_pct = ((h.get("plan") or {}).get("stop") or {}).get("spread_pct")
+            plan_bps = res["bps"] if done else None
             row = {
                 "session": d["session"], "pass": d["slot"], "built_at": d.get("built_at"),
-                **{k: h.get(k) for k in ("name", "setup", "direction", "kind", "door", "route", "status", "rank", "score",
-                                         "strength", "tier", "market_cap", "hedge", "why")},
+                **{k: h.get(k) for k in ("name", "setup", "direction", "kind", "door", "route", "status", "rank",
+                                         "screen_tier", "fresh", "score", "strength", "tier", "market_cap", "hedge", "why")},
                 # the value on the pass's own day: the pull is about monthly (caps.on_day)
                 "market_cap": (caps.on_day(h["market_cap"], h.get("market_cap_as_of"), d["session"], closes.get(h["name"]))
                                if h.get("market_cap") else None),
@@ -165,9 +178,10 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
                 "next_earnings": (h.get("next_earnings") or {}).get("date"),
                 "long_legs": " ".join(h["long"]) or None, "short_legs": " ".join(h["short"]) or None,
                 "horizon_days": (h.get("plan") or {}).get("horizon_days"),
-                "stop_pct": ((h.get("plan") or {}).get("stop") or {}).get("spread_pct"),
+                "stop_pct": stop_pct,
                 "plan_status": res["status"] if res else None, "settled": bool(done and res.get("mature")),
-                "plan_bps": res["bps"] if done else None,
+                "plan_bps": plan_bps,
+                "plan_r": rules.r_multiple(plan_bps, stop_pct),
                 "plan_so_far_bps": res["bps"] if res and not done and "bps" in res else None,
                 "plan_best_bps": res.get("best_bps") if res else None, "plan_worst_bps": res.get("worst_bps") if res else None,
                 "plan_sessions": res.get("sessions") if res else None, "plan_exit": res.get("exit_date") if done else None,

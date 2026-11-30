@@ -194,9 +194,9 @@ class Shortlist(unittest.TestCase):
 
     def test_funds_that_move_together_are_one_idea(self):
         ranked = [cand("MTUM", "turn", 2.7, "etf"), cand("XLK", "turn", 2.6, "etf"), cand("QQQ", "turn", 2.5, "etf"),
-                  cand("XLE", "turn", 2.4, "etf"), cand("XLK", "stretched", 1.2, "etf", "short")]
+                  cand("XLE", "turn", 2.4, "etf"), cand("XLK", "breakout", 2.2, "etf", "long")]
         top, _, _ = screen._shortlist(ranked, self.r, {})
-        self.assertEqual([(c["name"], c["setup"]) for c in top], [("MTUM", "turn"), ("XLE", "turn"), ("XLK", "stretched")])
+        self.assertEqual([(c["name"], c["setup"]) for c in top], [("MTUM", "turn"), ("XLE", "turn"), ("XLK", "breakout")])
         self.assertEqual(top[0]["moved_with"], ["XLK", "QQQ"])
         self.assertIn("XLK, QQQ gave the same signal", top[0]["why"])
 

@@ -69,7 +69,16 @@ $1,000,000 on the IBKR paper account, trades held 1 to 10 sessions. It is the cl
   trade. A second night pass (`late`) can be run by hand for names the night pass did not judge.
 - **Each pass judges up to 25 candidates** (since 2026-11-22; 40 from 11-16, 20 before), and no kind of setup
   gets more than 6 of them, so the list can be shorter. At 40, a third of all verdicts went to stretched names the
-  judge took once in 161, and most names came back thinly researched. Every candidate gets a verdict and a rank.
+  judge took once in 161, and most names came back thinly researched. From **v6 (2026-11-30)**, selection replaces
+  the `WEIGHTS + strength/6` formula with explicit priority tiers (SEC filings including Form 6-K + move → earnings →
+  live/overnight/theme shocks → chart setups), freshness-first (`run == 1`) with a seeded tie-break, and **shuffled**
+  presentation to the judge (hidden `screen_rank` preserved for scoring). Stretched setups drop to 0 judged slots
+  (scored mechanically in `hits.csv`), overnight/extended thematic baskets earn 1 slot per theme (overlapping themes
+  collapsed), overnight moves use bid/ask midpoint + `$25,000` traded, the rejudge window matches the 3-session
+  earnings window, and the stop ceiling scales ATR-relatively as `max(8%, min(2 × ATR, 15%))` (same 0.15% risk per
+  trade via inverse-stop sizing, with R-multiples recorded in the dataset). Shadow beta-adjusted overnight gap-z,
+  beta-adjusted relative strength, and 60-day ATR are logged in `hits.csv` for ~20 sessions before any trigger swap.
+  Every candidate gets a verdict and a rank.
 - **One judge, the same every time.** The passes run as background jobs outside the Claude app, so the models are
   pinned: the judge is Fable 5.2 at high effort, and each research agent is Sonnet 5.5 at medium effort.
 - **Research stays focused, and is left to its own judgment.** One agent a name with the same bare brief every

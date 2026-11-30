@@ -93,11 +93,18 @@ class EdgarClient(unittest.TestCase):
                                                                       "items": [], "file_date": "2026-11-24", "adsh": "0003-26-000001"}},
         ]}}
 
+        efts_6k = {"hits": {"total": {"value": 1}, "hits": [
+            {"_id": "0004-26-000001:f6k.htm", "_source": {"sequence": 1, "ciks": ["0000001001"], "form": "6-K",
+                                                          "items": [], "file_date": "2026-11-24", "adsh": "0004-26-000001"}},
+        ]}}
+
         def fake_fetch(url: str) -> bytes:
             if "company_tickers.json" in url:
                 return json.dumps(tickers).encode()
             if "forms=8-K" in url:
                 return json.dumps(efts_8k).encode()
+            if "forms=6-K" in url:
+                return json.dumps(efts_6k).encode()
             if "SC+13D" in url or "SC%2013D" in url:
                 return json.dumps(efts_13d).encode()
             if "forms=4" in url:
@@ -110,8 +117,8 @@ class EdgarClient(unittest.TestCase):
             with mock.patch.object(edgar, "_cache_dir", return_value=Path(tmp)):
                 res = edgar.fetch_recent(["AAA", "BBB", "CCC", "DDD"], date(2026, 11, 24), fetcher=fake_fetch)
         self.assertTrue(res["ok"])
-        self.assertEqual(res["counts"], {"8k_material": 1, "8k_earnings": 1, "13d": 1, "late": 1, "form4_buys": 1})
-        self.assertEqual([e["setup"] for e in res["by_symbol"]["AAA"]], ["edgar_8k"])
+        self.assertEqual(res["counts"], {"8k_material": 1, "8k_earnings": 1, "6k": 1, "13d": 1, "late": 1, "form4_buys": 1})
+        self.assertEqual(sorted(e["setup"] for e in res["by_symbol"]["AAA"]), ["edgar_6k", "edgar_8k"])
         self.assertEqual(sorted(e["setup"] for e in res["by_symbol"]["BBB"]), ["edgar_earnings", "edgar_insider_buy"])
         self.assertEqual([e["setup"] for e in res["by_symbol"]["CCC"]], ["edgar_13d"])   # 13D/A ignored
         self.assertEqual([e["setup"] for e in res["by_symbol"]["DDD"]], ["edgar_late_filing"])

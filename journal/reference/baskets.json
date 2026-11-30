@@ -1,6 +1,6 @@
 {
   "note": "Themed baskets: equal-weight groups of stocks for ideas no single ETF captures. A watchlist, not recorded ideas. Members come from IBKR's theme data (search_investment_topics / get_theme_details) and the dossier; every member is checked with IBKR (search_contracts for a US listing, get_price_snapshot avg_90d_usd_volume of at least about $20M; names in the standard universe skip the volume check). The snapshot is IBKR's change from the prior close at the time shown; after 16:00 it includes after-hours trades. Members added 2026-11-12 come from the widened universe (universe.INDEX_STOCKS: S&P 500 and 400 names trading at least $20M a day on our Yahoo bars), so like other universe names they skip the IBKR volume check and have no snapshot until the next refresh. Since 2026-11-16 every basket must pass the cohesion test (`fr baskets check`, basket_check.py): over the last 120 sessions, each member's daily return after removing its hedge's part correlates at least 0.25 with the rest of the basket's, and the basket averages at least 0.35. Re-run monthly and before adding a basket. On 2026-11-16 the S&P 500 was sorted into industry baskets from its GICS sub-industries (with S&P 400 peers where a group needed a third name); a group or member that failed the cohesion test was left out, so about a sixth of the index is in no basket and is screened as single stocks only.",
-  "updated": "2026-11-16",
+  "updated": "2026-11-30",
   "snapshot_at": "2026-11-05T16:00:00-05:00",
   "baskets": [
     {
@@ -76,6 +76,11 @@
           "avg_usd_volume_90d": 281326382,
           "change_pct": 2.99,
           "added": "2026-11-09"
+        },
+        {
+          "symbol": "CLSK",
+          "why": "CleanSpark Inc. Common Stock: Finance: Consumer Services (cohesion 0.86)",
+          "added": "2026-11-30"
         }
       ],
       "hedge_change_pct": -11.21,
@@ -303,6 +308,11 @@
           "avg_usd_volume_90d": 168817928,
           "change_pct": 5.7,
           "added": "2026-11-09"
+        },
+        {
+          "symbol": "SKHY",
+          "why": "SK hynix Inc.: Semiconductors (cohesion 0.54)",
+          "added": "2026-11-30"
         }
       ],
       "hedge_change_pct": -11.21
@@ -483,6 +493,16 @@
           "avg_usd_volume_90d": 24063719,
           "change_pct": 11.34,
           "added": "2026-11-09"
+        },
+        {
+          "symbol": "NXE",
+          "why": "Nexgen Energy Ltd.: Uranium (cohesion 0.82)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "DNN",
+          "why": "Denison Mines Corp: Uranium (cohesion 0.84)",
+          "added": "2026-11-30"
         }
       ],
       "hedge_change_pct": -0.71
@@ -1052,6 +1072,21 @@
           "why": "Zebra: scanners, mobile computers and warehouse robots for logistics automation",
           "avg_usd_volume_90d": null,
           "change_pct": null
+        },
+        {
+          "symbol": "IPGP",
+          "why": "IPG Photonics: Electronic Manufacturing Services (cohesion 0.62)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "DGII",
+          "why": "Digi International Inc. Common Stock: Computer Communications Equipment (cohesion 0.43)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CLS",
+          "why": "Celestica, Inc.: Electronic Components (cohesion 0.45)",
+          "added": "2026-11-30"
         }
       ],
       "hedge_change_pct": -4.12,
@@ -1102,6 +1137,26 @@
           "avg_usd_volume_90d": 36271580,
           "change_pct": 6.47,
           "added": "2026-11-09"
+        },
+        {
+          "symbol": "BHP",
+          "why": "BHP Group Limited: Other Industrial Metals & Mining (cohesion 0.83)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RIO",
+          "why": "Rio Tinto Plc: Other Industrial Metals & Mining (cohesion 0.80)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VALE",
+          "why": "VALE S.A.: Other Industrial Metals & Mining (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KALU",
+          "why": "Kaiser Aluminum Corporation Common Stock: Metal Fabrications (cohesion 0.49)",
+          "added": "2026-11-30"
         }
       ],
       "hedge_change_pct": -2.91,
@@ -1423,6 +1478,26 @@
           "avg_usd_volume_90d": 238631048,
           "change_pct": -1.04,
           "added": "2026-11-09"
+        },
+        {
+          "symbol": "CSTM",
+          "why": "Constellium SE Ordinary Shares (France): Metal Fabrications (cohesion 0.56)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CENX",
+          "why": "Century Aluminum Company Common Stock: Aluminum (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AA",
+          "why": "Alcoa: Aluminum (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MT",
+          "why": "Arcelor Mittal NY Registry Shar: Steel (cohesion 0.47)",
+          "added": "2026-11-30"
         }
       ],
       "hedge_change_pct": 2.27
@@ -1579,6 +1654,31 @@
           "symbol": "OWL",
           "why": "Blue Owl: direct lending and data-center financing",
           "avg_usd_volume_90d": 195201974
+        },
+        {
+          "symbol": "BAM",
+          "why": "Brookfield Asset Management Inc: Asset Management (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HLNE",
+          "why": "Hamilton Lane: Asset Management & Custody Banks (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BN",
+          "why": "Brookfield Corporation: Asset Management (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "APAM",
+          "why": "Artisan Partners Asset Management Inc. Class A Common Stock: Investment Managers (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FHI",
+          "why": "Federated Hermes: Asset Management & Custody Banks (cohesion 0.48)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1614,6 +1714,31 @@
           "symbol": "WDAY",
           "why": "Workday: enterprise HR and finance software",
           "avg_usd_volume_90d": 612869302
+        },
+        {
+          "symbol": "SAP",
+          "why": "SAP  SE: Software - Application (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "APPF",
+          "why": "AppFolio: Application Software (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "OTEX",
+          "why": "Open Text Corporation: Software - Application (cohesion 0.69)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PEGA",
+          "why": "Pegasystems: Application Software (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MANH",
+          "why": "Manhattan Associates: Application Software (cohesion 0.66)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1644,6 +1769,21 @@
           "symbol": "RRC",
           "why": "Range Resources: Appalachian gas",
           "avg_usd_volume_90d": 156882842
+        },
+        {
+          "symbol": "CNX",
+          "why": "CNX Resources: Oil & Gas Exploration & Production (cohesion 0.82)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GPOR",
+          "why": "Gulfport Energy Corporation Common Shares: Oil & Gas Production (cohesion 0.72)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BKV",
+          "why": "BKV Corporation Common Stock: Oil & Gas Production (cohesion 0.51)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1679,6 +1819,26 @@
           "symbol": "MCHP",
           "why": "Microchip: microcontrollers for industry",
           "avg_usd_volume_90d": 809233109
+        },
+        {
+          "symbol": "POWI",
+          "why": "Power Integrations Inc. Common Stock: Semiconductors (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SYNA",
+          "why": "Synaptics: Semiconductors (cohesion 0.48)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CRUS",
+          "why": "Cirrus Logic: Semiconductors (cohesion 0.43)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "STM",
+          "why": "STMicroelectronics N.V.: Semiconductors (cohesion 0.39)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1762,6 +1922,11 @@
           "why": "Yum! Brands: Restaurants",
           "change_pct": 0.55,
           "avg_usd_volume_90d": 371450345
+        },
+        {
+          "symbol": "QSR",
+          "why": "Restaurant Brands International: Restaurants (cohesion 0.56)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1817,6 +1982,11 @@
           "symbol": "SNOW",
           "why": "Snowflake: data cloud",
           "avg_usd_volume_90d": 1490780140
+        },
+        {
+          "symbol": "FSLY",
+          "why": "Fastly Inc. Class A Common Stock: Computer Software: Prepackaged Software (cohesion 0.46)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1891,6 +2061,21 @@
           "why": "Charter Communications: Cable & Satellite",
           "change_pct": 0.4,
           "avg_usd_volume_90d": 386445030
+        },
+        {
+          "symbol": "BCE",
+          "why": "BCE, Inc.: Telecom Services (cohesion 0.66)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VOD",
+          "why": "Vodafone Group Plc: Telecom Services (cohesion 0.41)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TU",
+          "why": "Telus Corporation: Telecom Services (cohesion 0.43)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1925,6 +2110,11 @@
           "why": "TKO Group Holdings: Movies & Entertainment",
           "change_pct": -2.61,
           "avg_usd_volume_90d": 206856840
+        },
+        {
+          "symbol": "SIRI",
+          "why": "SiriusXM: Broadcasting (cohesion 0.37)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -1971,6 +2161,26 @@
           "why": "Reddit: Interactive Media & Services",
           "change_pct": -5.67,
           "avg_usd_volume_90d": 898751646
+        },
+        {
+          "symbol": "MMYT",
+          "why": "MakeMyTrip Limited: Travel Services (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PINS",
+          "why": "Pinterest: Interactive Home Entertainment (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GLBE",
+          "why": "Global-E Online Ltd.: Internet Retail (cohesion 0.61)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SPOT",
+          "why": "Spotify Technology S.A.: Internet Content & Information (cohesion 0.55)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2011,6 +2221,31 @@
           "why": "MGM Resorts: Casinos & Gaming",
           "change_pct": -0.78,
           "avg_usd_volume_90d": 138974276
+        },
+        {
+          "symbol": "H",
+          "why": "Hyatt: Hotels, Resorts & Cruise Lines (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "IHG",
+          "why": "Intercontinental Hotels Group: Lodging (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CHH",
+          "why": "Choice Hotels: Hotels, Resorts & Cruise Lines (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TNL",
+          "why": "Travel + Leisure Co.: Hotels, Resorts & Cruise Lines (cohesion 0.63)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HGV",
+          "why": "Hilton Grand Vacations: Hotels, Resorts & Cruise Lines (cohesion 0.61)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2045,6 +2280,16 @@
           "why": "PulteGroup: Homebuilding",
           "change_pct": -0.02,
           "avg_usd_volume_90d": 221393627
+        },
+        {
+          "symbol": "TOL",
+          "why": "Toll Brothers: Homebuilding (cohesion 0.89)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KBH",
+          "why": "KB Home: Homebuilding (cohesion 0.86)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2085,6 +2330,31 @@
           "why": "Tapestry, Inc.: Apparel, Accessories & Luxury Goods",
           "change_pct": 0.41,
           "avg_usd_volume_90d": 373027144
+        },
+        {
+          "symbol": "COLM",
+          "why": "Columbia Sportswear: Apparel, Accessories & Luxury Goods (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CRI",
+          "why": "Carter's Inc. Common Stock: Apparel (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PVH",
+          "why": "PVH Corp.: Apparel, Accessories & Luxury Goods (cohesion 0.48)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GAP",
+          "why": "Gap Inc.: Apparel Retail (cohesion 0.46)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CROX",
+          "why": "Crocs: Footwear (cohesion 0.49)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2113,6 +2383,16 @@
           "why": "Aptiv: Automotive Parts & Equipment",
           "change_pct": -2.43,
           "avg_usd_volume_90d": 174550765
+        },
+        {
+          "symbol": "STLA",
+          "why": "Stellantis N.V.: Auto Manufacturers (cohesion 0.48)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HMC",
+          "why": "Honda Motor Company, Ltd.: Auto Manufacturers (cohesion 0.36)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2141,6 +2421,11 @@
           "why": "Genuine Parts Company: Distributors",
           "change_pct": -0.94,
           "avg_usd_volume_90d": 146158068
+        },
+        {
+          "symbol": "VVV",
+          "why": "Valvoline: Automotive Retail (cohesion 0.42)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2187,6 +2472,26 @@
           "why": "Best Buy: Computer & Electronics Retail",
           "change_pct": -0.69,
           "avg_usd_volume_90d": 298923985
+        },
+        {
+          "symbol": "FND",
+          "why": "Floor & Decor: Home Improvement Retail (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "M",
+          "why": "Macy's: Broadline Retail (cohesion 0.56)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SGI",
+          "why": "Somnigroup International: Home Furnishings (cohesion 0.61)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RH",
+          "why": "RH: Homefurnishing Retail (cohesion 0.58)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2335,6 +2640,21 @@
           "why": "Deere & Company: Agricultural & Farm Machinery",
           "change_pct": -2.9,
           "avg_usd_volume_90d": 774597826
+        },
+        {
+          "symbol": "NTR",
+          "why": "Nutrien Ltd.: Agricultural Inputs (cohesion 0.64)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "DAR",
+          "why": "Darling Ingredients: Agricultural Products & Services (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "LYB",
+          "why": "LyondellBasell: Specialty Chemicals (cohesion 0.49)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2363,6 +2683,36 @@
           "why": "Baker Hughes: Oil & Gas Equipment & Services",
           "change_pct": -3.03,
           "avg_usd_volume_90d": 463493488
+        },
+        {
+          "symbol": "NOV",
+          "why": "NOV Inc.: Oil & Gas Equipment & Services (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WFRD",
+          "why": "Weatherford International: Oil & Gas Equipment & Services (cohesion 0.74)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FTI",
+          "why": "TechnipFMC: Oil & Gas Equipment & Services (cohesion 0.56)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NESR",
+          "why": "National Energy Services Reunited Corp Ordinary Shares: Oilfield Services/Equipment (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TS",
+          "why": "Tenaris S.A.: Oil & Gas Equipment & Services (cohesion 0.44)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PUMP",
+          "why": "ProPetro Holding Corp. Common Stock: Oilfield Services/Equipment (cohesion 0.52)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2409,6 +2759,26 @@
           "why": "APA Corporation: Oil & Gas Exploration & Production",
           "change_pct": -2.35,
           "avg_usd_volume_90d": 240624964
+        },
+        {
+          "symbol": "CHRD",
+          "why": "Chord Energy: Oil & Gas Exploration & Production (cohesion 0.72)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PR",
+          "why": "Permian Resources: Oil & Gas Exploration & Production (cohesion 0.66)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "OVV",
+          "why": "Ovintiv: Oil & Gas Exploration & Production (cohesion 0.64)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MTDR",
+          "why": "Matador Resources: Oil & Gas Exploration & Production (cohesion 0.62)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2443,6 +2813,26 @@
           "why": "Targa Resources: Oil & Gas Storage & Transportation",
           "change_pct": -1.75,
           "avg_usd_volume_90d": 346945153
+        },
+        {
+          "symbol": "DTM",
+          "why": "DT Midstream: Oil & Gas Storage & Transportation (cohesion 0.81)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AM",
+          "why": "Antero Midstream: Oil & Gas Storage & Transportation (cohesion 0.77)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TRP",
+          "why": "TC Energy Corporation: Oil & Gas Midstream (cohesion 0.56)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ENB",
+          "why": "Enbridge Inc: Oil & Gas Midstream (cohesion 0.52)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2489,6 +2879,11 @@
           "why": "Franklin Resources: Asset Management & Custody Banks",
           "change_pct": -2.8,
           "avg_usd_volume_90d": 133078467
+        },
+        {
+          "symbol": "AAMI",
+          "why": "Acadian Asset Management Inc. Common Stock: Investment Managers (cohesion 0.56)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2517,6 +2912,21 @@
           "why": "Synchrony Financial: Consumer Finance",
           "change_pct": -0.68,
           "avg_usd_volume_90d": 272661435
+        },
+        {
+          "symbol": "ALLY",
+          "why": "Ally Financial: Consumer Finance (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HAPN",
+          "why": "Happen Inc. Common Stock: Finance: Consumer Services (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SLM",
+          "why": "SLM Corp: Consumer Finance (cohesion 0.46)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2569,6 +2979,21 @@
           "why": "Truist Financial: Diversified Banks",
           "change_pct": -0.78,
           "avg_usd_volume_90d": 365542739
+        },
+        {
+          "symbol": "FHN",
+          "why": "First Horizon: Regional Banks (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BANC",
+          "why": "Banc of California Inc. Common Stock: Major Banks (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ASB",
+          "why": "Associated Bank: Regional Banks (cohesion 0.59)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2627,6 +3052,11 @@
           "why": "FactSet: Financial Exchanges & Data",
           "change_pct": -0.16,
           "avg_usd_volume_90d": 237157248
+        },
+        {
+          "symbol": "MORN",
+          "why": "Morningstar, Inc.: Financial Exchanges & Data (cohesion 0.74)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2673,6 +3103,11 @@
           "why": "Erie Indemnity: Insurance Brokers",
           "change_pct": 0.43,
           "avg_usd_volume_90d": 61092490
+        },
+        {
+          "symbol": "RYAN",
+          "why": "Ryan Specialty: Insurance Brokers (cohesion 0.76)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2701,6 +3136,11 @@
           "why": "Interactive Brokers: Investment Banking & Brokerage",
           "change_pct": -4.11,
           "avg_usd_volume_90d": 383654458
+        },
+        {
+          "symbol": "FUTU",
+          "why": "Futu Holdings Limited: Capital Markets (cohesion 0.51)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2729,6 +3169,11 @@
           "why": "Ameriprise Financial: Asset Management & Custody Banks",
           "change_pct": -1.03,
           "avg_usd_volume_90d": 287550846
+        },
+        {
+          "symbol": "SF",
+          "why": "Stifel: Investment Banking & Brokerage (cohesion 0.47)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2769,6 +3214,21 @@
           "why": "Globe Life: Life & Health Insurance",
           "change_pct": -0.84,
           "avg_usd_volume_90d": 93390970
+        },
+        {
+          "symbol": "PRI",
+          "why": "Primerica: Life & Health Insurance (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CNO",
+          "why": "CNO Financial Group: Life & Health Insurance (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MFC",
+          "why": "Manulife Financial Corporation: Insurance - Life (cohesion 0.43)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2797,6 +3257,41 @@
           "why": "Loews Corporation: Multi-line Insurance",
           "change_pct": -0.05,
           "avg_usd_volume_90d": 87455073
+        },
+        {
+          "symbol": "AFG",
+          "why": "American Financial Group: Multi-line Insurance (cohesion 0.81)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ORI",
+          "why": "Old Republic International: Property & Casualty Insurance (cohesion 0.72)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "THG",
+          "why": "Hanover Insurance: Property & Casualty Insurance (cohesion 0.73)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RNR",
+          "why": "RenaissanceRe: Reinsurance (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RLI",
+          "why": "RLI Corp.: Property & Casualty Insurance (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KNSL",
+          "why": "Kinsale Capital Group: Property & Casualty Insurance (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SIGI",
+          "why": "Selective Insurance Group: Property & Casualty Insurance (cohesion 0.50)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2913,6 +3408,26 @@
           "why": "KeyCorp: Regional Banks",
           "change_pct": -1.07,
           "avg_usd_volume_90d": 285445716
+        },
+        {
+          "symbol": "ZION",
+          "why": "Zions Bancorporation: Regional Banks (cohesion 0.82)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FNB",
+          "why": "FNB Corporation: Regional Banks (cohesion 0.76)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "COLB",
+          "why": "Columbia Banking System: Regional Banks (cohesion 0.77)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WTFC",
+          "why": "Wintrust Financial: Regional Banks (cohesion 0.79)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -2971,6 +3486,16 @@
           "why": "Jack Henry & Associates: Transaction & Payment Processing Services",
           "change_pct": 0.7,
           "avg_usd_volume_90d": 150429609
+        },
+        {
+          "symbol": "WEX",
+          "why": "WEX Inc.: Transaction & Payment Processing Services (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EEFT",
+          "why": "Euronet Worldwide: Transaction & Payment Processing Services (cohesion 0.55)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3155,6 +3680,16 @@
           "why": "IQVIA: Life Sciences Tools & Services",
           "change_pct": -0.15,
           "avg_usd_volume_90d": 367142826
+        },
+        {
+          "symbol": "MEDP",
+          "why": "Medpace: Life Sciences Tools & Services (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SHC",
+          "why": "Sotera Health: Health Care Services (cohesion 0.36)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3189,6 +3724,36 @@
           "why": "Cooper Companies (The): Health Care Supplies",
           "change_pct": -1.23,
           "avg_usd_volume_90d": 187625789
+        },
+        {
+          "symbol": "NVST",
+          "why": "Envista Holdings: Health Care Supplies (cohesion 0.74)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "XRAY",
+          "why": "Dentsply Sirona: Health Care Supplies (cohesion 0.65)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ALC",
+          "why": "Alcon Inc.: Medical Instruments & Supplies (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "LIVN",
+          "why": "LivaNova: Health Care Equipment (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PHG",
+          "why": "Koninklijke Philips N.V. NY Reg: Medical Devices (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UFPT",
+          "why": "UFP Technologies Inc. Common Stock: Medical/Dental Instruments (cohesion 0.53)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3223,6 +3788,31 @@
           "why": "C.H. Robinson: Air Freight & Logistics",
           "change_pct": 0.16,
           "avg_usd_volume_90d": 286887460
+        },
+        {
+          "symbol": "HUBG",
+          "why": "Hub Group Inc. Class A Common Stock: Integrated Freight & Logistics (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GXO",
+          "why": "GXO Logistics: Air Freight & Logistics (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CNI",
+          "why": "Canadian National Railway Compa: Railroads (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "R",
+          "why": "Ryder: Cargo Ground Transportation (cohesion 0.46)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TFII",
+          "why": "TFI International Inc.: Trucking (cohesion 0.46)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3263,6 +3853,31 @@
           "why": "Allegion: Building Products",
           "change_pct": -0.53,
           "avg_usd_volume_90d": 197674430
+        },
+        {
+          "symbol": "LPX",
+          "why": "Louisiana-Pacific: Building Products (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UFPI",
+          "why": "UFP Industries: Building Products (cohesion 0.79)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SSD",
+          "why": "Simpson Manufacturing: Building Products (cohesion 0.78)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FBIN",
+          "why": "Fortune Brands Innovations: Building Products (cohesion 0.65)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TREX",
+          "why": "Trex: Building Products (cohesion 0.69)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3291,6 +3906,41 @@
           "why": "FedEx Freight: Cargo Ground Transportation",
           "change_pct": -0.76,
           "avg_usd_volume_90d": 179697730
+        },
+        {
+          "symbol": "XPO",
+          "why": "XPO, Inc.: Cargo Ground Transportation (cohesion 0.77)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SAIA",
+          "why": "Saia: Cargo Ground Transportation (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ARCB",
+          "why": "ArcBest Corporation Common Stock: Trucking Freight/Courier Services (cohesion 0.74)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KNX",
+          "why": "Knight-Swift: Cargo Ground Transportation (cohesion 0.78)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WERN",
+          "why": "Werner Enterprises Inc. Common Stock: Trucking Freight/Courier Services (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "LSTR",
+          "why": "Landstar System: Cargo Ground Transportation (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CP",
+          "why": "Canadian Pacific Kansas City Li: Railroads (cohesion 0.56)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3325,6 +3975,26 @@
           "why": "Veralto: Environmental & Facilities Services",
           "change_pct": 1.74,
           "avg_usd_volume_90d": 176822639
+        },
+        {
+          "symbol": "WCN",
+          "why": "Waste Connections, Inc.: Waste Management (cohesion 0.74)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CTAS",
+          "why": "Cintas: Diversified Support Services (cohesion 0.62)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FCN",
+          "why": "FTI Consulting: Research & Consulting Services (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BCO",
+          "why": "Brink's: Security & Alarm Services (cohesion 0.45)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3435,6 +4105,16 @@
           "why": "Nordson Corporation: Industrial Machinery & Supplies & Components",
           "change_pct": -0.67,
           "avg_usd_volume_90d": 115028322
+        },
+        {
+          "symbol": "MLI",
+          "why": "Mueller Industries: Industrial Machinery & Supplies & Components (cohesion 0.40)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TKR",
+          "why": "Timken: Industrial Machinery & Supplies & Components (cohesion 0.36)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3491,6 +4171,16 @@
           "why": "Howmet Aerospace: Aerospace & Defense",
           "change_pct": -3.61,
           "avg_usd_volume_90d": 747460137
+        },
+        {
+          "symbol": "SARO",
+          "why": "StandardAero: Aerospace & Defense (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HXL",
+          "why": "Hexcel: Aerospace & Defense (cohesion 0.37)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3519,6 +4209,36 @@
           "why": "Broadridge Financial Solutions: Data Processing & Outsourced Services",
           "change_pct": 1.45,
           "avg_usd_volume_90d": 182059894
+        },
+        {
+          "symbol": "TRU",
+          "why": "TransUnion: Research & Consulting Services (cohesion 0.85)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CPRT",
+          "why": "Copart: Diversified Support Services (cohesion 0.64)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EXPO",
+          "why": "Exponent, Inc.: Research & Consulting Services (cohesion 0.61)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BAH",
+          "why": "Booz Allen Hamilton: Research & Consulting Services (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KBR",
+          "why": "KBR, Inc.: Diversified Support Services (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RBA",
+          "why": "RB Global: Diversified Support Services (cohesion 0.43)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3577,6 +4297,16 @@
           "why": "Tyler Technologies: Application Software",
           "change_pct": 0.45,
           "avg_usd_volume_90d": 291228361
+        },
+        {
+          "symbol": "BSY",
+          "why": "Bentley Systems: Application Software (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GWRE",
+          "why": "Guidewire Software: Application Software (cohesion 0.74)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3605,6 +4335,11 @@
           "why": "F5, Inc.: Communications Equipment",
           "change_pct": -1.44,
           "avg_usd_volume_90d": 282945796
+        },
+        {
+          "symbol": "ATEN",
+          "why": "A10 Networks Inc. Common Stock: Computer Communications Equipment (cohesion 0.42)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3639,6 +4374,36 @@
           "why": "Gartner: IT Consulting & Other Services",
           "change_pct": -2.4,
           "avg_usd_volume_90d": 224691015
+        },
+        {
+          "symbol": "G",
+          "why": "Genpact: Data Processing & Outsourced Services (cohesion 0.82)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "INFY",
+          "why": "Infosys Limited: Information Technology Services (cohesion 0.82)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GLOB",
+          "why": "Globant S.A.: Information Technology Services (cohesion 0.80)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EXLS",
+          "why": "EXL Service: Data Processing & Outsourced Services (cohesion 0.79)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KD",
+          "why": "Kyndryl: IT Consulting & Other Services (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MMS",
+          "why": "Maximus Inc.: Data Processing & Outsourced Services (cohesion 0.53)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3731,6 +4496,21 @@
           "why": "Teledyne Technologies: Electronic Equipment & Instruments",
           "change_pct": -2.45,
           "avg_usd_volume_90d": 214850275
+        },
+        {
+          "symbol": "LFUS",
+          "why": "Littelfuse: Electronic Components (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SANM",
+          "why": "Sanmina Corporation: Electronic Manufacturing Services (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BDC",
+          "why": "Belden Inc.: Electronic Components (cohesion 0.43)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3805,6 +4585,31 @@
           "why": "Taiwan Semiconductor Manufacturing: Semiconductors (foundry); added 2026-11-18, cohesion 0.58 against the basket",
           "change_pct": 0.62,
           "avg_usd_volume_90d": 5105663701
+        },
+        {
+          "symbol": "RMBS",
+          "why": "Rambus: Semiconductors (cohesion 0.72)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ARM",
+          "why": "Arm Holdings plc: Semiconductors (cohesion 0.73)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "LSCC",
+          "why": "Lattice Semiconductor: Semiconductors (cohesion 0.73)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ASX",
+          "why": "ASE Technology Holding Co., Ltd: Semiconductors (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SMTC",
+          "why": "Semtech: Semiconductors (cohesion 0.73)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3833,6 +4638,21 @@
           "why": "CRH plc: Construction Materials",
           "change_pct": -0.85,
           "avg_usd_volume_90d": 453161318
+        },
+        {
+          "symbol": "EXP",
+          "why": "Eagle Materials: Construction Materials (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KNF",
+          "why": "Knife River Corporation: Construction Materials (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "JHX",
+          "why": "James Hardie Industries: Construction Materials (cohesion 0.50)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3879,6 +4699,16 @@
           "why": "Ball Corporation: Metal, Glass & Plastic Containers",
           "change_pct": -0.12,
           "avg_usd_volume_90d": 129841125
+        },
+        {
+          "symbol": "SON",
+          "why": "Sonoco: Paper & Plastic Packaging Products & Materials (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CCK",
+          "why": "Crown Holdings: Paper & Plastic Packaging Products & Materials (cohesion 0.54)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3907,6 +4737,21 @@
           "why": "PPG Industries: Specialty Chemicals",
           "change_pct": -0.48,
           "avg_usd_volume_90d": 197852980
+        },
+        {
+          "symbol": "RPM",
+          "why": "RPM International: Specialty Chemicals (cohesion 0.72)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SMG",
+          "why": "Scotts Miracle-Gro Company: Fertilizers & Agricultural Chemicals (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AXTA",
+          "why": "Axalta: Specialty Chemicals (cohesion 0.43)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3935,6 +4780,31 @@
           "why": "Healthpeak Properties: Health Care REITs",
           "change_pct": -0.7,
           "avg_usd_volume_90d": 113567060
+        },
+        {
+          "symbol": "AHR",
+          "why": "American Healthcare REIT: Health Care REITs (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "OHI",
+          "why": "Omega Healthcare Investors: Health Care REITs (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SBRA",
+          "why": "Sabra Health Care REIT: Health Care REITs (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CTRE",
+          "why": "CareTrust REIT: Health Care REITs (cohesion 0.73)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HR",
+          "why": "Healthcare Realty Trust: Health Care REITs (cohesion 0.47)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -3981,6 +4851,26 @@
           "why": "Invitation Homes: Single-Family Residential REITs",
           "change_pct": 0.93,
           "avg_usd_volume_90d": 134900763
+        },
+        {
+          "symbol": "AMH",
+          "why": "American Homes 4 Rent: Single-Family Residential REITs (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "IRT",
+          "why": "Independence Realty Trust: Multi-Family Residential REITs (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ELS",
+          "why": "Equity Lifestyle Properties: Single-Family Residential REITs (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SUI",
+          "why": "Sun Communities: Single-Family Residential REITs (cohesion 0.61)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -4021,6 +4911,26 @@
           "why": "Federal Realty Investment Trust: Retail REITs",
           "change_pct": 0.95,
           "avg_usd_volume_90d": 100865976
+        },
+        {
+          "symbol": "BRX",
+          "why": "Brixmor Property Group: Retail REITs (cohesion 0.77)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KRG",
+          "why": "Kite Realty Group Trust: Retail REITs (cohesion 0.74)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NNN",
+          "why": "NNN Reit: Retail REITs (cohesion 0.56)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ADC",
+          "why": "Agree Realty: Retail REITs (cohesion 0.61)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -4205,6 +5115,21 @@
           "why": "Xcel Energy: Multi-Utilities",
           "change_pct": -0.49,
           "avg_usd_volume_90d": 459583993
+        },
+        {
+          "symbol": "WTRG",
+          "why": "Essential Utilities: Water Utilities (cohesion 0.64)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AWK",
+          "why": "American Water Works: Water Utilities (cohesion 0.78)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "IDA",
+          "why": "Idacorp: Electric Utilities (cohesion 0.53)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -4273,6 +5198,11 @@
           "why": "Cleveland-Cliffs: Steel",
           "change_pct": -4.43,
           "avg_usd_volume_90d": 242697998
+        },
+        {
+          "symbol": "GGB",
+          "why": "Gerdau S.A.: Steel (cohesion 0.56)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -4313,6 +5243,11 @@
           "why": "Encompass Health: Health Care Facilities",
           "change_pct": 0.79,
           "avg_usd_volume_90d": 120562290
+        },
+        {
+          "symbol": "BKD",
+          "why": "Brookdale Senior Living Inc. Common Stock: Hospital/Nursing Management (cohesion 0.38)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -4509,6 +5444,11 @@
           "why": "GATX: Construction Machinery & Heavy Transportation Equipment",
           "change_pct": -0.72,
           "avg_usd_volume_90d": 38898943
+        },
+        {
+          "symbol": "DCI",
+          "why": "Donaldson Company: Industrial Machinery & Supplies & Components (cohesion 0.35)",
+          "added": "2026-11-30"
         }
       ]
     },
@@ -4583,6 +5523,1976 @@
           "why": "Fastenal: Trading Companies & Distributors",
           "change_pct": -0.14,
           "avg_usd_volume_90d": 381548876
+        }
+      ]
+    },
+    {
+      "id": "brazil_financials",
+      "name": "Brazil financials",
+      "hedge": "EEM",
+      "story": "Brazilian banks and digital financials trading on Brazil fiscal policy, rates, and the real.",
+      "watch": "Selic path, Brazil fiscal headlines, USD/BRL.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BBD",
+          "why": "Banco Bradesco Sa: Banks - Regional (cohesion 0.89)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ITUB",
+          "why": "Itau Unibanco Banco Holding SA: Banks - Regional (cohesion 0.93)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NU",
+          "why": "Nu Holdings Ltd.: Banks - Regional (cohesion 0.74)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "brazil_adrs",
+      "name": "Brazil resources and domestic ADRs",
+      "hedge": "EEM",
+      "story": "Brazilian commodity, utility, consumer, and fintech ADRs driven by Brazil macro and FX.",
+      "watch": "Ibovespa, USD/BRL, Brazil fiscal and state-enterprise policy.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "PAGS",
+          "why": "PagSeguro Digital Ltd.: Software - Infrastructure (cohesion 0.83)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SBS",
+          "why": "Companhia de saneamento Basico : Utilities - Regulated Water (cohesion 0.80)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ABEV",
+          "why": "Ambev S.A.: Beverages - Brewers (cohesion 0.80)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UGP",
+          "why": "Ultrapar Participacoes S.A. (Ne: Oil & Gas Refining & Marketing (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PBR",
+          "why": "Petroleo Brasileiro S.A. Petrob: Oil & Gas Integrated (cohesion 0.64)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "china_evs",
+      "name": "China electric vehicles",
+      "hedge": "FXI",
+      "story": "US-listed Chinese EV makers moving on monthly deliveries, price wars, and EV tariffs.",
+      "watch": "Monthly delivery prints, China NEV subsidies, EU/US tariffs.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "NIO",
+          "why": "NIO Inc.: Auto Manufacturers (cohesion 0.63)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "XPEV",
+          "why": "XPeng Inc.: Auto Manufacturers (cohesion 0.65)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "LI",
+          "why": "Li Auto Inc.: Auto Manufacturers (cohesion 0.56)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "china_hospitality_consumer",
+      "name": "China hospitality and consumer ADRs",
+      "hedge": "FXI",
+      "story": "Chinese hotel, dining, and domestic consumer ADRs levered to China travel and consumption.",
+      "watch": "China RevPAR, holiday travel data, stimulus headlines.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "ATAT",
+          "why": "Atour Lifestyle Holdings Limite: Lodging (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HTHT",
+          "why": "H World Group Limited: Lodging (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "YUMC",
+          "why": "Yum China Holdings, Inc.: Restaurants (cohesion 0.34)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "japan_megabanks",
+      "name": "Japanese megabanks",
+      "hedge": "EFA",
+      "story": "Japan's three largest banking groups moving on Bank of Japan rate hikes and JGB yields.",
+      "watch": "BoJ policy meetings, 10-year JGB yields, USD/JPY.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "MUFG",
+          "why": "Mitsubishi UFJ Financial Group,: Banks - Diversified (cohesion 0.90)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SMFG",
+          "why": "Sumitomo Mitsui Financial Group: Banks - Diversified (cohesion 0.92)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MFG",
+          "why": "Mizuho Financial Group, Inc. Sp: Banks - Regional (cohesion 0.87)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "japan_adrs",
+      "name": "Japanese large-cap ADRs",
+      "hedge": "EFA",
+      "story": "Major US-listed Japanese exporters and pharma ADRs moving on yen and Nikkei flows.",
+      "watch": "USD/JPY, Nikkei 225, BoJ policy.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "SONY",
+          "why": "Sony Group Corporation: Consumer Electronics (cohesion 0.69)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TM",
+          "why": "Toyota Motor Corporation: Auto Manufacturers (cohesion 0.62)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TAK",
+          "why": "Takeda Pharmaceutical Company L: Drug Manufacturers - Specialty & Generic (cohesion 0.41)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "canada_banks",
+      "name": "Canadian big banks",
+      "hedge": "EFA",
+      "story": "Canada's major chartered banks moving on Bank of Canada policy, Canadian housing, and credit.",
+      "watch": "BoC rate decisions, Canadian mortgage renewals, bank PCLs.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CM",
+          "why": "Canadian Imperial Bank of Comme: Banks - Diversified (cohesion 0.89)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RY",
+          "why": "Royal Bank Of Canada: Banks - Diversified (cohesion 0.92)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BMO",
+          "why": "Bank Of Montreal: Banks - Diversified (cohesion 0.89)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TD",
+          "why": "Toronto Dominion Bank (The): Banks - Diversified (cohesion 0.89)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BNS",
+          "why": "Bank Nova Scotia Halifax Pfd 3: Banks - Diversified (cohesion 0.82)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "europe_banks",
+      "name": "European banks",
+      "hedge": "XLF",
+      "story": "Major UK and Eurozone universal banks moving on ECB/BoE rate curves and European credit.",
+      "watch": "ECB/BoE decisions, Eurostoxx Banks, net interest income guides.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "LYG",
+          "why": "Lloyds Banking Group Plc: Banks - Regional (cohesion 0.86)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NWG",
+          "why": "NatWest Group plc: Banks - Regional (cohesion 0.79)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BCS",
+          "why": "Barclays PLC: Banks - Diversified (cohesion 0.86)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ING",
+          "why": "ING Group, N.V.: Banks - Diversified (cohesion 0.87)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BBVA",
+          "why": "Banco Bilbao Vizcaya Argentaria: Banks - Diversified (cohesion 0.84)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HSBC",
+          "why": "HSBC Holdings, plc.: Banks - Diversified (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SAN",
+          "why": "Banco Santander, S.A. Sponsored: Banks - Diversified (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "DB",
+          "why": "Deutsche Bank AG: Banks - Regional (cohesion 0.72)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UBS",
+          "why": "UBS Group AG Registered: Banks - Diversified (cohesion 0.62)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "latam_banks",
+      "name": "Latin American banks",
+      "hedge": "EEM",
+      "story": "Non-Brazil Latin American banks moving on regional macro, elections, and rates.",
+      "watch": "Andean and Argentine macro/FX and central bank policy.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CIB",
+          "why": "Grupo Cibest S.A.: Banks - Regional (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GGAL",
+          "why": "Grupo Financiero Galicia S.A.: Banks - Regional (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BAP",
+          "why": "Credicorp Ltd.: Banks - Regional (cohesion 0.46)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "mexico_adrs",
+      "name": "Mexican ADRs",
+      "hedge": "EEM",
+      "story": "US-listed Mexican telecom, consumer, and materials leaders moving on Mexico macro and USMCA tariffs.",
+      "watch": "USD/MXN, USMCA/tariff headlines, Banxico policy.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "AMX",
+          "why": "America Movil, S.A.B. de C.V.: Telecom Services (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FMX",
+          "why": "Fomento Economico Mexicano S.A.: Beverages - Brewers (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CX",
+          "why": "Cemex, S.A.B. de C.V. Sponsored: Building Materials (cohesion 0.45)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "gold_miners",
+      "name": "Gold miners",
+      "hedge": "XLB",
+      "story": "Senior and mid-tier gold producers and streamers moving on bullion prices and AISC margins.",
+      "watch": "Spot gold, real yields, miner AISC and production updates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "AEM",
+          "why": "Agnico Eagle Mines Limited: Gold (cohesion 0.93)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WPM",
+          "why": "Wheaton Precious Metals Corp: Gold (cohesion 0.94)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EQX",
+          "why": "Equinox Gold Corp.: Gold (cohesion 0.93)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "B",
+          "why": "Barrick Mining Corporation: Gold (cohesion 0.92)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "IAG",
+          "why": "Iamgold Corporation: Gold (cohesion 0.92)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AU",
+          "why": "AngloGold Ashanti PLC: Gold (cohesion 0.92)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KGC",
+          "why": "Kinross Gold Corporation: Gold (cohesion 0.90)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AGI",
+          "why": "Alamos Gold Inc.: Gold (cohesion 0.88)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HMY",
+          "why": "Harmony Gold Mining Company Lim: Gold (cohesion 0.88)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SBSW",
+          "why": "D/B/A Sibanye-Stillwater Limite: Other Precious Metals & Mining (cohesion 0.88)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "gold_miners_2",
+      "name": "Gold miners (2)",
+      "hedge": "XLB",
+      "story": "Senior and mid-tier gold producers and streamers moving on bullion prices and AISC margins.",
+      "watch": "Spot gold, real yields, miner AISC and production updates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "FNV",
+          "why": "Franco-Nevada Corporation: Gold (cohesion 0.83)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RGLD",
+          "why": "Royal Gold: Gold (cohesion 0.87)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GFI",
+          "why": "Gold Fields Limited: Gold (cohesion 0.78)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NG",
+          "why": "Novagold Resources Inc.: Precious Metals (cohesion 0.77)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BVN",
+          "why": "Buenaventura Mining Company Inc: Other Precious Metals & Mining (cohesion 0.71)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "silver_miners",
+      "name": "Silver miners",
+      "hedge": "XLB",
+      "story": "Primary silver producers moving with high beta to silver prices and precious-metals flows.",
+      "watch": "Spot silver, gold/silver ratio, mine guidance.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CDE",
+          "why": "Coeur Mining: Gold (cohesion 0.92)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HL",
+          "why": "Hecla Mining: Silver (cohesion 0.93)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FSM",
+          "why": "Fortuna Mining Corp. Common Shares: Precious Metals (cohesion 0.90)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PAAS",
+          "why": "Pan American Silver Corp.: Gold (cohesion 0.88)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EXK",
+          "why": "Endeavour Silver Corporation Ordinary Shares (Canada): Precious Metals (cohesion 0.90)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HYMC",
+          "why": "Hycroft Mining Holding Corporation Class A Common Stock: Precious Metals (cohesion 0.83)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "regional_banks_2",
+      "name": "Mid-cap regional banks",
+      "hedge": "XLF",
+      "story": "Regional commercial banks outside the top tier, driven by net interest margins, deposit costs, and CRE credit.",
+      "watch": "Yield curve slope, KRE flows, CRE charge-offs and NIM guides.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "HOMB",
+          "why": "Home BancShares: Regional Banks (cohesion 0.82)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UBSI",
+          "why": "United Bankshares: Regional Banks (cohesion 0.88)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SSB",
+          "why": "South State Bank: Regional Banks (cohesion 0.79)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ONB",
+          "why": "Old National Bank: Regional Banks (cohesion 0.83)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CBSH",
+          "why": "Commerce Bancshares: Regional Banks (cohesion 0.82)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CFR",
+          "why": "Frost Bank: Regional Banks (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UMBF",
+          "why": "UMB Financial Corp.: Regional Banks (cohesion 0.76)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FFIN",
+          "why": "First Financial Bankshares: Regional Banks (cohesion 0.77)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PB",
+          "why": "Prosperity Bancshares: Regional Banks (cohesion 0.76)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BOH",
+          "why": "Bank of Hawaii Corporation Common Stock: Major Banks (cohesion 0.72)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "regional_banks_2_2",
+      "name": "Mid-cap regional banks (2)",
+      "hedge": "XLF",
+      "story": "Regional commercial banks outside the top tier, driven by net interest margins, deposit costs, and CRE credit.",
+      "watch": "Yield curve slope, KRE flows, CRE charge-offs and NIM guides.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "GBCI",
+          "why": "Glacier Bancorp: Regional Banks (cohesion 0.76)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VLY",
+          "why": "Valley Bank: Regional Banks (cohesion 0.83)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BBT",
+          "why": "Beacon Financial Corporation Common stock: Banks (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BKU",
+          "why": "BankUnited Inc. Common Stock: Savings Institutions (cohesion 0.63)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FHB",
+          "why": "First Hawaiian Inc. Common Stock: Major Banks (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EWBC",
+          "why": "East West Bancorp: Regional Banks (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "OZK",
+          "why": "Bank OZK: Regional Banks (cohesion 0.69)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WAL",
+          "why": "Western Alliance Bancorporation: Regional Banks (cohesion 0.65)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PNFP",
+          "why": "Pinnacle Financial Partners: Regional Banks (cohesion 0.61)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HWC",
+          "why": "Hancock Whitney: Regional Banks (cohesion 0.57)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "biotech_2",
+      "name": "Mid and small-cap biotech",
+      "hedge": "XLV",
+      "story": "Clinical and commercial biotechnology peers moving on FDA readouts, M&A, and biotech risk appetite.",
+      "watch": "FDA PDUFA dates, conference readouts, XBI flows and rates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BNTX",
+          "why": "BioNTech SE: Biotechnology (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MRNA",
+          "why": "Moderna: Biotechnology (cohesion 0.42)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NTLA",
+          "why": "Intellia Therapeutics Inc. Common Stock: Biotechnology: In Vitro & In Vivo Diagnostic Substances (cohesion 0.66)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BEAM",
+          "why": "Beam Therapeutics Inc. Common Stock: Biotechnology: Biological Products (No Diagnostic Substances) (cohesion 0.69)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ABSI",
+          "why": "Absci Corporation Common Stock: Biotechnology: Commercial Physical & Biological Resarch (cohesion 0.63)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NVAX",
+          "why": "Novavax Inc. Common Stock: Biotechnology: Biological Products (No Diagnostic Substances) (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SDGR",
+          "why": "Schrodinger Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SRPT",
+          "why": "Sarepta Therapeutics Inc. Common Stock (DE): Biotechnology: Pharmaceutical Preparations (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NAMS",
+          "why": "NewAmsterdam Pharma Company N.V. Ordinary Shares: Biotechnology: Pharmaceutical Preparations (cohesion 0.42)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "IDYA",
+          "why": "IDEAYA Biosciences Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.40)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "biotech_2_2",
+      "name": "Mid and small-cap biotech (2)",
+      "hedge": "XLV",
+      "story": "Clinical and commercial biotechnology peers moving on FDA readouts, M&A, and biotech risk appetite.",
+      "watch": "FDA PDUFA dates, conference readouts, XBI flows and rates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "NRIX",
+          "why": "Nurix Therapeutics Inc. Common stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SNDX",
+          "why": "Syndax Pharmaceuticals Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "URGN",
+          "why": "UroGen Pharma Ltd. Ordinary Shares: Biotechnology: Pharmaceutical Preparations (cohesion 0.46)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "HRMY",
+          "why": "Harmony Biosciences Holdings Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MBX",
+          "why": "MBX Biosciences Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CLDX",
+          "why": "Celldex Therapeutics Inc.: Biotechnology: In Vitro & In Vivo Diagnostic Substances (cohesion 0.56)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BCRX",
+          "why": "BioCryst Pharmaceuticals Inc. Common Stock: Biotechnology: Biological Products (No Diagnostic Substances) (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CMPS",
+          "why": "COMPASS Pathways Plc American Depository Shares: Biotechnology: Pharmaceutical Preparations (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RCUS",
+          "why": "Arcus Biosciences Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MLYS",
+          "why": "Mineralys Therapeutics Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.48)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "biotech_3",
+      "name": "Mid and small-cap biotech (3)",
+      "hedge": "XLV",
+      "story": "Clinical and commercial biotechnology peers moving on FDA readouts, M&A, and biotech risk appetite.",
+      "watch": "FDA PDUFA dates, conference readouts, XBI flows and rates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CYTK",
+          "why": "Cytokinetics: Biotechnology (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ROIV",
+          "why": "Roivant Sciences: Biotechnology (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UTHR",
+          "why": "United Therapeutics: Biotechnology (cohesion 0.44)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AGIO",
+          "why": "Agios Pharmaceuticals Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.44)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NBIX",
+          "why": "Neurocrine Biosciences: Biotechnology (cohesion 0.48)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "XNCR",
+          "why": "Xencor Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.42)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "biotech_4",
+      "name": "Mid and small-cap biotech (4)",
+      "hedge": "XLV",
+      "story": "Clinical and commercial biotechnology peers moving on FDA readouts, M&A, and biotech risk appetite.",
+      "watch": "FDA PDUFA dates, conference readouts, XBI flows and rates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "NKTR",
+          "why": "Nektar Therapeutics  Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.42)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PVLA",
+          "why": "Palvella Therapeutics Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ARWR",
+          "why": "Arrowhead Pharmaceuticals: Biotechnology (cohesion 0.42)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BHVN",
+          "why": "Biohaven Ltd. Common Shares: Biotechnology: Pharmaceutical Preparations (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VERA",
+          "why": "Vera Therapeutics Inc. Class A Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ZYME",
+          "why": "Zymeworks Inc. Common Stock: Biotechnology: Pharmaceutical Preparations (cohesion 0.47)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "semicap_2",
+      "name": "Small and mid-cap semicap",
+      "hedge": "SMH",
+      "story": "Semiconductor equipment and inspection suppliers outside the mega-caps, levered to wafer-fab capex and HBM packaging.",
+      "watch": "Foundry WFE capex, China export rules, HBM/advanced packaging orders.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "ACLS",
+          "why": "Axcelis Technologies Inc. Common Stock: Industrial Machinery/Components (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VECO",
+          "why": "Veeco Instruments Inc. Common Stock: Industrial Machinery/Components (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "COHU",
+          "why": "Cohu Inc. Common Stock: Electrical Products (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UCTT",
+          "why": "Ultra Clean Holdings Inc. Common Stock: Semiconductors (cohesion 0.73)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ICHR",
+          "why": "Ichor Holdings Ordinary Shares: Semiconductors (cohesion 0.66)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ACMR",
+          "why": "ACM Research Inc. Class A Common Stock: Industrial Machinery/Components (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NVMI",
+          "why": "Nova Ltd.: Semiconductor Equipment & Materials (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CAMT",
+          "why": "Camtek Ltd.: Semiconductor Equipment & Materials (cohesion 0.36)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "semiconductors",
+      "name": "Specialty and power semiconductors",
+      "hedge": "SMH",
+      "story": "Specialty, solar-power, and niche semiconductor makers moving on end-market inventory cycles.",
+      "watch": "Channel inventory, solar/industrial demand, gross margin guides.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "ENPH",
+          "why": "Enphase Energy Inc. Common Stock: Semiconductors (cohesion 0.64)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SEDG",
+          "why": "SolarEdge Technologies Inc. Common Stock: Semiconductors (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NVTS",
+          "why": "Navitas Semiconductor Corporation Common Stock: Semiconductors (cohesion 0.32)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "semiconductors_2",
+      "name": "Specialty and power semiconductors (2)",
+      "hedge": "SMH",
+      "story": "Specialty, solar-power, and niche semiconductor makers moving on end-market inventory cycles.",
+      "watch": "Channel inventory, solar/industrial demand, gross margin guides.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "SITM",
+          "why": "SiTime: Semiconductors (cohesion 0.41)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TSEM",
+          "why": "Tower Semiconductor Ltd.: Semiconductors (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AXTI",
+          "why": "AXT Inc Common Stock: Semiconductors (cohesion 0.42)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "software",
+      "name": "Mid and small-cap software",
+      "hedge": "IGV",
+      "story": "Application and vertical SaaS peers trading on enterprise IT budgets, net retention, and AI seat risk.",
+      "watch": "Billings/RPO growth, net retention, IGV sentiment.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BL",
+          "why": "BlackLine Inc. Common Stock: Computer Software: Prepackaged Software (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NCNO",
+          "why": "nCino Inc. Common Stock: Computer Software: Prepackaged Software (cohesion 0.63)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CNXC",
+          "why": "Concentrix Corporation Common Stock: Computer Software: Prepackaged Software (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SPSC",
+          "why": "SPS Commerce Inc. Common Stock: Computer Software: Prepackaged Software (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NICE",
+          "why": "NICE Ltd: Software - Application (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PATH",
+          "why": "UiPath: Systems Software (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WIX",
+          "why": "Wix.com Ltd.: Software - Infrastructure (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BILL",
+          "why": "Bill Holdings: Application Software (cohesion 0.46)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "engineering_construction",
+      "name": "Engineering and infrastructure contractors",
+      "hedge": "XLI",
+      "story": "Electrical, telecom, and civil infrastructure contractors levered to data-center buildouts, grid upgrades, and public works.",
+      "watch": "Backlog growth, hyperscaler/grid capex, federal infra spend.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "IESC",
+          "why": "IES Holdings: Construction & Engineering (cohesion 0.45)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "STRL",
+          "why": "Sterling Infrastructure: Construction & Engineering (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "DY",
+          "why": "Dycom Industries: Construction & Engineering (cohesion 0.63)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MTZ",
+          "why": "MasTec: Construction & Engineering (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FLR",
+          "why": "Fluor: Construction & Engineering (cohesion 0.43)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "engineering_construction_2",
+      "name": "Engineering and infrastructure contractors (2)",
+      "hedge": "XLI",
+      "story": "Electrical, telecom, and civil infrastructure contractors levered to data-center buildouts, grid upgrades, and public works.",
+      "watch": "Backlog growth, hyperscaler/grid capex, federal infra spend.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "J",
+          "why": "Jacobs Solutions: Construction & Engineering (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TTEK",
+          "why": "Tetra Tech: Construction & Engineering (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ACM",
+          "why": "AECOM: Construction & Engineering (cohesion 0.45)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "building_products_2",
+      "name": "Commercial HVAC and building systems",
+      "hedge": "XLI",
+      "story": "Commercial HVAC and building controls leaders driven by data-center cooling and non-residential retrofits.",
+      "watch": "Applied HVAC orders, commercial construction starts.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "JCI",
+          "why": "Johnson Controls: Building Products (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TT",
+          "why": "Trane Technologies: Building Products (cohesion 0.46)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AAON",
+          "why": "AAON: Building Products (cohesion 0.42)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "electrical_equipment",
+      "name": "Electrical components and power systems",
+      "hedge": "XLI",
+      "story": "Industrial electrical, battery, and power-management equipment makers.",
+      "watch": "Grid/industrial orders, copper input costs, PMI.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BHE",
+          "why": "Benchmark Electronics Inc. Common Stock: Electrical Products (cohesion 0.77)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VICR",
+          "why": "Vicor Corporation: Electrical Components & Equipment (cohesion 0.66)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ENS",
+          "why": "EnerSys: Electrical Components & Equipment (cohesion 0.66)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ST",
+          "why": "Sensata Technologies: Electrical Components & Equipment (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GNRC",
+          "why": "Generac: Heavy Electrical Equipment (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RRX",
+          "why": "Regal Rexnord: Electrical Components & Equipment (cohesion 0.44)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "machinery",
+      "name": "Industrial machinery and flow control",
+      "hedge": "XLI",
+      "story": "Diversified industrial machinery, fluid-handling, and specialty component manufacturers.",
+      "watch": "ISM manufacturing PMI, industrial capex, book-to-bill.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CAT",
+          "why": "CAT: Construction Machinery (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CMI",
+          "why": "Cummins: Construction Machinery & Heavy Transportation Equipment (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SPXC",
+          "why": "SPX Technologies: Industrial Machinery & Supplies & Components (cohesion 0.43)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VMI",
+          "why": "Valmont Industries: Industrial Machinery & Supplies & Components (cohesion 0.40)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "machinery_2",
+      "name": "Industrial machinery and flow control (2)",
+      "hedge": "XLI",
+      "story": "Diversified industrial machinery, fluid-handling, and specialty component manufacturers.",
+      "watch": "ISM manufacturing PMI, industrial capex, book-to-bill.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "DNOW",
+          "why": "DNOW Inc. Common Stock: Oil and Gas Field Machinery (cohesion 0.40)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "DXPE",
+          "why": "DXP Enterprises Inc. Common Stock: Industrial Machinery/Components (cohesion 0.64)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PH",
+          "why": "Parker Hannifin: Industrial Machinery & Supplies & Components (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ITT",
+          "why": "ITT Inc.: Industrial Machinery & Supplies & Components (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SXI",
+          "why": "Standex International Corporation Common Stock: Industrial Machinery/Components (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RBC",
+          "why": "RBC Bearings: Industrial Machinery & Supplies & Components (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CRS",
+          "why": "Carpenter Technology: Industrial Machinery & Supplies & Components (cohesion 0.44)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CR",
+          "why": "Crane: Industrial Machinery & Supplies & Components (cohesion 0.43)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "machinery_3",
+      "name": "Industrial machinery and flow control (3)",
+      "hedge": "XLI",
+      "story": "Diversified industrial machinery, fluid-handling, and specialty component manufacturers.",
+      "watch": "ISM manufacturing PMI, industrial capex, book-to-bill.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CSL",
+          "why": "Carlisle Companies: Industrial Conglomerates (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SPB",
+          "why": "Spectrum Brands Holdings Inc. Common Stock: Industrial Machinery/Components (cohesion 0.43)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MIDD",
+          "why": "Middleby: Industrial Machinery & Supplies & Components (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ESAB",
+          "why": "ESAB: Industrial Machinery & Supplies & Components (cohesion 0.44)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "industrial_distributors_2",
+      "name": "Electronics and industrial distributors",
+      "hedge": "XLI",
+      "story": "Broadline electronics and MRO industrial distributors tracking manufacturing throughput.",
+      "watch": "Daily sales growth, PMI, component lead times.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "ARW",
+          "why": "Arrow Electronics: Technology Distributors (cohesion 0.81)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "AVT",
+          "why": "Avnet: Technology Distributors (cohesion 0.78)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SNX",
+          "why": "TD Synnex: Technology Distributors (cohesion 0.62)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WCC",
+          "why": "WESCO International: Trading Companies & Distributors (cohesion 0.65)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MSM",
+          "why": "MSC Industrial Direct: Trading Companies & Distributors (cohesion 0.33)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "aerospace_defense",
+      "name": "Aerospace and defense components",
+      "hedge": "XLI",
+      "story": "Mid-cap aerospace structures, actuation, and specialty alloy suppliers levered to aircraft build rates and defense budgets.",
+      "watch": "Boeing/Airbus delivery rates, defense appropriations.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CW",
+          "why": "Curtiss-Wright: Aerospace & Defense (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MOG A",
+          "why": "Moog Inc.: Aerospace & Defense (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ATI",
+          "why": "ATI Inc.: Aerospace & Defense (cohesion 0.38)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "business_services",
+      "name": "Government IT and defense services",
+      "hedge": "XLI",
+      "story": "Federal IT and defense services contractors moving on Pentagon budgets and contract awards.",
+      "watch": "Federal budget/DOGE headlines, book-to-bill, contract awards.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "CACI",
+          "why": "CACI International: Diversified Support Services (cohesion 0.64)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SAIC",
+          "why": "Science Applications Intl Corp: Diversified Support Services (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VVX",
+          "why": "V2X Inc. Common Stock: Diversified Commercial Services (cohesion 0.56)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "integrated_oil",
+      "name": "International integrated oil majors",
+      "hedge": "XLE",
+      "story": "Global integrated oil and gas majors moving on Brent crude, refining cracks, and capital return.",
+      "watch": "Brent/WTI crude, OPEC+ supply, buyback announcements.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BP",
+          "why": "BP p.l.c.: Oil & Gas Integrated (cohesion 0.76)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SHEL",
+          "why": "Shell PLC: Oil & Gas Integrated (cohesion 0.65)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "E",
+          "why": "ENI S.p.A.: Oil & Gas Integrated (cohesion 0.72)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TTE",
+          "why": "TotalEnergies SE: Oil & Gas Integrated (cohesion 0.62)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EQNR",
+          "why": "Equinor ASA: Oil & Gas Integrated (cohesion 0.60)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SU",
+          "why": "Suncor Energy  Inc.: Oil & Gas Integrated (cohesion 0.41)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CVX",
+          "why": "CVX: Integrated Oil & Gas (cohesion 0.41)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "oil_ep",
+      "name": "Mid-cap oil and gas producers",
+      "hedge": "XLE",
+      "story": "Independent oil and gas E&Ps outside the large-cap tier, sensitive to WTI and Permian/offshore costs.",
+      "watch": "WTI crude, rig counts, capex discipline.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "MUR",
+          "why": "Murphy Oil: Oil & Gas Exploration & Production (cohesion 0.45)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TALO",
+          "why": "Talos Energy Inc. Common Stock: Oil & Gas Production (cohesion 0.46)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NOG",
+          "why": "Northern Oil and Gas Inc. Common Stock: Oil & Gas Production (cohesion 0.39)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "chemicals",
+      "name": "Commodity and specialty chemicals",
+      "hedge": "XLB",
+      "story": "Chlor-alkali, petrochemical, and specialty chemical producers moving on industrial demand and feedstock spreads.",
+      "watch": "Ethylene/chlor-alkali spreads, China/EU industrial demand.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "ROG",
+          "why": "Rogers Corporation Common Stock: Major Chemicals (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SOLS",
+          "why": "Solstice Advanced Materials: Specialty Chemicals (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CC",
+          "why": "Chemours Company (The) Common Stock: Major Chemicals (cohesion 0.36)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "chemicals_2",
+      "name": "Commodity and specialty chemicals (2)",
+      "hedge": "XLB",
+      "story": "Chlor-alkali, petrochemical, and specialty chemical producers moving on industrial demand and feedstock spreads.",
+      "watch": "Ethylene/chlor-alkali spreads, China/EU industrial demand.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "DOW",
+          "why": "Dow Inc.: Commodity Chemicals (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WLK",
+          "why": "Westlake Corporation: Specialty Chemicals (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "OLN",
+          "why": "Olin Corporation Common Stock: Major Chemicals (cohesion 0.55)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "auto_parts",
+      "name": "Auto parts suppliers",
+      "hedge": "XLY",
+      "story": "Tier-1 automotive component and safety suppliers moving on global auto production and tariff risk.",
+      "watch": "SAAR auto sales, OEM production schedules, auto tariffs.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "LEA",
+          "why": "Lear: Automotive Parts & Equipment (cohesion 0.78)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "MGA",
+          "why": "Magna International, Inc.: Auto Parts (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ALV",
+          "why": "Autoliv: Automotive Parts & Equipment (cohesion 0.67)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GNTX",
+          "why": "Gentex: Automotive Parts & Equipment (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VC",
+          "why": "Visteon: Automotive Parts & Equipment (cohesion 0.48)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BWA",
+          "why": "BorgWarner: Automotive Parts & Equipment (cohesion 0.46)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "auto_dealers",
+      "name": "Auto dealerships",
+      "hedge": "XLY",
+      "story": "Franchised US auto dealership groups driven by vehicle GPU, F&I margins, and financing rates.",
+      "watch": "New/used vehicle pricing, auto loan rates, SAAR.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "AN",
+          "why": "AutoNation: Automotive Retail (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "LAD",
+          "why": "Lithia Motors: Automotive Retail (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PAG",
+          "why": "Penske Automotive Group: Automotive Retail (cohesion 0.51)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "restaurants_2",
+      "name": "Casual and fast-casual restaurants",
+      "hedge": "XLY",
+      "story": "Mid- and small-cap restaurant chains trading on traffic, same-store sales, and food/labor inflation.",
+      "watch": "Traffic comps, beef/labor costs, consumer spend reads.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BJRI",
+          "why": "BJ's Restaurants Inc. Common Stock: Restaurants (cohesion 0.62)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CBRL",
+          "why": "Cracker Barrel Old Country Store Inc Common Stock: Restaurants (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "EAT",
+          "why": "Brinker International: Restaurants (cohesion 0.40)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BROS",
+          "why": "Dutch Bros Inc.: Restaurants (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SG",
+          "why": "Sweetgreen Inc. Class A Common Stock: Restaurants (cohesion 0.48)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "hotels_travel",
+      "name": "Regional casinos and gaming",
+      "hedge": "XLY",
+      "story": "Regional gaming, racing, and sports-betting operators moving on US discretionary spend and hold rates.",
+      "watch": "State gaming revenue reports, regional consumer spend.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BYD",
+          "why": "Boyd Gaming: Casinos & Gaming (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PENN",
+          "why": "PENN Entertainment Inc. Common Stock: Hotels/Resorts (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CHDN",
+          "why": "Churchill Downs Inc.: Casinos & Gaming (cohesion 0.47)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "leisure_consumer",
+      "name": "Powersports, marine and outdoor leisure",
+      "hedge": "XLY",
+      "story": "Boats, powersports, RVs, and outdoor recreation brands sensitive to dealer inventory and consumer rates.",
+      "watch": "Dealer floorplan inventory, retail registrations, financing rates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BC",
+          "why": "Brunswick: Leisure Products (cohesion 0.71)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PII",
+          "why": "Polaris: Leisure Products (cohesion 0.62)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "THO",
+          "why": "Thor Industries: Leisure Products (cohesion 0.65)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CALY",
+          "why": "Callaway Golf Company Common Stock: Recreational Games/Products/Toys (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "YETI",
+          "why": "Yeti Holdings: Leisure Products (cohesion 0.41)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "leisure_consumer_2",
+      "name": "Powersports, marine and outdoor leisure (2)",
+      "hedge": "XLY",
+      "story": "Boats, powersports, RVs, and outdoor recreation brands sensitive to dealer inventory and consumer rates.",
+      "watch": "Dealer floorplan inventory, retail registrations, financing rates.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "PLNT",
+          "why": "Planet Fitness: Leisure Facilities (cohesion 0.45)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PTON",
+          "why": "Peloton Interactive Inc. Class A Common Stock: Recreational Games/Products/Toys (cohesion 0.43)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FUN",
+          "why": "Six Flags Entertainment Corporation Common Stock New: Services-Misc. Amusement & Recreation (cohesion 0.39)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "food_retail",
+      "name": "Grocery and warehouse retail",
+      "hedge": "XLP",
+      "story": "US grocery and club retailers driven by food inflation, traffic, and private-label share.",
+      "watch": "CPI food-at-home, grocery comp sales, promo intensity.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "ACI",
+          "why": "Albertsons: Food Retail (cohesion 0.37)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KR",
+          "why": "Kroger: Food Retail (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BJ",
+          "why": "BJ's Wholesale Club: Consumer Staples Merchandise Retail (cohesion 0.31)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "tobacco",
+      "name": "Tobacco and nicotine",
+      "hedge": "XLP",
+      "story": "Global tobacco and smoke-free nicotine producers moving on cigarette volume, pouch growth, and dividend yields.",
+      "watch": "Smoke-free volume growth, FDA/excise news, 10-year yields.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "MO",
+          "why": "MO: Tobacco (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PM",
+          "why": "PM: Tobacco (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BTI",
+          "why": "British American Tobacco  Indus: Tobacco (cohesion 0.50)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "alcohol_beverages",
+      "name": "Beer and spirits",
+      "hedge": "XLP",
+      "story": "Brewers and distillers moving on depletions, distributor inventory, and consumer demand.",
+      "watch": "Scanner/depletion data, tariff headlines, input costs.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "BUD",
+          "why": "Anheuser-Busch Inbev SA Sponsor: Beverages - Brewers (cohesion 0.37)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "DEO",
+          "why": "Diageo plc: Beverages - Wineries & Distilleries (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "BF B",
+          "why": "Brown\u2013Forman: Distillers & Vintners (cohesion 0.42)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "STZ",
+          "why": "Constellation Brands: Distillers & Vintners (cohesion 0.47)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SAM",
+          "why": "Boston Beer Company Inc. (The) Common Stock: Beverages (Production/Distribution) (cohesion 0.45)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "packaged_foods_hpc",
+      "name": "Beauty and consumer personal care",
+      "hedge": "XLP",
+      "story": "Prestige and mass beauty/personal-care brands moving on US/China retail demand.",
+      "watch": "Scanner data, Ulta/Sephora sell-through, China travel retail.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "EL",
+          "why": "Est\u00e9e Lauder Companies (The): Personal Care Products (cohesion 0.51)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ELF",
+          "why": "e.l.f. Beauty: Personal Care Products (cohesion 0.61)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SN",
+          "why": "SharkNinja: Household Appliances (cohesion 0.40)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "pc_insurance",
+      "name": "Title and mortgage insurers",
+      "hedge": "XLF",
+      "story": "Title and private mortgage insurers levered to US housing turnover, refis, and mortgage credit.",
+      "watch": "30-year mortgage rates, MBA purchase/refi applications.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "MTG",
+          "why": "MGIC Investment Corporation: Reinsurance (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NMIH",
+          "why": "NMI Holdings Inc. Common Stock: Property-Casualty Insurers (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FAF",
+          "why": "First American Financial Corporation: Property & Casualty Insurance (cohesion 0.69)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FNF",
+          "why": "Fidelity National Financial: Property & Casualty Insurance (cohesion 0.56)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "payments_fintech",
+      "name": "Merchant acquiring and fintech",
+      "hedge": "XLF",
+      "story": "Payment processors and emerging-market fintechs moving on card volume, take rates, and consumer spend.",
+      "watch": "Payment volume growth, take-rate compression, SMB spend.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "DLO",
+          "why": "DLocal Limited: Software - Infrastructure (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "STNE",
+          "why": "StoneCo Ltd.: Software - Infrastructure (cohesion 0.38)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "XYZ",
+          "why": "Block, Inc.: Transaction & Payment Processing Services (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "FOUR",
+          "why": "Shift4: Transaction & Payment Processing Services (cohesion 0.50)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "TOST",
+          "why": "Toast, Inc.: Transaction & Payment Processing Services (cohesion 0.42)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "consumer_finance",
+      "name": "Fintech lending and specialty finance",
+      "hedge": "XLF",
+      "story": "AI/online consumer lenders and specialty finance names sensitive to credit spreads and funding markets.",
+      "watch": "ABS funding spreads, consumer delinquency rates, 2-year yields.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "PGY",
+          "why": "Pagaya Technologies Ltd. Class A Ordinary Shares: Finance: Consumer Services (cohesion 0.55)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "UPST",
+          "why": "Upstart Holdings Inc. Common stock: Finance: Consumer Services (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PURR",
+          "why": "Hyperliquid Strategies Inc Common Stock: Finance: Consumer Services (cohesion 0.57)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ASST",
+          "why": "Strive Inc. Class A Common Stock: Finance: Consumer Services (cohesion 0.54)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "mortgage_reits",
+      "name": "Agency and commercial mortgage REITs",
+      "hedge": "XLF",
+      "story": "Mortgage REITs driven by agency MBS spreads, repo funding costs, and interest-rate volatility.",
+      "watch": "MOVE index, agency MBS spreads, Fed rate path.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "AGNC",
+          "why": "AGNC Investment: Mortgage REITs (cohesion 0.80)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NLY",
+          "why": "Annaly Capital Management: Mortgage REITs (cohesion 0.84)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "STWD",
+          "why": "Starwood Property Trust: Mortgage REITs (cohesion 0.58)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "specialty_reits",
+      "name": "Net-lease and gaming REITs",
+      "hedge": "XLRE",
+      "story": "Triple-net lease and experiential/gaming REITs moving on 10-year yields and acquisition spreads.",
+      "watch": "10-year Treasury yield, cap-rate spreads, tenant health.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "EPR",
+          "why": "EPR Properties: Other Specialized REITs (cohesion 0.46)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WPC",
+          "why": "W. P. Carey: Diversified REITs (cohesion 0.63)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "GLPI",
+          "why": "Gaming and Leisure Properties: Other Specialized REITs (cohesion 0.40)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "medtech",
+      "name": "Orthopedic and interventional medtech",
+      "hedge": "XLV",
+      "story": "Surgical, orthopedic, and vascular device makers moving on hospital procedure volumes.",
+      "watch": "Procedure volume growth, hospital capex, product launches.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "GMED",
+          "why": "Globus Medical: Health Care Equipment (cohesion 0.59)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SNN",
+          "why": "Smith & Nephew SNATS, Inc.: Medical Devices (cohesion 0.52)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PEN",
+          "why": "Penumbra, Inc.: Health Care Equipment (cohesion 0.39)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "shipping",
+      "name": "Dry bulk, container and gas shipping",
+      "hedge": "XLI",
+      "story": "Ocean shipping and marine transport operators moving on spot charter rates and chokepoint disruptions.",
+      "watch": "Baltic Dry, container/LPG freight rates, Red Sea/Hormuz routing.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "DAC",
+          "why": "Danaos Corporation: Marine Shipping (cohesion 0.70)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SBLK",
+          "why": "Star Bulk Carriers Corp.: Marine Shipping (cohesion 0.68)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "LPG",
+          "why": "Dorian LPG Ltd. Common Stock: Marine Transportation (cohesion 0.69)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "KEX",
+          "why": "Kirby Corporation: Marine Transportation (cohesion 0.39)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "airlines",
+      "name": "International airlines and airports",
+      "hedge": "XLI",
+      "story": "Non-US carriers and airport operators driven by international passenger traffic and jet fuel.",
+      "watch": "Jet fuel prices, passenger load factors, FX.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "LTM",
+          "why": "LATAM Airlines Group S.A.: Airlines (cohesion 0.53)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "RYAAY",
+          "why": "Ryanair Holdings plc: Airlines (cohesion 0.58)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "PAC",
+          "why": "Grupo Aeroportuario Del Pacific: Airports & Air Services (cohesion 0.35)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "em_ecommerce",
+      "name": "Emerging-market e-commerce",
+      "hedge": "EEM",
+      "story": "Dominant regional e-commerce and fintech platforms in LatAm, Southeast Asia, and Korea.",
+      "watch": "GMV growth, take rates, local FX.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "MELI",
+          "why": "MercadoLibre, Inc.: Internet Retail (cohesion 0.54)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "SE",
+          "why": "Sea Limited: Internet Retail (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "CPNG",
+          "why": "Coupang, Inc.: Internet Retail (cohesion 0.43)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "media_publishing",
+      "name": "Media, music and advertising",
+      "hedge": "XLC",
+      "story": "Publishing, music rights, and ad-agency peers moving on ad cycles and streaming royalties.",
+      "watch": "Ad-spend forecasts, streaming price hikes.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "NWS",
+          "why": "News Corp (Class B): Publishing (cohesion 0.75)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "NWSA",
+          "why": "News Corp (Class A): Publishing (cohesion 0.76)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "WMG",
+          "why": "Warner Music Group: Movies & Entertainment (cohesion 0.42)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "OMC",
+          "why": "Omnicom Group: Advertising (cohesion 0.40)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "hardware_electronics",
+      "name": "Industrial electronics and instrumentation",
+      "hedge": "XLK",
+      "story": "Mission-critical communications, test, and industrial technology hardware peers.",
+      "watch": "Municipal/industrial capex, order backlog.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "MSI",
+          "why": "Motorola Solutions: Communications Equipment (cohesion 0.48)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "VNT",
+          "why": "Vontier: Electronic Equipment & Instruments (cohesion 0.40)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "ROP",
+          "why": "Roper Technologies: Electronic Equipment & Instruments (cohesion 0.35)",
+          "added": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "utilities",
+      "name": "Regional regulated utilities",
+      "hedge": "XLU",
+      "story": "Small- and mid-cap regulated electric and water utilities moving on rate cases and Treasury yields.",
+      "watch": "10-year yields, state PUC rate-case rulings.",
+      "source": "Universe expansion 2026-11-30 (cohesion-vetted)",
+      "members": [
+        {
+          "symbol": "HTO",
+          "why": "H2O America Common Stock: Water Supply (cohesion 0.45)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "POR",
+          "why": "Portland General Electric: Electric Utilities (cohesion 0.49)",
+          "added": "2026-11-30"
+        },
+        {
+          "symbol": "OGE",
+          "why": "OGE Energy: Multi-Utilities (cohesion 0.34)",
+          "added": "2026-11-30"
         }
       ]
     }
