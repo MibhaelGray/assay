@@ -110,6 +110,15 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("watch", help="the watchdog: phone alerts when a pass, a job or the paper gateway breaks (watch.py)")
     c.add_argument("--test", action="store_true", help="send one test alert and stop")
     c.add_argument("--telegram-chats", action="store_true", help="list the chats that messaged the Telegram bot, to find FR_TELEGRAM_CHAT")
+    c = sub.add_parser("ops", help="read-only ops health check, pre-PR boundary guardrails, and ops notifications (ops.py)")
+    c.add_argument("action", choices=["check", "guard", "notify"])
+    c.add_argument("args", nargs="*", help="notify: <title> <message>")
+    c.add_argument("--days", type=int, default=2, help="check: look back this many days in launchd logs")
+    c.add_argument("--tests", action="store_true", help="check: also run the unit test suite")
+    c.add_argument("--base", default="origin/main", help="guard: git ref to diff against (default: origin/main)")
+    c.add_argument("--max-lines", type=int, default=250, help="guard: max added+removed lines allowed in an ops PR")
+    c.add_argument("--allow-screen", action="store_true", help="guard: permit changes to screen/universe/packet code")
+    c.add_argument("--json", action="store_true", help="print machine-readable JSON")
     c = sub.add_parser("quotes", help="current prices from Yahoo for stocks, ETFs, indexes (VIX, TNX) and futures (ES=F, CL=F)")
     c.add_argument("names", nargs="+")
     c = sub.add_parser("dashboard", help="build a local copy of the dashboard (dashboard/local.html) and open it")
@@ -167,6 +176,21 @@ def main(argv: list[str] | None = None) -> None:
             print("\n".join(watch.telegram_chats()) or "no chats yet: send the bot a message in Telegram first")
         else:
             watch.test() if a.test else watch.run()
+    elif a.cmd == "ops":
+        from . import ops
+        if a.action == "check":
+            rep = ops.check(days=a.days, run_tests=a.tests)
+            print(json.dumps(rep, indent=1) if a.json else ops.format_report(rep))
+            sys.exit(0 if rep["ok"] else 1)
+        elif a.action == "notify":
+            if len(a.args) < 2:
+                sys.exit("usage: fr ops notify <title> <message>")
+            ok = ops.notify(a.args[0], " ".join(a.args[1:]))
+            print("sent" if ok else "not sent")
+        else:
+            res = ops.guard(base=a.base, allow_screen=a.allow_screen, max_lines=a.max_lines)
+            print(json.dumps(res, indent=1) if a.json else ops.format_guard(res))
+            sys.exit(0 if res["ok"] else 1)
     elif a.cmd == "trading-day":
         if a.tomorrow:
             sys.exit(0 if journal.is_trading_day(_today() + timedelta(days=1)) else 1)
