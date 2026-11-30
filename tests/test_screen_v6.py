@@ -137,6 +137,37 @@ class RejudgeAndBaskets(unittest.TestCase):
                        "filed": "2026-11-27", "numbers": {"price": 101.0}}
         self.assertIsNone(screen._judged_already(fresh_edgar, was))
 
+    def test_a_filing_the_earlier_verdict_saw_does_not_bring_the_name_back(self):
+        # 2026-11-30: the morning pass judged a name on a Form 6-K dated that day, and the midday screen listed it again
+        # on the same filing, because the check compared the filing's date with the verdict's session.
+        six_k = "https://www.sec.gov/Archives/edgar/data/904851/000155485526002449/MainDocument.htm"
+        morning = {"id": "2026-11-30-P31", "session": "2026-11-30", "pass": "morning", "decision": "pass", "setup": "edgar_6k",
+                   "direction": "long", "recorded_at": "2026-11-30T09:52:00-05:00",
+                   "signal": {"numbers": {"price": 33.40, "atr_pct": 0.059}, "primary_links": [six_k]}}
+        was = screen._was(morning)
+        self.assertEqual(was["filings"], ["000155485526002449"])
+        midday = {"name": "TEST", "kind": "stock", "setup": "edgar_6k", "direction": "long", "filed": "2026-11-30",
+                  "numbers": {"price": 33.20}, "primary_links": [six_k]}
+        self.assertIn("moved -0.1 ATR since", screen._judged_already(midday, was))
+        # The same filing through another of its documents is still the same filing.
+        exhibit = six_k.replace("MainDocument.htm", "ex99-1.htm")
+        self.assertIsNotNone(screen._judged_already({**midday, "primary_links": [exhibit]}, was))
+        # A second 6-K that afternoon is one the morning verdict never saw: back on the list.
+        second = "https://www.sec.gov/Archives/edgar/data/904851/000155485526002467/MainDocument.htm"
+        self.assertIsNone(screen._judged_already({**midday, "primary_links": [six_k, second]}, was))
+        # So is the same filing after a 1.5 ATR move.
+        self.assertIsNone(screen._judged_already({**midday, "numbers": {"price": 36.50}}, was))
+        # A filing on a name last judged on its chart, with no filing in front of that verdict, is new.
+        chart = screen._was({**morning, "setup": "turn", "signal": {"numbers": {"price": 33.40, "atr_pct": 0.059}}})
+        self.assertIsNone(screen._judged_already(midday, chart))
+
+    def test_a_filing_with_no_accession_number_goes_by_its_date(self):
+        night = screen._was({"session": "2026-12-01", "pass": "night", "decision": "pass", "setup": "edgar_8k", "direction": "short",
+                             "recorded_at": "2026-11-30T20:45:00-05:00", "signal": {"numbers": {"price": 50.0, "atr_pct": 0.03}}})
+        cand = {"name": "TEST", "kind": "stock", "setup": "edgar_8k", "direction": "short", "numbers": {"price": 50.2}}
+        self.assertIsNotNone(screen._judged_already({**cand, "filed": "2026-11-30"}, night))   # in by the night pass
+        self.assertIsNone(screen._judged_already({**cand, "filed": "2026-12-01"}, night))      # filed after it recorded
+
     def test_frozen_basket_skipped_and_overnight_thematic_basket_triggers_and_collapses(self):
         # Build SPY, SMH, and 4 memory/neocloud stocks; drop last 2 days on B1 to test frozen-basket guard.
         frames = [_make_bars("SPY", n=80, end="2026-11-27", vol=0.008, seed=1),

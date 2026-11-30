@@ -38,6 +38,10 @@ COLUMNS = [
     ("session", "key", "the trading session the verdict is for"),
     ("pass", "key", "night, morning or midday (late/late2: extra night passes run by hand)"),
     ("recorded_at", "key", "when the pass recorded, New York time"),
+    ("repeat_of", "key", "id of the earlier verdict this one repeats: the last verdict on the same name within three sessions, "
+                         "with no SEC filing that verdict didn't see and under 1.5 ATR of movement since (the screen's "
+                         "re-judge rule as it stands, applied to every session). From v6 the tests count the earlier "
+                         "verdict and leave this one out; earlier versions ran looser rules and are scored as they were"),
     # version
     ("version", "key", "system version: pre-v5 before session 2026-11-30, then v5 and on (versions.py)"),
     ("version_stamped", "key", "True when the version was stamped at record time; False when it is read from the session date"),
@@ -271,6 +275,7 @@ def rows() -> list[dict]:
             notional = rules.filled_notional(t, t["held"]) if t.get("held") else float(t.get("notional") or 0) or None
         row = {
             "id": pid, "session": p["session"], "pass": p["pass"], "recorded_at": p.get("recorded_at"),
+            "repeat_of": o.get("repeat_of"),
             "version": p.get("version") or versions.label(p["session"]), "version_stamped": "version" in p,
             "fingerprint": fp.get("id"), "fp_skill": fp.get("skill"), "fp_prompts": fp.get("prompts"),
             "fp_screen": fp.get("screen"), "fp_sizing": fp.get("sizing"),

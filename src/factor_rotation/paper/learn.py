@@ -20,7 +20,7 @@ import pandas as pd
 from .. import bars, journal, storage
 from ..config import CT, NY
 from ..universe import ETFS
-from . import book, proposals, rules
+from . import book, proposals, rules, versions
 
 TAGS = {
     "right_reason": "made money, and for the reason given",
@@ -41,6 +41,17 @@ CONVICTION_V2_FROM = "2026-11-30" # first session on scale 2 (redefined 4/5 conv
 # in: a gateway fault is a trade we could have made. Before v5 only takes were ever checked, by their fills, so
 # dropping them alone would tilt the comparison: pre-v5 is scored as it was.
 TRADEABLE_FROM = CONVICTION_V2_FROM
+# The owner, 2026-11-30: a verdict that asks the same question twice counts once. A repeat is a verdict on a name an
+# earlier pass judged within the screen's re-judge window with nothing new since: no SEC filing the earlier verdict
+# didn't see, and under REJUDGE_ATR ATRs of movement (`repeats`, the screen's own rule). From v6 the earlier verdict
+# stays in the tests and the repeat leaves them, takes and passes alike, whichever way either went. A repeat's trade
+# stays in the real book's results. Written down the day the first four were found (midday on 2026-11-30, on the
+# morning's Form 6-Ks), before any of their plans had finished.
+# Why v6 and not every session: v6 is the first version whose screen ran on today's rule (three sessions, measured
+# from the price the earlier pass saw). Earlier screens re-admitted names on looser rules, their verdicts were not
+# mistakes by the rule of their day, and their outcomes were known when this was written, so they are scored as
+# they were. `repeat_of` is still filled in for them, for anyone who wants to count each question once.
+REPEATS_FROM = "v6"
 P_WIN_BINS = ((5, 39), (40, 49), (50, 59), (60, 69), (70, 95))   # fixed before any p_win was scored
 GATE_FOURS = 30               # settled scale-2 takes at conviction 4 or 5 before the sizing review
 MONITOR_TAKES = 30            # collapse monitor window (latest scale-2 takes)
@@ -398,6 +409,7 @@ def outcomes() -> list[dict]:
                      if book.book_of(t) == book.MAIN and t.get("proposal_id")}
     entry_docs: dict[str, dict | None] = {}
     tags = postmortems()
+    again = repeats(props)
     default_hedges = {h for p in props if (h := (p.get("signal") or {}).get("hedge"))}
     symbols = sorted({s for p in props for s in [*p["long"], *p["short"]]} | default_hedges | {"SPY"})
     px = bars.load(symbols)
@@ -446,7 +458,9 @@ def outcomes() -> list[dict]:
             # stamped when recorded from 2026-11-29; before that, where the name sits in today's lists
             "tier": p.get("tier") or cap_tier(p["name"], p["kind"]), "tier_recorded": "tier" in p,
             "market_cap": p.get("market_cap"),
-            "source": p["source"], "pass": p.get("pass"), "verdict": _verdict(p), "decision": p["decision"],
+            "source": p["source"], "pass": p.get("pass"), "repeat_of": again.get(p["id"]),
+            "version": p.get("version") or versions.label(p["session"]),
+            "verdict": _verdict(p), "decision": p["decision"],
             "conviction": p["conviction"], "p_win": p.get("p_win"), "scale": p.get("scale", 1),
             "judge": p.get("judge"), "custom": bool(plan) and def_plan_res is not plan, "reason": p["reason"],
             "rank": p.get("rank"), "ranked": p.get("ranked"), "recorded_at": p.get("recorded_at"),
@@ -478,14 +492,56 @@ def outcomes() -> list[dict]:
     return out
 
 
+def repeats(props: list[dict] | None = None) -> dict[str, str]:
+    """verdict id -> the id of the earlier verdict it repeats: the latest verdict on the same name inside the
+    screen's re-judge window, when the screen's rule (screen._judged_already) finds nothing new between the two.
+    It is the screen's rule as it stands today, applied to every session, so it also marks repeats the screen of
+    the day let through (a looser rule then, or the same-day-filing fault fixed 2026-11-30)."""
+    from .. import screen
+
+    props = proposals.every() if props is None else props
+    judged = sorted((p for p in props if p.get("reviewed")), key=lambda p: (p["session"], p.get("recorded_at") or "", p["id"]))
+    since: dict[str, str] = {}
+    last: dict[str, dict] = {}
+    out = {}
+    for p in judged:
+        if p["session"] not in since:
+            since[p["session"]] = screen._trading_days_back(date.fromisoformat(p["session"]), screen.REJUDGE_SESSIONS - 1).isoformat()
+        was = last.get(p["name"])
+        if was and was["session"] >= since[p["session"]]:
+            sig = p.get("signal") or {}
+            look = {"name": p["name"], "kind": p["kind"], "setup": p["setup"], "direction": p["direction"],
+                    "numbers": sig.get("numbers"), "primary_links": sig.get("primary_links")}
+            if screen._judged_already(look, was):
+                out[p["id"]] = was["id"]
+        last[p["name"]] = screen._was(p)
+    return out
+
+
 def _untradeable(r: dict) -> bool:
     return (r.get("session") or "") >= TRADEABLE_FROM and r.get("tradeable") is False
 
 
+def _repeat(r: dict) -> bool:
+    """A repeat the tests leave out: marked `repeat_of`, on a version from REPEATS_FROM on."""
+    if not r.get("repeat_of"):
+        return False
+    labels = [v["label"] for v in versions.VERSIONS]
+    mine = r.get("version") or versions.label(r.get("session") or "")
+    return mine not in labels or labels.index(mine) >= labels.index(REPEATS_FROM)
+
+
 def scored(rows: list[dict]) -> list[dict]:
     """The verdicts the tests count: all of them, but from TRADEABLE_FROM none the market wouldn't have let the
-    book enter (takes and passes alike)."""
-    return [r for r in rows if not _untradeable(r)]
+    book enter, and from REPEATS_FROM none that repeats an earlier verdict with nothing new (takes and passes alike)."""
+    return [r for r in rows if not _untradeable(r) and not _repeat(r)]
+
+
+def repeat_counts(rows: list[dict]) -> dict:
+    """From REPEATS_FROM: how many takes and passes left the tests as repeats of an earlier verdict."""
+    out = [r for r in rows if _repeat(r) and r.get("verdict") in ("take", "pass")]
+    return {"from": REPEATS_FROM, "takes": sum(r["verdict"] == "take" for r in out),
+            "passes": sum(r["verdict"] == "pass" for r in out)}
 
 
 def tradeable_counts(rows: list[dict]) -> dict:
@@ -830,6 +886,7 @@ def main_test(rows: list[dict] | None = None, cost_bps: float = EST_COST_BPS) ->
         "vs_spy": vs_spy,
         "regimes": regimes,
         "tradeable": tradeable_counts(all_rows),
+        "repeats": repeat_counts(all_rows),
     }
 
 
@@ -1035,6 +1092,11 @@ def desk() -> str:
     return "\n".join(lines)
 
 
+def _rejudge_atr() -> float:
+    from .. import screen
+    return screen.REJUDGE_ATR
+
+
 def _main_test_lines(mt: dict) -> list[str]:
     """Plain-text rendering of main_test() for the owner report."""
     lines = ["", f"Main test (takes minus passes, settled, after {mt['cost_bps']:g} bp est. round-trip cost)"]
@@ -1043,6 +1105,10 @@ def _main_test_lines(mt: dict) -> list[str]:
         d, u = tr["dropped"], tr["unknown"]
         lines.append(f"  {'Not tradeable (left out, from ' + tr['from'] + ')':<34} {d['takes']} takes, {d['passes']} passes"
                      f"   (tradeability unknown, kept: {u['takes']} takes, {u['passes']} passes)")
+    rp = mt.get("repeats") or {}
+    if rp.get("takes") or rp.get("passes"):
+        lines.append(f"  {'Repeats (left out, from ' + rp['from'] + ')':<34} {rp['takes']} takes, {rp['passes']} passes"
+                     f"   (a name judged again with no new filing and under {_rejudge_atr():g} ATR of movement)")
     if mt["raw_gap_bps"] is None and mt["default_gap_bps"] is None:
         lines.append("  not enough settled takes and passes yet")
     else:

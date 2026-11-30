@@ -35,6 +35,12 @@ whose answer matters whichever way it comes out, and something to build and lear
     the takes, so it can speak in a few weeks. It is an early read on the research's judgment, not a substitute
     for the main test.
   - The test and the bar are fixed in advance and checked on a schedule (weekly), not whenever it looks good.
+  - *A question counts once (added 2026-11-30):* from v6, a verdict on a name an earlier pass judged in the last
+    three sessions, with no SEC filing that verdict didn't see and under 1.5 ATR of movement since, is a repeat
+    (`repeat_of` in the verdict table). The tests count the earlier verdict and leave the repeat out, takes and
+    passes alike, whichever way either went; a repeat's trade stays in the book's results. Written the day the
+    first repeats were found, before any of their plans had finished. Earlier versions ran looser re-judge rules
+    and are scored as they were.
 - **Excessive risk: a 10% drop.** If the book falls 10% of its capital from its high, $100,000 on the $1,000,000,
   trading pauses and we work out what to do differently. The pause is automatic (`drawdown.py`): the book opens
   no new trades, its exits still go out, and it stays paused until resumed by hand with

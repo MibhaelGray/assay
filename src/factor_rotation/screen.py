@@ -21,6 +21,7 @@ the screen says so.
 import hashlib
 import json
 import random
+import re
 import time
 from datetime import date, datetime
 
@@ -78,8 +79,8 @@ TIERS = {
 # regular close. Outside regular hours Yahoo gives no volume, so the move has to come with steady trading: a
 # print in at least LIVE_MIN_BARS five-minute bars (50 minutes' worth; the after-hours session has 48 bars).
 # During the session it needs LIVE_HEAVY times its usual volume, projected to a full day.
-# A name a pass has judged in the last REJUDGE_SESSIONS sessions isn't a candidate again unless a new SEC filing
-# arrived or it has moved REJUDGE_ATR ATRs since that verdict (v6: raised from 2 to 3 to match the 3-session
+# A name a pass has judged in the last REJUDGE_SESSIONS sessions isn't a candidate again unless an SEC filing that
+# verdict didn't see arrived or it has moved REJUDGE_ATR ATRs since that verdict (v6: raised from 2 to 3 to match the 3-session
 # earnings lookback and stop recycling judged names across passes).
 LIVE_MOVE_ATR = 2.0
 LIVE_MIN_BARS = 10
@@ -250,6 +251,27 @@ def _trading_days_back(session: date, n: int) -> date:
     return earlier[-n] if len(earlier) >= n else (earlier[0] if earlier else session)
 
 
+# The filing a link points to: the 18-digit accession number in an SEC archive address. One filing has one number
+# whatever document inside it the link names, so two passes that saw the same filing agree on it.
+_ACCESSION = re.compile(r"/Archives/edgar/data/\d+/(\d{18})(?:/|$)")
+
+
+def _filings(links: list[str] | None) -> set[str]:
+    """Accession numbers of the SEC filings among a candidate's (or a verdict's) primary links."""
+    return {m.group(1) for u in links or [] if (m := _ACCESSION.search(u))}
+
+
+def _was(p: dict) -> dict:
+    """What a recorded verdict leaves for the re-judge check: when it was, what it decided, the price it saw and
+    the filings it had in front of it."""
+    sig = p.get("signal") or {}
+    n = sig.get("numbers") or {}
+    return {"id": p.get("id"), "session": p["session"], "pass": p.get("pass"), "decision": p["decision"], "setup": p["setup"],
+            "direction": p["direction"], "price": n.get("overnight_price") or n.get("price") or n.get("close"),
+            "atr_pct": n.get("atr_pct"), "recorded": (p.get("recorded_at") or "")[:10],
+            "filings": sorted(_filings(sig.get("primary_links")))}
+
+
 def _judged(session: date) -> dict[str, dict]:
     """name -> the latest verdict a pass gave it within the last REJUDGE_SESSIONS sessions up to `session`."""
     from .paper import proposals
@@ -260,21 +282,24 @@ def _judged(session: date) -> dict[str, dict]:
     out = {}
     for p in proposals.every():
         if p.get("reviewed") and since <= p["session"] <= session.isoformat():
-            n = (p.get("signal") or {}).get("numbers") or {}
-            out[p["name"]] = {"session": p["session"], "pass": p.get("pass"), "decision": p["decision"], "setup": p["setup"],
-                              "direction": p["direction"], "price": n.get("overnight_price") or n.get("price") or n.get("close"),
-                              "atr_pct": n.get("atr_pct")}
+            out[p["name"]] = _was(p)
     return out
 
 
 def _judged_already(c: dict, was: dict) -> str | None:
     """Why this candidate isn't judged again, or None if a new filing arrived or it has moved enough since."""
     said = f"the {was['pass'] or 'last'} pass for {was['session']} judged it ({was['decision']})"
-    # Re-admit if a fresh SEC disclosure arrived after the prior verdict.
+    # Re-admit on a filing the earlier verdict did not have in front of it. Filings are matched by accession number,
+    # not by date: until 2026-11-30 a filing dated the same day as the earlier verdict's session counted as new, so
+    # a morning verdict on a Form 6-K came back at midday on the same filing (four names that day).
     if c["setup"] in EDGAR_SETUPS:
-        filed = c.get("filed") or ""
-        if was["setup"] not in EDGAR_SETUPS or (filed and filed >= was["session"]):
+        now = _filings(c.get("primary_links"))
+        if now - set(was.get("filings") or ()):
             return None
+        if not now:   # no link names the filing (EDGAR gave no accession number): go by its date
+            filed = c.get("filed") or ""
+            if was["setup"] not in EDGAR_SETUPS or (filed and filed > (was.get("recorded") or was["session"])):
+                return None
     nums = c.get("numbers") or {}
     now = nums.get("overnight_price") or nums.get("price")
     if c["kind"] in ("stock", "etf") and now and was.get("price") and was.get("atr_pct"):
