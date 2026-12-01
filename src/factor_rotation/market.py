@@ -388,6 +388,7 @@ def _paper() -> list[dict]:
         verdicts = learn.outcomes()
         rows += [{"section": "paper_proposal", **r} for r in verdicts]
         rows.append({"section": "paper_rank", **learn.rank_table(verdicts)})
+        rows += [{"section": "paper_planned", **r} for r in learn.as_planned_history(verdicts)]
     except Exception as e:
         logging.getLogger(__name__).warning("paper_proposals_failed error=%r", e)
         verdicts = None

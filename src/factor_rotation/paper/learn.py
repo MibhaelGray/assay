@@ -147,6 +147,17 @@ def _checks(day: date, after: datetime | None = None) -> list[datetime]:
     return out
 
 
+HALF_DAY_SHORT = timedelta(minutes=15)   # Yahoo's 5-minute bars for a half day can stop this far before its close
+
+
+def _bars_reach_close(x: pd.Series, day: date, close: datetime) -> bool:
+    """Whether a leg's 5-minute bars for `day` run to its close: the last bar starts in the final five minutes. On
+    a half day Yahoo's bars can end up to 15 minutes early (2026-11-27: most names stopped at 12:45 PM ET for a
+    1:00 PM close), and they never come, so those count as complete; the last checks read the last bar there is."""
+    slack = HALF_DAY_SHORT if journal.close_time(day) < time(16) else timedelta(minutes=5)
+    return x.index[-1] >= close - slack
+
+
 def _intraday_hit(day: date, legs: list[str], w: dict, entry: dict, pct: float, ix: dict, after: datetime | None,
                   today: date, scale: dict[str, float] | None = None) -> tuple[str, tuple[datetime, float] | None]:
     """Replay a spread stop on `day`'s checks. ("hit", (when, return)) at the first check past it, ("clear", None)
@@ -159,7 +170,7 @@ def _intraday_hit(day: date, legs: list[str], w: dict, entry: dict, pct: float, 
     for s in legs:
         x = ix.get(s)
         x = x[(x.index >= open_) & (x.index < close)] if x is not None else None
-        if x is None or x.empty or x.index[-1] < close - timedelta(minutes=5):
+        if x is None or x.empty or not _bars_reach_close(x, day, close):
             return ("none", None) if (today - day).days > INTRADAY_WAIT else ("wait", None)
         series[s] = x
     for t in _checks(day, after):
@@ -183,7 +194,7 @@ def _day_ready(day: date, legs: list[str], close: dict, ix: dict | None, replay:
     for s in legs:
         x = ix.get(s) if ix is not None else None
         x = x[(x.index >= open_dt) & (x.index < close_dt)] if x is not None else None
-        if x is None or x.empty or x.index[-1] < close_dt - timedelta(minutes=5):
+        if x is None or x.empty or not _bars_reach_close(x, day, close_dt):
             return False
     return True
 
@@ -276,7 +287,8 @@ def _index_bars(px: pd.DataFrame) -> tuple[dict[str, pd.Series], dict[str, pd.Se
 def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date | None = None,
                   override_legs: tuple[list[str], list[str]] | None = None,
                   override_plan: dict | None = None, marks: dict | None = None,
-                  _indexed: tuple[dict[str, pd.Series], dict[str, pd.Series]] | None = None) -> dict | None:
+                  _indexed: tuple[dict[str, pd.Series], dict[str, pd.Series]] | None = None,
+                  anchor: date | None = None) -> dict | None:
     """The plan result of a verdict from one of the three daily passes: from each leg's price when the order job
     first acted on the pass (entries marks: the same moment for a take and a pass) to the close where its stop
     is hit or its time limit ends, before costs. A morning or midday verdict is already partway through its
@@ -332,7 +344,8 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
             return float(cs.loc[pick]) / float(rs.loc[pick])
         return 1.0
 
-    anchor_day = journal.previous_trading_day(session) if p.get("pass") in proposals.NIGHT_KINDS else session
+    # `anchor` is the day the entry prices were taken, when they aren't the pass's own marks (as_planned).
+    anchor_day = anchor or (journal.previous_trading_day(session) if p.get("pass") in proposals.NIGHT_KINDS else session)
     f0 = {s: anchor_factor(s, anchor_day) for s in [*legs, "SPY"]}
     adj_entry = {s: entry[s] * f0[s] for s in [*legs, "SPY"]}
     w = journal._weights({"long": longs or None, "short": shorts or None})
@@ -382,13 +395,93 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     if not path and not live_mark:
         return {"status": "open", "mature": False, "due": due.isoformat(), "note": "its first close hasn't settled"}
     marks_path = [*path, live_mark] if live_mark else path
+    # For the daily path only (the result fields never read it): a day the stop replay is still waiting on, its
+    # 5-minute bars not in yet, is shown at its close, so a running total built from the path has no hole.
+    shown = {x[0] for x in marks_path}
+    waiting = [(d, sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs), close["SPY"][d] / adj_entry["SPY"] - 1)
+               for d in days if status == "open" and d not in shown and d < marks_path[-1][0]
+               and all(s in close and d in close[s].index for s in [*legs, "SPY"])]
     d, ret, spy = marks_path[-1]
     rets = [x[1] for x in marks_path]
     mature = status == "time" or (status == "stopped" and (d == due or _day_ready(due, legs, close, ix, replay, today)))
     return {"status": status, "mature": mature, "due": due.isoformat(), "note": note, "exit_date": d.isoformat(),
             "sessions": len(path), "horizon_days": horizon, "intraday": intraday,
             "bps": round(ret * 1e4, 1), "spy_bps": round(spy * 1e4, 1), "best_bps": round(max(rets) * 1e4, 1),
-            "worst_bps": round(min(rets) * 1e4, 1), "hit": bool(ret > 0)}
+            "worst_bps": round(min(rets) * 1e4, 1), "hit": bool(ret > 0),
+            "path": [[x[0].isoformat(), round(float(x[1]) * 1e4, 1)] for x in sorted([*marks_path, *waiting])]}   # each close so far
+
+
+# The as-planned book (the owner, 2026-12-01): what the takes would have made had every one entered when the rules
+# said it should and run its own plan, to set beside the real paper book. A rule that keeps a take out is part of the
+# plan, so a take the spread limit, the chase limit or a cap kept out is not in it. A take the gateway lost is: the
+# plan said enter and the system failed.
+PLANNED_UNFILLED = ("gateway_fault",)
+
+
+def _spread_wait(trade: dict, entry_doc: dict) -> tuple[dict, dict[str, float]] | None:
+    """For a trade that waited on the spread rule before its first order (a night take queued for the open, or a
+    retry while the spread tightened): (the run its first entry order went out in, symbol -> the quote that leg's
+    first entry order was priced from). None when it went in as soon as its pass was handled, or waited on
+    something that is not a rule (a gateway fault): then the pass's own marks are the planned entry."""
+    tid = trade["id"]
+    side = {leg["symbol"]: "BUY" if leg["side"] == "long" else "SELL" for leg in trade["legs"]}
+    waited, first, prices = False, None, {}
+    for run in entry_doc.get("runs", []):
+        if run.get("dry_run"):
+            continue
+        mine = [o for o in run.get("orders", []) if o.get("trade_id") == tid and side.get(o.get("symbol")) == o.get("action")
+                and o.get("ref_price")]
+        if first is None and not mine:
+            waited = waited or tid in run.get("deferred", []) or any(tid in w and "spread wider" in w for w in run.get("warnings", []))
+            continue
+        first = first or run
+        for o in mine:
+            prices.setdefault(o["symbol"], float(o["ref_price"]))
+    return (first, prices) if waited and first else None
+
+
+def as_planned(p: dict, plan: dict | None, fill_status: str | None, u_reason: str | None, entry_doc: dict | None,
+               px: pd.DataFrame, ix: dict | None = None, _indexed=None) -> dict:
+    """A take's place in the as-planned book: whether it is in it, the size the order job gave it, and its plan
+    result from the planned entry. The planned entry is the pass's marks, or, for a take the spread rule made wait,
+    the quotes its first orders were priced from. Before costs, like every plan result."""
+    from . import entries
+
+    if p["decision"] != "take":
+        return {}
+    trade = next((t for t in (entry_doc or {}).get("trades", [])
+                  if t.get("proposal_id") == p["id"] and book.book_of(t) == book.MAIN), None)
+    notional = float(trade["notional"]) if trade and trade.get("notional") else None
+    out = {"notional_planned": notional, "as_planned": fill_status == "filled" or u_reason in PLANNED_UNFILLED}
+    if not out["as_planned"]:
+        return out
+    res, entry = plan, "pass"
+    wait = _spread_wait(trade, entry_doc) if trade and fill_status == "filled" else None
+    m = entries.marks(p["session"], p["pass"]) if wait else None
+    if wait and m and all(s in wait[1] for s in [*p["long"], *p["short"]]):
+        run, prices = wait
+        at = datetime.fromisoformat(run["at"])
+        # SPY keeps the pass's mark: only the unused spy_bps reads it.
+        res = _mark_outcome(p, px, ix, marks={"at": run["at"], "prices": {**m["prices"], **prices}},
+                            anchor=at.astimezone(NY).date(), _indexed=_indexed)
+        entry = "spread"
+    bps = res.get("bps") if res else None
+    return {**out, "as_planned_entry": entry, "as_planned_bps": bps,
+            "as_planned_done": bool(res) and res["status"] in ("time", "stopped"),
+            "as_planned_usd": round(bps / 1e4 * notional, 2) if bps is not None and notional else None,
+            "as_planned_path": res.get("path") if res else None}
+
+
+def as_planned_history(rows: list[dict]) -> list[dict]:
+    """The as-planned book's running profit and loss at each close, before costs: every take in it, at the size
+    the order job gave it, carried at its plan result so far and held at its final result once the plan ends."""
+    takes = [r for r in rows if r.get("as_planned") and r.get("as_planned_path") and r.get("notional_planned")]
+    out = []
+    for day in sorted({d for r in takes for d, _ in r["as_planned_path"]}):
+        seen = [[b for d, b in r["as_planned_path"] if d <= day] for r in takes]
+        out.append({"date": day, "trades": sum(1 for s in seen if s),
+                    "pnl": round(sum(s[-1] / 1e4 * r["notional_planned"] for s, r in zip(seen, takes) if s), 2)})
+    return out
 
 
 def outcomes() -> list[dict]:
@@ -446,6 +539,9 @@ def outcomes() -> list[dict]:
                 if sess not in entry_docs:
                     entry_docs[sess] = entries.load(date.fromisoformat(sess))
                 u_reason = unfilled_reason(p, entry_docs[sess])
+        if p["decision"] == "take" and p["session"] not in entry_docs:
+            entry_docs[p["session"]] = entries.load(date.fromisoformat(p["session"]))
+        planned = as_planned(p, plan, fill_status, u_reason, entry_docs.get(p["session"]), px, ix, indexed)
         reason = (r or {}).get("reason") or ""
         managed = "early exit" if reason.startswith(("review:", "midday check:")) else "extended" if (r or {}).get("extended") else None
         m = tags.get((r or {}).get("id"))
@@ -488,6 +584,7 @@ def outcomes() -> list[dict]:
             "tradeable": trade["tradeable"], "tradeable_source": trade["tradeable_source"],
             "trade_id": r and r["id"], "state": r and r["state"], "paper_bps": r["bps"] if r and r["state"] == "closed" else None,
             "exit_reason": reason or None, "managed": managed, "tag": m and m["tag"], "lesson": m and m["lesson"],
+            **planned,
         })
     return out
 

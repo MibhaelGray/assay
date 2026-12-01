@@ -1011,6 +1011,21 @@ class IntradayStopReplayTests(unittest.TestCase):
         self.assertEqual((hit[0].hour, hit[0].minute), (9, 50))
         self.assertAlmostEqual(hit[1], -0.07)
 
+    def test_a_half_day_whose_bars_stop_fifteen_minutes_early_is_complete(self):
+        # Yahoo's half-day bars can end at 12:45 PM for a 1:00 PM close and the rest never comes. The last check is
+        # 12:40, so nothing is missed; a full day short by the same amount still waits.
+        from factor_rotation.paper import learn
+        half, full = date(2026, 11, 27), date(2026, 11, 20)
+        args = (["AAA"], {"AAA": 1.0}, {"AAA": 100.0}, -6.0)
+        short_half = {"AAA": self._bars(half, [100.0] * 40)}      # last bar 12:45
+        self.assertEqual(learn._intraday_hit(half, *args, short_half, None, date(2026, 11, 28))[0], "clear")
+        self.assertEqual(learn._intraday_hit(half, *args, {"AAA": self._bars(half, [100.0] * 39)}, None, date(2026, 11, 28))[0], "wait")
+        self.assertEqual(learn._intraday_hit(full, *args, {"AAA": self._bars(full, [100.0] * 76)}, None, date(2026, 11, 22))[0], "wait")
+        dipped = [100.0] * 40
+        dipped[31] = 93.0     # the 12:05 bar, finished by the 12:10 check
+        how, hit = learn._intraday_hit(half, *args, {"AAA": self._bars(half, dipped)}, None, date(2026, 11, 28))
+        self.assertEqual((how, hit[0].hour, hit[0].minute), ("hit", 12, 10))
+
     def test_missing_bars_wait_then_fall_back(self):
         from factor_rotation.paper import learn
         day = date(2026, 11, 20)

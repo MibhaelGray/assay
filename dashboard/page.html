@@ -471,7 +471,7 @@
       <div class="fr-tablewrap" data-draw="pf-details" data-source="mkt_portfolio_accounts mkt_portfolio_book"></div>
     </details>
     <div class="fr-panel">
-      <div class="fr-phead"><h3>Profit and loss<button type="button" class="fr-help" data-tip="Paper profit and loss after commissions, closed and open positions together, from zero at the start of the time frame. The percentage is of the whole account's value when the books began. The S&amp;P 500 figure is the index fund SPY over the same time." aria-label="About this chart">?</button></h3>
+      <div class="fr-phead"><h3>Profit and loss<button type="button" class="fr-help" data-tip="Paper profit and loss after commissions, closed and open positions together, from zero at the start of the time frame. The percentage is of the whole account's value when the books began. The S&amp;P 500 figure is the index fund SPY over the same time. The as-planned line is what the takes would have made, before costs, had each entered when the rules said it should and run its own plan to its stop or time limit: takes a spread limit, the chase limit or a cap kept out are not in it, and takes a gateway fault lost are." aria-label="About this chart">?</button></h3>
         <div class="fr-pfctl">
           <div class="fr-seg" role="group" aria-label="Time frame">
             <button type="button" data-pf-frame="1D" aria-pressed="false">1D</button>
@@ -484,7 +484,7 @@
           </div>
         </div></div>
       <div class="fr-pnlhead"><div class="fr-val" data-pf-total>—</div><p class="fr-sub" data-pf-sub></p></div>
-      <div class="fr-chart" data-draw="pf-pnl" data-source="mkt_portfolio_pnl"></div>
+      <div class="fr-chart" data-draw="pf-pnl" data-source="mkt_portfolio_pnl mkt_paper_planned"></div>
       <ul class="fr-legend" data-pf-legend hidden></ul>
     </div>
     <div class="fr-panel">
@@ -789,6 +789,8 @@
     fn: (market) => market.filter((r) => r.section === 'paper').sort((a, b) => b.entry_date.localeCompare(a.entry_date) || a.id.localeCompare(b.id)) });
   dash.calc('mkt_paper_proposals', { inputs: ['market'], title: 'Research verdicts', description: 'Every candidate the research pass judged for the swing book: take or pass, conviction, reasoning, and the result of its own plan on daily bars.',
     fn: (market) => market.filter((r) => r.section === 'paper_proposal').sort((a, b) => b.session.localeCompare(a.session) || (a.rank || 1e6) - (b.rank || 1e6) || a.id.localeCompare(b.id)) });
+  dash.calc('mkt_paper_planned', { inputs: ['market'], title: 'As-planned book', description: 'Running profit and loss, before costs, had every take entered when the rules said it should and run its own plan: takes the spread limit, the chase limit or a cap kept out are not in it, and takes a gateway fault lost are.',
+    fn: (market) => market.filter((r) => r.section === 'paper_planned').sort((a, b) => a.date.localeCompare(b.date)) });
   dash.calc('mkt_paper_rank', { inputs: ['market'], title: 'Ranking against results', description: 'Whether each research pass’s ranking of its candidates predicts their plan results: the rank correlation pass by pass, averaged into one figure per session, and the results of each pass’s top, middle and bottom third.',
     fn: (market) => market.filter((r) => r.section === 'paper_rank') });
   dash.calc('mkt_paper_test', { inputs: ['market'], title: 'Main test', description: 'The pre-registered test of the main question: do takes beat passes after costs, on the same default plan, averaged per session, matched by setup and direction, with outlier checks and the takes needed to call it.',
@@ -939,6 +941,14 @@
       const c = h('div', 'fr-stat');
       c.append(h('p', 'fr-label', 'Swing book'), h('div', `fr-val ${tone(total)}`, fmtPnl(total)),
         h('p', 'fr-sub', `${paper.filter(isLive).length} open · ${paper.filter((r) => r.state === 'closed').length} closed · net`));
+      // The same takes had each entered when the rules said it should and run its own plan (learn.as_planned).
+      const plan = (okData('mkt_paper_proposals') || []).filter((r) => r.as_planned && r.as_planned_usd != null);
+      if (plan.length) {
+        const out = (okData('mkt_paper_proposals') || []).filter((r) => r.as_planned === false).length;
+        const sub = h('p', 'fr-sub', `As planned ${fmtPnl(d3.sum(plan, (r) => r.as_planned_usd))} (${plan.length}) · before costs`);
+        sub.title = `Every take that filled or that only a gateway fault kept out, at the size the order job gave it, from its planned entry to its plan's stop or time limit, before costs.${out ? ` ${out} take${out === 1 ? '' : 's'} a spread limit, the chase limit or a cap kept out ${out === 1 ? 'is' : 'are'} not counted.` : ''}`;
+        c.append(sub);
+      }
       bookBand.append(c);
     }
     {
@@ -1463,14 +1473,22 @@
       const tot = pfTotals(b, usingBars); const base = pfAt(tot, pts[0].ts + 60000);
       return { name: PF_BOOK[b], color: dash.colors[i + 1] || 'var(--fr-muted)', values: pts.map((p) => pfAt(tot, p.ts + 60000) - base) };
     });
-    legend.hidden = !split;
-    if (split) {
-      legend.replaceChildren(...[{ name: 'Both books', color: dash.colors[0], v: change }, ...extra.map((s) => ({ ...s, v: s.values[s.values.length - 1] }))].map((s) => {
+    // The as-planned book over the same time frame. It is known at each close only, so its line is drawn on the
+    // daily time frames; on the 15-minute ones the legend still gives its change.
+    const plan = (pfData('mkt_paper_planned') || []).map((r) => ({ ts: Math.min(pfClose(r.date), Date.now()), total: r.pnl }));
+    const planned = !plan.length ? null : { name: 'As planned, before costs', color: dash.colors[2] || 'var(--fr-muted)',
+      values: pts.map((p) => pfAt(plan, p.ts + 60000) - pfAt(plan, pts[0].ts + 60000)) };
+    const lines = planned && !usingBars ? [...extra, planned] : extra;
+    legend.hidden = !split && !planned;
+    if (split || planned) {
+      const real = { name: split ? 'Both books' : `${PF_BOOK[key]}, real`, color: dash.colors[0], v: change };
+      const rest = [...extra, ...(planned ? [{ ...planned, name: usingBars ? `${planned.name} (line on 1M and longer)` : planned.name }] : [])];
+      legend.replaceChildren(...[real, ...rest.map((s) => ({ ...s, v: s.values[s.values.length - 1] }))].map((s) => {
         const li = h('li'); const sw = h('span', 'fr-swatch'); sw.style.background = s.color;
         li.append(sw, h('span', null, `${s.name} ${fmtPnl(s.v)}`)); return li;
       }));
     }
-    drawPnlChart(el, pts, PF_FRAME[pfUi.frame], extra);
+    drawPnlChart(el, pts, PF_FRAME[pfUi.frame], lines);
   };
   dash.draw('pf-pnl', drawPf);
   const PF_PARTS = ['pf-asof', 'pf-summary', 'pf-details', 'pf-count', 'pf-positions', 'pf-closed-day', 'pf-closed'];
