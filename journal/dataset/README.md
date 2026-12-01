@@ -1,11 +1,11 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-29T16:34-05:00, 681 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-30T19:10-05:00, 744 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
 - `columns.csv`: every column with its role and meaning, for scripts.
-- `hits.csv` (0 rows; columns in `hits_columns.csv`): every name that hit a setup on a pass's screen from 2026-11-29, on the judge's list or not, scored on the default trade and plan from the screen's live price. It answers what the list left out. Its replay is not a verdict's: the entry is the screen's price, the stop is checked at closes only, and nothing says a hit could have been entered (src/factor_rotation/paper/hits.py). Keep `run` = 1 to count a name that hits pass after pass once.
+- `hits.csv` (206 rows; columns in `hits_columns.csv`): every name that hit a setup on a pass's screen from 2026-11-29, on the judge's list or not, scored on the default trade and plan from the screen's live price. It answers what the list left out. Its replay is not a verdict's: the entry is the screen's price, the stop is checked at closes only, and nothing says a hit could have been entered (src/factor_rotation/paper/hits.py). Keep `run` = 1 to count a name that hits pass after pass once.
 
 Every column has a role, which says when its value became known:
 
@@ -25,6 +25,7 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `session` | key | the trading session the verdict is for |
 | `pass` | key | night, morning or midday (late/late2: extra night passes run by hand) |
 | `recorded_at` | key | when the pass recorded, New York time |
+| `repeat_of` | key | id of the earlier verdict this one repeats: the last verdict on the same name within three sessions, with no SEC filing that verdict didn't see and under 1.5 ATR of movement since (the screen's re-judge rule as it stands, applied to every session). From v6 the tests count the earlier verdict and leave this one out; earlier versions ran looser rules and are scored as they were |
 | `version` | key | system version: pre-v5 before session 2026-11-30, then v5 and on (versions.py) |
 | `version_stamped` | key | True when the version was stamped at record time; False when it is read from the session date |
 | `fingerprint` | key | id of the judge-and-research setup (skill, prompts, models, sizing); blank before v5 |
@@ -47,7 +48,8 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `tier_recorded` | decision | True when the tier was stamped as the verdict was recorded (from 2026-11-29); False when read from today's lists |
 | `market_cap` | decision | the stock's market value in dollars on the last session before the verdict: the latest pull (about monthly, caps.py) scaled by the stock's price change since it was pulled; blank for funds, baskets, pairs and the judge's own ideas |
 | `market_cap_recorded` | decision | True when the value was stamped as the verdict was recorded (from 2026-11-29); False when looked up afterwards (`fr caps --past`: also corrected for shares issued or bought back, where Yahoo keeps a history) |
-| `screen_rank` | decision | its place on that pass's screen list (#1 is the screen's top score) |
+| `screen_rank` | decision | its hidden pre-shuffle selection rank on that pass's screen (#1 is top priority) |
+| `screen_tier` | decision | v6 screen priority tier (1=filings, 2=earnings, 3=live/theme shocks, 4=chart, 5=stretched) |
 | `screen_size` | decision | how many candidates the screen passed to the judge |
 | `screen_score` | decision | the screen's score |
 | `setup_hits` | decision | how many names hit this setup on that screen, before the per-setup cap |
@@ -102,6 +104,7 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `plan_status` | outcome | open, stopped, time or unpriced |
 | `settled` | outcome | True once the plan has finished and its time limit has passed: what the tests count |
 | `plan_bps` | outcome | the plan's result, basis points before costs (blank until it finishes) |
+| `plan_r` | outcome | the plan's result in R-multiples (plan_bps / 100 / |stop_pct|), for equal-risk comparison across stop widths |
 | `plan_so_far_bps` | outcome | the plan's mark while open |
 | `plan_best_bps` | outcome | best point along the way |
 | `plan_worst_bps` | outcome | worst point along the way |
@@ -129,6 +132,7 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `pnl_usd` | outcome | profit or loss after commissions, dollars |
 | `commission_usd` | outcome | commissions, dollars |
 | `paper_bps` | outcome | real result after commissions, basis points of notional (closed trades) |
+| `paper_r` | outcome | closed trade real result in R-multiples (paper_bps / 100 / |stop_pct|) |
 | `real_minus_replay_bps` | outcome | paper_bps minus plan_bps: how far the replay was from what the book got |
 | `slippage_bps` | outcome | real result against the book's own model of entry and exit prices |
 | `exit_reason` | outcome | why it closed: stop, time limit, review, close job |

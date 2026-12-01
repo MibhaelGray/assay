@@ -3,6 +3,7 @@ id,key,"verdict id, <session>-P<nn>; joins to the proposals file, book trades an
 session,key,the trading session the verdict is for
 pass,key,"night, morning or midday (late/late2: extra night passes run by hand)"
 recorded_at,key,"when the pass recorded, New York time"
+repeat_of,key,"id of the earlier verdict this one repeats: the last verdict on the same name within three sessions, with no SEC filing that verdict didn't see and under 1.5 ATR of movement since (the screen's re-judge rule as it stands, applied to every session). From v6 the tests count the earlier verdict and leave this one out; earlier versions ran looser rules and are scored as they were"
 version,key,"system version: pre-v5 before session 2026-11-30, then v5 and on (versions.py)"
 version_stamped,key,True when the version was stamped at record time; False when it is read from the session date
 fingerprint,key,"id of the judge-and-research setup (skill, prompts, models, sizing); blank before v5"
@@ -25,7 +26,8 @@ tier,decision,"universe tier: smallmid ($600M to $3B, $25M a day; listed from 20
 tier_recorded,decision,True when the tier was stamped as the verdict was recorded (from 2026-11-29); False when read from today's lists
 market_cap,decision,"the stock's market value in dollars on the last session before the verdict: the latest pull (about monthly, caps.py) scaled by the stock's price change since it was pulled; blank for funds, baskets, pairs and the judge's own ideas"
 market_cap_recorded,decision,"True when the value was stamped as the verdict was recorded (from 2026-11-29); False when looked up afterwards (`fr caps --past`: also corrected for shares issued or bought back, where Yahoo keeps a history)"
-screen_rank,decision,its place on that pass's screen list (#1 is the screen's top score)
+screen_rank,decision,its hidden pre-shuffle selection rank on that pass's screen (#1 is top priority)
+screen_tier,decision,"v6 screen priority tier (1=filings, 2=earnings, 3=live/theme shocks, 4=chart, 5=stretched)"
 screen_size,decision,how many candidates the screen passed to the judge
 screen_score,decision,the screen's score
 setup_hits,decision,"how many names hit this setup on that screen, before the per-setup cap"
@@ -80,6 +82,7 @@ screen_why,decision,the screen's one-line why
 plan_status,outcome,"open, stopped, time or unpriced"
 settled,outcome,True once the plan has finished and its time limit has passed: what the tests count
 plan_bps,outcome,"the plan's result, basis points before costs (blank until it finishes)"
+plan_r,outcome,"the plan's result in R-multiples (plan_bps / 100 / |stop_pct|), for equal-risk comparison across stop widths"
 plan_so_far_bps,outcome,the plan's mark while open
 plan_best_bps,outcome,best point along the way
 plan_worst_bps,outcome,worst point along the way
@@ -107,6 +110,7 @@ book_share,outcome,notional as a share of the book's capital
 pnl_usd,outcome,"profit or loss after commissions, dollars"
 commission_usd,outcome,"commissions, dollars"
 paper_bps,outcome,"real result after commissions, basis points of notional (closed trades)"
+paper_r,outcome,closed trade real result in R-multiples (paper_bps / 100 / |stop_pct|)
 real_minus_replay_bps,outcome,paper_bps minus plan_bps: how far the replay was from what the book got
 slippage_bps,outcome,real result against the book's own model of entry and exit prices
 exit_reason,outcome,"why it closed: stop, time limit, review, close job"

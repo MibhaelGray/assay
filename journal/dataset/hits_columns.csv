@@ -8,19 +8,25 @@ direction,key,long or short
 kind,decision,"stock, etf, basket or factor"
 door,decision,disclosure (something was published) or market_move (the price moved)
 route,decision,"earnings, edgar_filing, peer_readthrough, volume_shock, macro_etf_shock or chart_control"
-status,decision,where it ended up: listed; list_full (ranked below the list); setup_cap (cut by its setup's cap); in_book; judged_recently; twin_fund (same signal as a listed fund it moves with); overnight_spread (dropped for its overnight market); in_basket (folded into its flagged basket); earnings_next_session (held back: it reports inside the next session)
+status,decision,"where it ended up: listed; list_full (ranked below the list); setup_cap (cut by its setup's cap); in_book; judged_recently; twin_fund (same signal as a listed fund/basket it moves with); overnight_spread (dropped for its overnight market); in_basket (folded into its flagged basket); earnings_next_session (held back: it reports inside the next session); shadow_overnight / shadow_rel_beta (v6 shadow measurement triggers, unseen by the judge)"
 listed,decision,True when it was one of the candidates the judge ruled on
-rank,decision,"its place among the screen's ranked hits, 1 the top score; blank for in_basket and earnings_next_session"
-score,decision,the screen's score
+rank,decision,"its place among the screen's ranked hits, 1 the top selection; blank for in_basket, held_back and shadow"
+screen_tier,decision,"v6 priority tier (1=filings, 2=earnings, 3=live/theme shocks, 4=chart, 5=stretched)"
+fresh,decision,"True when this (name, setup, direction) was not on the immediately preceding screen's hits"
+score,decision,legacy diagnostic score
 strength,decision,"the setup's strength, before its weight"
 hits,decision,how many hits that screen had
 list_size,decision,how many candidates that screen listed
 run,decision,"passes in a row this name has hit on this setup and direction, 1 the first: keep 1 to count each move once"
 tier,decision,"universe tier: smallmid, etf_basket or large_mid"
 market_cap,decision,"the stock's market value in dollars on the last session before the pass: the latest pull (about monthly, caps.py) scaled by the stock's price change since; blank for funds, baskets and pairs"
-atr_pct,decision,average true range as a share of price
+atr_pct,decision,14-day Wilder ATR as a share of price
+atr_pct_60d,decision,slower 60-day Wilder ATR as a share of price (logged beside 14d ATR for shadow study)
+beta_spy,decision,60-day beta to SPY (clamped 0-3)
+gap_sd_120d,decision,120-session close-to-open gap standard deviation
 rsi,decision,14-day RSI
 ret_1d,decision,return on the last session
+ret_1d_beta_adj,decision,last-session return minus beta_spy * SPY return
 ret_5d,decision,return over 5 sessions
 ret_20d,decision,return over 20 sessions
 vol_ratio,decision,volume against its average
@@ -28,7 +34,9 @@ dist20_atr,decision,"distance from the 20-day average, in ATRs"
 trend,decision,"up, down or mixed (50-day against 200-day)"
 tightness,decision,recent daily range against the 50 sessions before
 usd_volume,decision,average daily dollar volume
-overnight_move_atr,decision,"overnight move, in ATRs (night passes)"
+overnight_move_atr,decision,"overnight midpoint move, in ATRs (night passes)"
+overnight_beta_adj,decision,overnight midpoint move minus beta_spy * SPY overnight midpoint move
+overnight_gap_z,decision,overnight beta-adjusted residual divided by gap_sd_120d
 live_move_atr,decision,"move at the screen's live price, in ATRs"
 hedge,decision,the hedge the screen picked
 hedge_corr,decision,60-day correlation with that hedge
@@ -43,6 +51,7 @@ why,decision,the screen's one-line why
 plan_status,outcome,"open, stopped, time or unpriced (a leg had no live price on the screen)"
 settled,outcome,True once the plan has finished and its time limit has passed: what to count
 plan_bps,outcome,"the default plan's result from the screen's live prices, basis points before costs (blank until it finishes)"
+plan_r,outcome,"the default plan's result in R-multiples (plan_bps / 100 / |stop_pct|), for equal-risk comparison"
 plan_so_far_bps,outcome,its mark while open
 plan_best_bps,outcome,best close along the way
 plan_worst_bps,outcome,worst close along the way
