@@ -158,7 +158,7 @@ class ScoredOnlyIfTradeable(unittest.TestCase):
 class ARepeatCountsOnce(unittest.TestCase):
     """learn.py from v6: a name judged again with nothing new is marked `repeat_of`, and the tests count the first verdict."""
 
-    SIX_K = "https://www.sec.gov/Archives/edgar/data/904851/000155485526002449/MainDocument.htm"
+    SIX_K = "https://www.sec.gov/Archives/edgar/data/1234567/000123456726000011/MainDocument.htm"
 
     def verdict(self, i, session, kind, decision, price, at, links=None, name="AAA", setup="edgar_6k", version=None):
         p = {"id": f"{session}-P{i:02d}", "session": session, "pass": kind, "name": name, "kind": "stock", "setup": setup,
@@ -168,32 +168,32 @@ class ARepeatCountsOnce(unittest.TestCase):
 
     def test_the_same_filing_at_about_the_same_price_is_a_repeat_whichever_way_it_went(self):
         from factor_rotation.paper import learn
-        props = [self.verdict(31, "2026-11-30", "morning", "pass", 33.4, "2026-11-30T09:52:00-05:00"),
-                 self.verdict(44, "2026-11-30", "midday", "take", 33.2, "2026-11-30T13:10:00-05:00"),
-                 self.verdict(5, "2026-12-01", "night", "pass", 33.0, "2026-11-30T20:45:00-05:00")]
-        self.assertEqual(learn.repeats(props), {"2026-11-30-P44": "2026-11-30-P31", "2026-12-01-P05": "2026-11-30-P44"})
+        props = [self.verdict(11, "2026-11-30", "morning", "pass", 50.0, "2026-11-30T09:50:00-05:00"),
+                 self.verdict(12, "2026-11-30", "midday", "take", 49.7, "2026-11-30T13:05:00-05:00"),
+                 self.verdict(5, "2026-12-01", "night", "pass", 49.5, "2026-11-30T20:45:00-05:00")]
+        self.assertEqual(learn.repeats(props), {"2026-11-30-P12": "2026-11-30-P11", "2026-12-01-P05": "2026-11-30-P12"})
 
     def test_a_new_filing_a_big_move_or_an_expired_window_is_a_new_question(self):
         from factor_rotation.paper import learn
-        second = self.SIX_K.replace("002449", "002467")
-        first = self.verdict(31, "2026-11-30", "morning", "pass", 33.4, "2026-11-30T09:52:00-05:00")
-        self.assertEqual(learn.repeats([first, self.verdict(44, "2026-11-30", "midday", "take", 33.2, "2026-11-30T13:10:00-05:00",
+        second = self.SIX_K.replace("000011", "000012")
+        first = self.verdict(11, "2026-11-30", "morning", "pass", 50.0, "2026-11-30T09:50:00-05:00")
+        self.assertEqual(learn.repeats([first, self.verdict(12, "2026-11-30", "midday", "take", 49.7, "2026-11-30T13:05:00-05:00",
                                                             links=[self.SIX_K, second])]), {})
-        self.assertEqual(learn.repeats([first, self.verdict(44, "2026-11-30", "midday", "take", 36.5, "2026-11-30T13:10:00-05:00")]), {})
+        self.assertEqual(learn.repeats([first, self.verdict(12, "2026-11-30", "midday", "take", 55.0, "2026-11-30T13:05:00-05:00")]), {})
         # 12-03 looks back three sessions, to 12-01: a verdict for 11-30 is outside it.
-        self.assertEqual(learn.repeats([first, self.verdict(9, "2026-12-03", "morning", "take", 33.2, "2026-12-03T09:52:00-05:00")]), {})
-        self.assertEqual(learn.repeats([first, self.verdict(9, "2026-11-30", "midday", "take", 33.2, "2026-11-30T13:10:00-05:00",
+        self.assertEqual(learn.repeats([first, self.verdict(9, "2026-12-03", "morning", "take", 49.7, "2026-12-03T09:50:00-05:00")]), {})
+        self.assertEqual(learn.repeats([first, self.verdict(9, "2026-11-30", "midday", "take", 49.7, "2026-11-30T13:05:00-05:00",
                                                             name="BBB")]), {})
 
     def test_from_v6_the_repeat_leaves_the_tests_and_its_trade_stays_in_the_book(self):
         from factor_rotation.paper import learn
         row = ScoredOnlyIfTradeable.row
-        rows = [{**row(31, "2026-11-30", "pass", -50.0, True), "version": "v6"},
-                {**row(44, "2026-11-30", "take", 400.0, True, "filled"), "version": "v6", "repeat_of": "2026-11-30-P31"},
-                {**row(45, "2026-11-30", "take", 100.0, True, "filled"), "version": "v6"},
+        rows = [{**row(11, "2026-11-30", "pass", -50.0, True), "version": "v6"},
+                {**row(12, "2026-11-30", "take", 400.0, True, "filled"), "version": "v6", "repeat_of": "2026-11-30-P11"},
+                {**row(13, "2026-11-30", "take", 100.0, True, "filled"), "version": "v6"},
                 {**row(2, "2026-11-30", "take", 70.0, True, "filled"), "version": "v5", "repeat_of": "2026-11-25-P03"},
                 {**row(7, "2026-11-20", "pass", 10.0, None), "version": "pre-v5", "repeat_of": "2026-11-19-P02"}]
-        self.assertEqual({r["id"][-3:] for r in learn.scored(rows)}, {"P31", "P45", "P02", "P07"})   # only the v6 repeat leaves
+        self.assertEqual({r["id"][-3:] for r in learn.scored(rows)}, {"P11", "P13", "P02", "P07"})   # only the v6 repeat leaves
         mt = learn.main_test(rows, cost_bps=0.0)
         self.assertEqual((mt["n_takes"], mt["n_passes"]), (2, 2))
         self.assertEqual(mt["repeats"], {"from": "v6", "takes": 1, "passes": 0})

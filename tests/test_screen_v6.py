@@ -140,25 +140,25 @@ class RejudgeAndBaskets(unittest.TestCase):
     def test_a_filing_the_earlier_verdict_saw_does_not_bring_the_name_back(self):
         # 2026-11-30: the morning pass judged a name on a Form 6-K dated that day, and the midday screen listed it again
         # on the same filing, because the check compared the filing's date with the verdict's session.
-        six_k = "https://www.sec.gov/Archives/edgar/data/904851/000155485526002449/MainDocument.htm"
-        morning = {"id": "2026-11-30-P31", "session": "2026-11-30", "pass": "morning", "decision": "pass", "setup": "edgar_6k",
-                   "direction": "long", "recorded_at": "2026-11-30T09:52:00-05:00",
-                   "signal": {"numbers": {"price": 33.40, "atr_pct": 0.059}, "primary_links": [six_k]}}
+        six_k = "https://www.sec.gov/Archives/edgar/data/1234567/000123456726000011/MainDocument.htm"
+        morning = {"id": "2026-11-30-P11", "session": "2026-11-30", "pass": "morning", "decision": "pass", "setup": "edgar_6k",
+                   "direction": "long", "recorded_at": "2026-11-30T09:50:00-05:00",
+                   "signal": {"numbers": {"price": 50.00, "atr_pct": 0.06}, "primary_links": [six_k]}}
         was = screen._was(morning)
-        self.assertEqual(was["filings"], ["000155485526002449"])
+        self.assertEqual(was["filings"], ["000123456726000011"])
         midday = {"name": "TEST", "kind": "stock", "setup": "edgar_6k", "direction": "long", "filed": "2026-11-30",
-                  "numbers": {"price": 33.20}, "primary_links": [six_k]}
+                  "numbers": {"price": 49.70}, "primary_links": [six_k]}
         self.assertIn("moved -0.1 ATR since", screen._judged_already(midday, was))
         # The same filing through another of its documents is still the same filing.
         exhibit = six_k.replace("MainDocument.htm", "ex99-1.htm")
         self.assertIsNotNone(screen._judged_already({**midday, "primary_links": [exhibit]}, was))
         # A second 6-K that afternoon is one the morning verdict never saw: back on the list.
-        second = "https://www.sec.gov/Archives/edgar/data/904851/000155485526002467/MainDocument.htm"
+        second = "https://www.sec.gov/Archives/edgar/data/1234567/000123456726000012/MainDocument.htm"
         self.assertIsNone(screen._judged_already({**midday, "primary_links": [six_k, second]}, was))
         # So is the same filing after a 1.5 ATR move.
-        self.assertIsNone(screen._judged_already({**midday, "numbers": {"price": 36.50}}, was))
+        self.assertIsNone(screen._judged_already({**midday, "numbers": {"price": 55.00}}, was))
         # A filing on a name last judged on its chart, with no filing in front of that verdict, is new.
-        chart = screen._was({**morning, "setup": "turn", "signal": {"numbers": {"price": 33.40, "atr_pct": 0.059}}})
+        chart = screen._was({**morning, "setup": "turn", "signal": {"numbers": {"price": 50.00, "atr_pct": 0.06}}})
         self.assertIsNone(screen._judged_already(midday, chart))
 
     def test_a_filing_with_no_accession_number_goes_by_its_date(self):

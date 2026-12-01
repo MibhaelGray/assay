@@ -17,7 +17,7 @@ An AI-run trading book that manages real money, reached in three stages:
 
 1. **Paper, automatic (now).** The system decides and trades on an IBKR paper account by itself, to build a
    track record quickly.
-2. **Real money, approved.** Michael approves every real trade. The real account would be about $15,000.
+2. **Real money, approved.** Michael approves every real trade.
 3. **Real money, self-managing.** The system manages the book almost entirely itself.
 
 Along the way it is also three things at once: a research assistant that surfaces good trades, an experiment
@@ -117,7 +117,7 @@ $1,000,000 on the IBKR paper account, trades held 1 to 10 sessions. It is the cl
   stop: 0.15% of the book at conviction 3, one and a half times that at 4 and twice at 5. A typical trade
   (conviction 3, 5% stop) is 3% of the book a side. No side is over 6% of the book, or over a quarter of a
   percent of its stock's daily dollar volume, and net exposure to one symbol stays under 10% of the book. The
-  rule is in shares of the book, so it sizes a $15,000 account the same way. Takes and passes are still scored
+  rule is in shares of the book, so it sizes a book of any size the same way. Takes and passes are still scored
   per trade, in percent, so the main test doesn't depend on size.
 - **Holds stay 1 to 10 sessions.** A trade entered during the day counts its time limit from the next session.
   Stops are checked by code every ten minutes from 8:40 AM to 2:40 PM CT (every two minutes from 2026-11-18 to 11-22), and a trade past its stop exits at once

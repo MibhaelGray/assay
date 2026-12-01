@@ -949,6 +949,14 @@
       const c = h('div', 'fr-stat');
       c.append(h('p', 'fr-label', 'Takes vs passes'), h('div', `fr-val ${tone(edge)}`, fmtBp(edge)),
         h('p', 'fr-sub', done.length ? `Taken ${avg(takes)} · pass ${avg(rest)}` : 'No plan settled yet'));
+      // The same settled takes as the account got them: the plan figure above counts a take that never filled and
+      // measures from the pass's price, so the two can sit far apart.
+      const real = takes.filter((r) => r.paper_bps != null); const missed = takes.filter((r) => r.fill_status === 'unfilled').length;
+      if (takes.length) {
+        const sub = h('p', 'fr-sub', `Real fills ${real.length ? `${fmtBp(d3.mean(real, (r) => r.paper_bps))} (${real.length})` : 'none closed'}${missed ? ` · ${missed} never filled` : ''}`);
+        sub.title = 'What the paper account made on these same settled takes, after commissions. Takes that never filled earned nothing.';
+        c.append(sub);
+      }
       bookBand.append(c);
     }
     el.replaceChildren(macroBand, bookBand);

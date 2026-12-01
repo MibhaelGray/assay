@@ -90,6 +90,22 @@ class EdgarAndTickerFixes(unittest.TestCase):
 
 
 class RawCloseAdjustmentFixes(unittest.TestCase):
+    def test_bars_frame_puts_splits_back_into_raw_close(self):
+        # Yahoo's Close is split-adjusted already; an 8-for-1 split on the third day must leave the first two days'
+        # raw_close at the price they traded at (8x), with the adjusted close and the open/high/low untouched.
+        idx = pd.to_datetime(["2026-11-18", "2026-11-19", "2026-11-20", "2026-11-23"])
+        raw = pd.DataFrame({
+            "Open": [100.0, 98.0, 90.0, 92.0], "High": [101.0, 99.0, 91.0, 93.0],
+            "Low": [99.0, 97.0, 89.0, 91.0], "Close": [100.0, 98.0, 90.0, 92.0],
+            "Adj Close": [100.0, 98.0, 90.0, 92.0], "Volume": [1e6] * 4,
+            "Dividends": [0.0] * 4, "Stock Splits": [0.0, 0.0, 8.0, 0.0],
+        }, index=idx)
+        df = bars._frame("SPLT", raw, repair=False)
+        self.assertEqual(list(df["raw_close"]), [800.0, 784.0, 90.0, 92.0])
+        self.assertEqual(list(df["close"]), [100.0, 98.0, 90.0, 92.0])
+        self.assertEqual(list(df["open"]), [100.0, 98.0, 90.0, 92.0])
+        self.assertNotIn("stock splits", df.columns)
+
     def test_bars_frame_stores_raw_close_and_merge_recent_backfills_legacy_schema(self):
         idx = pd.to_datetime(["2026-11-23", "2026-11-24", "2026-11-25"])
         raw = pd.DataFrame({

@@ -89,17 +89,27 @@ def _frame(symbol: str, raw: pd.DataFrame, repair: bool = True) -> pd.DataFrame:
     cols = raw.rename(columns=str.lower)
     want = ["open", "high", "low", "close", "volume"]
     has_adj = "adj close" in cols.columns
+    # Yahoo's "Close" is already split-adjusted, so `raw_close` (the price as it traded that day, which fills and
+    # pass marks are compared against) has to put the splits back: each day's close times every split ratio after
+    # it. Without the "Stock Splits" column (a pull made without actions) a split stays invisible, as it was before.
+    splits = cols["stock splits"].astype(float) if "stock splits" in cols.columns else None
     df = cols[want + (["adj close"] if has_adj else [])].dropna(subset=["open", "close"]).copy()
     if df.empty:
         return df
-    df["raw_close"] = df["close"].astype(float)
+    close = df["close"].astype(float)
+    later_splits = pd.Series(1.0, index=df.index)
+    if splits is not None:
+        ratio = splits.where(splits > 0, 1.0).fillna(1.0)
+        after = ratio[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)   # product of the ratios strictly after each day
+        later_splits = after.reindex(df.index).fillna(1.0)
+    df["raw_close"] = close * later_splits
     if has_adj:
         adj = df.pop("adj close").astype(float)
-        valid = df["raw_close"] > 0
-        factor = (adj / df["raw_close"]).where(valid, 1.0).fillna(1.0)
+        valid = close > 0
+        factor = (adj / close).where(valid, 1.0).fillna(1.0)   # dividends only: both are split-adjusted
         for col in ("open", "high", "low"):
             df[col] = df[col].astype(float) * factor
-        df["close"] = adj.where(adj.notna(), df["raw_close"])
+        df["close"] = adj.where(adj.notna(), close)
     df = df.rename_axis("date").reset_index()
     df["date"] = pd.to_datetime(df["date"]).dt.tz_localize(None).dt.normalize()
     df[["open", "high", "low", "close", "raw_close"]] *= SCALE.get(symbol, 1)
@@ -206,7 +216,7 @@ def collect_recent(symbols: list[str], days: int = 5) -> dict:
 
     def pull(names: list[str]) -> dict[str, pd.DataFrame]:
         with _yahoo:
-            data = yf.download(names, period=f"{days}d", interval="1d", auto_adjust=False, group_by="ticker",
+            data = yf.download(names, period=f"{days}d", interval="1d", auto_adjust=False, actions=True, group_by="ticker",
                                threads=PULL_THREADS, timeout=PULL_TIMEOUT, progress=False)
         columns = set(data.columns.get_level_values(0)) if not data.empty else set()
         return {t: f for t in names if t in columns and not (f := _frame(tickers[t], data[t], repair=False)).empty}
@@ -319,7 +329,7 @@ def collect(symbols: list[str], period: str = "5y") -> dict:
         chunk = symbols[i:i + CHUNK]
         tickers = {_ticker(s): s for s in chunk}
         with _yahoo:
-            data = yf.download(list(tickers), period=period, interval="1d", auto_adjust=False, group_by="ticker",
+            data = yf.download(list(tickers), period=period, interval="1d", auto_adjust=False, actions=True, group_by="ticker",
                                threads=True, timeout=15, progress=False)
         for ticker, symbol in tickers.items():
             df = pd.DataFrame()
