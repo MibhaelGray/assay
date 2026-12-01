@@ -1,0 +1,2994 @@
+{
+ "as_of": "2026-11-30",
+ "built_at": "2026-11-30T20:34:28-05:00",
+ "bars_settled": true,
+ "next_session": "2026-12-01",
+ "screened": 1440,
+ "hits_by_setup": {
+  "edgar_insider_buy": 11,
+  "edgar_8k": 2,
+  "edgar_6k": 2,
+  "earnings_report": 1,
+  "earnings_gap_held": 1,
+  "earnings_gap_faded": 3,
+  "basket_breakout": 3,
+  "basket_big_move": 3,
+  "basket_breakdown": 5,
+  "peer_readthrough": 6,
+  "breakout": 10,
+  "turn": 7,
+  "breakdown": 7,
+  "basket_stretched": 2,
+  "stretched": 20,
+  "factor_stretched": 1
+ },
+ "hits_by_route": {
+  "edgar_filing": 15,
+  "earnings": 5,
+  "macro_etf_shock": 11,
+  "peer_readthrough": 6,
+  "volume_shock": 24,
+  "chart_control": 23
+ },
+ "dropped_by_cap": {
+  "edgar_filing": 2,
+  "peer_readthrough": 2,
+  "volume_shock": 10,
+  "chart_control": 19
+ },
+ "spy_ret_1d": 0.00632,
+ "shuffled": true,
+ "candidates": [
+  {
+   "name": "Large-cap biotech",
+   "basket_id": "biotech",
+   "kind": "basket",
+   "members": [
+    "VRTX",
+    "REGN",
+    "AMGN",
+    "GILD",
+    "BIIB",
+    "BMRN",
+    "ABBV",
+    "INCY"
+   ],
+   "hedge": "XBI",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "strength": 1.41,
+   "why": "Large-cap biotech against XBI: -3.0% today (-1.4 sd), 5-day -8.7%, 20-day -1.9%, z +0.2, the 10 sessions before today 0.94x as volatile as the 50 before; a 20-day low",
+   "chart": "7 of 8 members above their 50-day; best ABBV -0.3%, worst BMRN -4.3%; spread -1.4 sd today, z +0.2",
+   "numbers": {
+    "today": -0.03048,
+    "sd_20d": 0.02165,
+    "today_sd": -1.40794,
+    "tightness": 0.93567,
+    "ret_5d": -0.08666,
+    "ret_20d": -0.01934,
+    "z_50d": 0.16013,
+    "z_50d_prev": 0.79656,
+    "new_20d_high": false,
+    "new_20d_low": true
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [
+    "BMRN: turn"
+   ],
+   "score": 2.435,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "VRTX": "18.42%",
+    "REGN": "22.30%",
+    "AMGN": "9.30%",
+    "GILD": "8.23%",
+    "BIIB": "24.69%",
+    "BMRN": "32.37%",
+    "ABBV": "1.29%",
+    "INCY": "20.77%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (VRTX 18.4% wide; REGN 22.3% wide; AMGN 9.3% wide; GILD 8.2% wide; BIIB 24.7% wide; BMRN 32.4% wide; ABBV 1.3% wide; INCY 20.8% wide)",
+   "overnight_hedge": {
+    "symbol": "XBI",
+    "spread": "0.79%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 13,
+   "display_rank": 1
+  },
+  {
+   "name": "Beauty and consumer personal care",
+   "basket_id": "packaged_foods_hpc",
+   "kind": "basket",
+   "members": [
+    "EL",
+    "ELF",
+    "SN"
+   ],
+   "hedge": "XLP",
+   "setup": "basket_breakout",
+   "direction": "long",
+   "strength": 1.23,
+   "why": "Beauty and consumer personal care against XLP: +3.1% today (+1.2 sd), 5-day +11.8%, 20-day +5.3%, z +2.2, the 10 sessions before today 1.46x as volatile as the 50 before; a 20-day high",
+   "chart": "3 of 3 members above their 50-day; best EL +2.6%, worst SN -0.5%; spread +1.2 sd today, z +2.2",
+   "numbers": {
+    "today": 0.03083,
+    "sd_20d": 0.02498,
+    "today_sd": 1.23444,
+    "tightness": 1.46119,
+    "ret_5d": 0.11799,
+    "ret_20d": 0.05301,
+    "z_50d": 2.22964,
+    "z_50d_prev": 1.16411,
+    "new_20d_high": true,
+    "new_20d_low": false
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.406,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "EL": "11.70%",
+    "ELF": "8.87%",
+    "SN": "20.22%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (EL 11.7% wide; ELF 8.9% wide; SN 20.2% wide)",
+   "overnight_hedge": {
+    "symbol": "XLP",
+    "spread": "0.81%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 18,
+   "display_rank": 2
+  },
+  {
+   "name": "SOLV",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "strength": 2.0,
+   "why": "peer NVST (Dental and medical supplies basket) triggered edgar_8k (short): filed 8-K on 2026-11-30: termination of a material agreement (8-K 1.02); SOLV has moved only -1.4% (-0.5 ATR) so far",
+   "adjust": {},
+   "hedge": "IHI",
+   "hedge_fit": {
+    "corr_60d": 0.6,
+    "beta_60d": 0.66,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Dental and medical supplies"
+   ],
+   "chart": "after-hours at 5:05 PM CT: 86.05, +0.0% from the last regular close (+0.0 ATR), a trade in 9 five-minute bars; below the 50-day, above the 200-day; 50-day above the 200-day and falling (trend mixed); -0.5 ATR from the 20-day, RSI 47; volume 1.2x; daily ranges of the 10 sessions before today 1.02x the 50 before; resistance 86.99 (50-day, +1.1%); support 80.76 (20-day low, -6.1%); ATR 2.57 (3.0%); hedge IHI: correlation +0.60, beta 0.66",
+   "numbers": {
+    "close": 86.05,
+    "ret_1d": -0.01432,
+    "ret_5d": 0.01834,
+    "ret_20d": 0.05804,
+    "atr": 2.56518,
+    "atr_pct": 0.02981,
+    "atr_pct_60d": 0.02793,
+    "gap_sd_120d": 0.00898,
+    "rsi": 47.28074,
+    "dist20_atr": -0.54577,
+    "vol_ratio": 1.16186,
+    "sma50": 86.9874,
+    "sma200": 79.2865,
+    "hi52": 94.16,
+    "lo52": 62.38,
+    "usd_volume": 83530477.91519,
+    "tightness": 1.02382,
+    "trend": "mixed",
+    "sma50_change_20d": -0.01257,
+    "beta_spy": 0.38,
+    "ret_1d_beta_adj": -0.01672,
+    "price": 86.05,
+    "price_at": "2026-11-30T18:05:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 9
+   },
+   "next_earnings": {
+    "date": "2027-02-25",
+    "when": "after_close",
+    "sessions_away": 60
+   },
+   "also": [],
+   "peer_of": "NVST",
+   "peer_basket": "Dental and medical supplies",
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1757073/000121390026125036/ea0313921-8k_envista.htm"
+   ],
+   "score": 2.683,
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "SOLV": "9.33%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (SOLV 9.3% wide)",
+   "overnight_hedge": {
+    "symbol": "IHI",
+    "spread": "18.27%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 17,
+   "display_rank": 3
+  },
+  {
+   "name": "Genomics and diagnostics",
+   "basket_id": "genomic_diagnostics",
+   "kind": "basket",
+   "members": [
+    "NTRA",
+    "GH",
+    "TEM",
+    "ADPT",
+    "NEO",
+    "TWST"
+   ],
+   "hedge": "XLV",
+   "setup": "basket_big_move",
+   "direction": "long",
+   "strength": 2.1,
+   "why": "Genomics and diagnostics against XLV: +7.3% today (+2.1 sd), 5-day +8.7%, 20-day -9.4%, z -0.8, the 10 sessions before today 0.92x as volatile as the 50 before",
+   "chart": "1 of 6 members above their 50-day; best NEO +9.7%, worst NTRA +5.2%; spread +2.1 sd today, z -0.8",
+   "numbers": {
+    "today": 0.07296,
+    "sd_20d": 0.03478,
+    "today_sd": 2.09755,
+    "tightness": 0.92458,
+    "ret_5d": 0.08679,
+    "ret_20d": -0.09399,
+    "z_50d": -0.80971,
+    "z_50d_prev": -1.37471,
+    "new_20d_high": false,
+    "new_20d_low": false
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [
+    "ADPT: breakout"
+   ],
+   "score": 2.15,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "NTRA": "13.99%",
+    "GH": "31.77%",
+    "TEM": "1.09%",
+    "ADPT": "21.96%",
+    "NEO": "22.03%",
+    "TWST": "19.57%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (NTRA 14.0% wide; GH 31.8% wide; TEM 1.1% wide; ADPT 22.0% wide; NEO 22.0% wide; TWST 19.6% wide)",
+   "overnight_hedge": {
+    "symbol": "XLV",
+    "spread": "0.20%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 12,
+   "display_rank": 4
+  },
+  {
+   "name": "Crypto stocks",
+   "basket_id": "crypto_equities",
+   "kind": "basket",
+   "members": [
+    "COIN",
+    "HOOD",
+    "MSTR",
+    "CRCL",
+    "BMNR",
+    "BLSH"
+   ],
+   "hedge": "IBIT",
+   "setup": "basket_big_move",
+   "direction": "long",
+   "strength": 2.13,
+   "why": "Crypto stocks overnight: 5/6 members moving together, avg +2.4% (+0.5% vs IBIT, +2.4% vs SPY, +2.1 gap-sd, $2,499,948 overnight); MSTR +3.6%, HOOD +3.4%, COIN +2.2%, BMNR +1.6%",
+   "chart": "overnight theme move: 5/6 members quoted, avg +2.4%, +2.4% vs SPY; leaders MSTR +3.6%, HOOD +3.4%, COIN +2.2%, BMNR +1.6%",
+   "numbers": {
+    "today": 0.02394,
+    "sd_20d": 0.02493,
+    "today_sd": 2.13375,
+    "avg_move": 0.02428,
+    "net_spy": 0.02394,
+    "net_hedge": 0.00515,
+    "breadth": 1.0,
+    "overnight_dollars": 2499948
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [
+    "MSTR: stretched"
+   ],
+   "score": 2.156,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "COIN": "0.30%",
+    "HOOD": "0.22%",
+    "MSTR": "0.18%",
+    "CRCL": "0.24%",
+    "BMNR": "0.22%",
+    "BLSH": "8.62%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (BLSH 8.6% wide)",
+   "overnight_hedge": {
+    "symbol": "IBIT",
+    "spread": "0.09%",
+    "trading": true,
+    "tradeable": true
+   },
+   "screen_rank": 19,
+   "display_rank": 5
+  },
+  {
+   "name": "Household products",
+   "basket_id": "household_products",
+   "kind": "basket",
+   "members": [
+    "PG",
+    "CL",
+    "KMB",
+    "CHD",
+    "CLX"
+   ],
+   "hedge": "XLP",
+   "setup": "basket_breakout",
+   "direction": "long",
+   "strength": 1.28,
+   "why": "Household products against XLP: +1.0% today (+1.3 sd), 5-day +1.2%, 20-day +5.9%, z +1.8, the 10 sessions before today 0.93x as volatile as the 50 before; a 20-day high",
+   "chart": "5 of 5 members above their 50-day; best CLX +0.4%, worst KMB -1.2%; spread +1.3 sd today, z +1.8",
+   "numbers": {
+    "today": 0.01002,
+    "sd_20d": 0.00784,
+    "today_sd": 1.27851,
+    "tightness": 0.92604,
+    "ret_5d": 0.01248,
+    "ret_20d": 0.05909,
+    "z_50d": 1.75109,
+    "z_50d_prev": 1.43632,
+    "new_20d_high": true,
+    "new_20d_low": false
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.413,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "PG": "5.01%",
+    "CL": "20.52%",
+    "KMB": "11.50%",
+    "CHD": "16.32%",
+    "CLX": "21.64%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (PG 5.0% wide; CL 20.5% wide; KMB 11.5% wide; CHD 16.3% wide; CLX 21.6% wide)",
+   "overnight_hedge": {
+    "symbol": "XLP",
+    "spread": "0.81%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 11,
+   "display_rank": 6
+  },
+  {
+   "name": "TEAM",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "strength": 6.0,
+   "why": "Form 4 open-market purchase (Cannon-Brookes Michael) totalling $2,000,185 (latest filed 2026-11-30)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1650372/000166612026000044/primarydocument.xml"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "IGV",
+   "hedge_fit": {
+    "corr_60d": 0.56,
+    "beta_60d": 1.03,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Seat-based software"
+   ],
+   "chart": "after-hours at 5:50 PM CT: 144.57, -0.3% from the last regular close (-0.0 ATR), a trade in 5 five-minute bars; below the 50-day, above the 200-day; 50-day above the 200-day and falling (trend mixed); -0.9 ATR from the 20-day, RSI 35; volume 0.8x; daily ranges of the 10 sessions before today 1.26x the 50 before; resistance 183.14 (50-day, +26.3%); support 131.04 (20-day low, -9.6%); ATR 9.35 (6.5%); hedge IGV: correlation +0.56, beta 1.03",
+   "numbers": {
+    "close": 144.98,
+    "ret_1d": -0.00665,
+    "ret_5d": 0.07672,
+    "ret_20d": -0.24379,
+    "atr": 9.35152,
+    "atr_pct": 0.0645,
+    "atr_pct_60d": 0.06071,
+    "gap_sd_120d": 0.03817,
+    "rsi": 35.3895,
+    "dist20_atr": -0.92466,
+    "vol_ratio": 0.78997,
+    "sma50": 183.139,
+    "sma200": 121.80752,
+    "hi52": 229.96001,
+    "lo52": 56.01,
+    "usd_volume": 523284662.3558,
+    "tightness": 1.25509,
+    "trend": "mixed",
+    "sma50_change_20d": -0.06191,
+    "beta_spy": 0.73,
+    "ret_1d_beta_adj": -0.01126,
+    "price": 144.57,
+    "price_at": "2026-11-30T18:50:00-05:00",
+    "live_phase": "post",
+    "live_move": -0.00283,
+    "live_move_atr": -0.04384,
+    "live_bars": 5
+   },
+   "next_earnings": {
+    "date": "2027-02-04",
+    "when": "after_close",
+    "sessions_away": 46
+   },
+   "also": [],
+   "score": 3.9,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "TEAM": "6.73%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (TEAM 6.7% wide)",
+   "overnight_hedge": {
+    "symbol": "IGV",
+    "spread": "9.19%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 8,
+   "display_rank": 7
+  },
+  {
+   "name": "HZO",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "strength": 0.19,
+   "why": "closed at 52.98, above the 52-week closing high 52.96, on 2.0x volume (+0.0%, +0.2 ATR); from a tight base: daily ranges of the 10 sessions before today 0.48x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "adjust": {
+    "tight_base": 0.15
+   },
+   "hedge": "SPY",
+   "hedge_fit": {
+    "corr_60d": 0.03,
+    "beta_60d": 0.01,
+    "chosen": "no fund moves with it (best XLE +0.25); SPY by default",
+    "weak": true
+   },
+   "baskets": [],
+   "chart": "after-hours at 3:25 PM CT: 52.98, +0.0% from the last regular close (+0.0 ATR), a trade in 5 five-minute bars; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); +1.6 ATR from the 20-day, RSI 71; volume 2.0x; daily ranges of the 10 sessions before today 0.48x the 50 before; support 52.97 (52-week high, -0.0%); ATR 0.10 (0.2%); hedge SPY: correlation +0.03, beta 0.01; it barely moves with the hedge, so this is close to an outright position",
+   "numbers": {
+    "close": 52.98,
+    "ret_1d": 0.00038,
+    "ret_5d": 0.00303,
+    "ret_20d": 0.00417,
+    "atr": 0.10207,
+    "atr_pct": 0.00193,
+    "atr_pct_60d": 0.01082,
+    "gap_sd_120d": 0.04184,
+    "rsi": 71.33852,
+    "dist20_atr": 1.62148,
+    "vol_ratio": 1.98863,
+    "sma50": 52.566,
+    "sma200": 39.78265,
+    "hi52": 52.97,
+    "lo52": 22.49,
+    "usd_volume": 41297602.03476,
+    "tightness": 0.4846,
+    "trend": "up",
+    "sma50_change_20d": 0.00454,
+    "beta_spy": 0.01,
+    "ret_1d_beta_adj": 0.00031,
+    "price": 52.98,
+    "price_at": "2026-11-30T16:25:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 5
+   },
+   "next_earnings": {
+    "date": "2027-01-28",
+    "when": "before_open",
+    "sessions_away": 40
+   },
+   "also": [],
+   "score": 2.281,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "overnight": {
+    "HZO": null
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (HZO has no overnight bid and ask)",
+   "overnight_hedge": {
+    "symbol": "SPY",
+    "spread": "0.01%",
+    "trading": true,
+    "tradeable": true
+   },
+   "screen_rank": 23,
+   "display_rank": 8
+  },
+  {
+   "name": "HOOD",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "strength": 6.0,
+   "why": "Form 4 open-market purchase (Malka Meyer) totalling $14,996,970 (latest filed 2026-11-30)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1783879/000110465926132872/tm2630846-1_4seq1.xml"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "IBIT",
+   "hedge_fit": {
+    "corr_60d": 0.78,
+    "beta_60d": 1.2,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Crypto stocks"
+   ],
+   "chart": "overnight at 7:31 PM CT: 71.66 mid, +3.4% from the last regular close (+0.5 ATR; +0.5 ATR net of SPY's +0.0%), 4,104 shares traded ($294,339), spread 0.43%; after-hours at 7:00 PM CT: 72.17, +4.1% from the last regular close (+0.6 ATR), a trade in 48 five-minute bars; below the 50 and 200-day; 50-day above the 200-day and falling (trend mixed); -1.2 ATR from the 20-day, RSI 37; volume 0.9x; daily ranges of the 10 sessions before today 1.35x the 50 before; resistance 88.79 (20-day high, +28.1%); support 61.26 (52-week low, -11.6%); ATR 4.96 (7.2%); hedge IBIT: correlation +0.78, beta 1.20",
+   "numbers": {
+    "close": 69.31,
+    "ret_1d": 0.02047,
+    "ret_5d": 0.11485,
+    "ret_20d": -0.18449,
+    "atr": 4.95958,
+    "atr_pct": 0.07156,
+    "atr_pct_60d": 0.07997,
+    "gap_sd_120d": 0.0285,
+    "rsi": 36.69179,
+    "dist20_atr": -1.16683,
+    "vol_ratio": 0.89577,
+    "sma50": 94.0106,
+    "sma200": 90.62642,
+    "hi52": 139.75,
+    "lo52": 61.26,
+    "usd_volume": 1333672233.84705,
+    "tightness": 1.34615,
+    "trend": "mixed",
+    "sma50_change_20d": -0.13346,
+    "beta_spy": 2.35,
+    "ret_1d_beta_adj": 0.00562,
+    "price": 72.17,
+    "price_at": "2026-11-30T20:00:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.04126,
+    "live_move_atr": 0.57666,
+    "live_bars": 48,
+    "overnight_price": 71.655,
+    "overnight_move": 0.03383,
+    "overnight_move_atr": 0.47282,
+    "overnight_vs_spy_atr": 0.46796,
+    "overnight_beta_adj": 0.03302,
+    "overnight_gap_z": 1.15848,
+    "overnight_volume": 4104.0,
+    "overnight_dollars": 294338.88,
+    "overnight_spread": 0.00433,
+    "overnight_at": "2026-11-30T20:31:00-05:00"
+   },
+   "next_earnings": {
+    "date": "2027-02-10",
+    "when": "after_close",
+    "sessions_away": 50
+   },
+   "also": [],
+   "score": 3.9,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "HOOD": "0.22%"
+   },
+   "overnight_tradeable": true,
+   "overnight_hedge": {
+    "symbol": "IBIT",
+    "spread": "0.09%",
+    "trading": true,
+    "tradeable": true
+   },
+   "screen_rank": 6,
+   "display_rank": 9
+  },
+  {
+   "name": "Powersports, marine and outdoor leisure",
+   "basket_id": "leisure_consumer",
+   "kind": "basket",
+   "members": [
+    "BC",
+    "PII",
+    "THO",
+    "CALY",
+    "YETI"
+   ],
+   "hedge": "XLY",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "strength": 1.26,
+   "why": "Powersports, marine and outdoor leisure against XLY: -2.0% today (-1.3 sd), 5-day -3.4%, 20-day -2.4%, z +0.1, the 10 sessions before today 0.62x as volatile as the 50 before; a 20-day low",
+   "chart": "4 of 5 members above their 50-day; best CALY +0.0%, worst THO -4.7%; spread -1.3 sd today, z +0.1",
+   "numbers": {
+    "today": -0.01968,
+    "sd_20d": 0.01564,
+    "today_sd": -1.25873,
+    "tightness": 0.61926,
+    "ret_5d": -0.03414,
+    "ret_20d": -0.02419,
+    "z_50d": 0.0713,
+    "z_50d_prev": 0.50708,
+    "new_20d_high": false,
+    "new_20d_low": true
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.41,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "BC": "31.30%",
+    "PII": "28.43%",
+    "THO": "31.50%",
+    "CALY": "35.88%",
+    "YETI": "20.21%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (BC 31.3% wide; PII 28.4% wide; THO 31.5% wide; CALY 35.9% wide; YETI 20.2% wide)",
+   "overnight_hedge": {
+    "symbol": "XLY",
+    "spread": "0.46%",
+    "trading": true,
+    "tradeable": true
+   },
+   "screen_rank": 14,
+   "display_rank": 10
+  },
+  {
+   "name": "ROIV",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "strength": 0.85,
+   "why": "closed at 44.57, above the 52-week closing high 43.25, on 1.6x volume (+3.1%, +0.8 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.90x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "adjust": {},
+   "hedge": "XBI",
+   "hedge_fit": {
+    "corr_60d": 0.49,
+    "beta_60d": 0.75,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Mid and small-cap biotech (3)"
+   ],
+   "chart": "after-hours at 6:25 PM CT: 44.88, +0.7% from the last regular close (+0.2 ATR), a trade in 5 five-minute bars; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); +3.1 ATR from the 20-day, RSI 72; volume 1.6x; daily ranges of the 10 sessions before today 0.90x the 50 before; support 43.28 (52-week high, -2.9%); ATR 1.57 (3.5%); hedge XBI: correlation +0.49, beta 0.75",
+   "numbers": {
+    "close": 44.57,
+    "ret_1d": 0.03052,
+    "ret_5d": 0.15302,
+    "ret_20d": 0.20753,
+    "atr": 1.56643,
+    "atr_pct": 0.03515,
+    "atr_pct_60d": 0.03084,
+    "gap_sd_120d": 0.01822,
+    "rsi": 71.756,
+    "dist20_atr": 3.09158,
+    "vol_ratio": 1.62189,
+    "sma50": 37.4221,
+    "sma200": 33.12535,
+    "hi52": 43.28,
+    "lo52": 19.96,
+    "usd_volume": 330993616.03241,
+    "tightness": 0.89609,
+    "trend": "up",
+    "sma50_change_20d": 0.02118,
+    "beta_spy": 0.73,
+    "ret_1d_beta_adj": 0.02591,
+    "price": 44.8827,
+    "price_at": "2026-11-30T19:25:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.00702,
+    "live_move_atr": 0.19963,
+    "live_bars": 5
+   },
+   "next_earnings": {
+    "date": "2027-02-04",
+    "when": "before_open",
+    "sessions_away": 45
+   },
+   "also": [
+    "stretched (short)"
+   ],
+   "score": 2.241,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "overnight": {
+    "ROIV": "17.31%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (ROIV 17.3% wide)",
+   "overnight_hedge": {
+    "symbol": "XBI",
+    "spread": "0.79%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 21,
+   "display_rank": 11
+  },
+  {
+   "name": "APLD",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "strength": 6.0,
+   "why": "Form 4 open-market purchase (Zhang Jason Gechen) totalling $968,250 (latest filed 2026-11-30)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1144879/000190044526000008/wk-form4_1796077595.xml"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "SMH",
+   "hedge_fit": {
+    "corr_60d": 0.87,
+    "beta_60d": 1.56,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Neoclouds"
+   ],
+   "chart": "overnight at 7:31 PM CT: 13.88 mid, -0.0% from the last regular close (-0.0 ATR; -0.0 ATR net of SPY's +0.0%), 2,849 shares traded ($39,459), spread 0.79%; after-hours at 7:00 PM CT: 13.91, +0.2% from the last regular close (+0.0 ATR), a trade in 48 five-minute bars; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -0.6 ATR from the 20-day, RSI 43; volume 1.1x; daily ranges of the 10 sessions before today 1.79x the 50 before; resistance 18.60 (20-day high, +34.0%); support 10.78 (52-week low, -22.3%); ATR 1.83 (13.2%); hedge SMH: correlation +0.87, beta 1.56",
+   "numbers": {
+    "close": 13.88,
+    "ret_1d": 0.06851,
+    "ret_5d": 0.20801,
+    "ret_20d": -0.22088,
+    "atr": 1.83281,
+    "atr_pct": 0.13205,
+    "atr_pct_60d": 0.15479,
+    "gap_sd_120d": 0.04152,
+    "rsi": 42.64304,
+    "dist20_atr": -0.57043,
+    "vol_ratio": 1.11199,
+    "sma50": 19.5464,
+    "sma200": 29.22588,
+    "hi52": 50.725,
+    "lo52": 10.78,
+    "usd_volume": 405479456.97198,
+    "tightness": 1.78766,
+    "trend": "down",
+    "sma50_change_20d": -0.18749,
+    "beta_spy": 3.0,
+    "ret_1d_beta_adj": 0.04957,
+    "price": 13.91,
+    "price_at": "2026-11-30T20:00:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.00216,
+    "live_move_atr": 0.01637,
+    "live_bars": 48,
+    "overnight_price": 13.875,
+    "overnight_move": -0.00036,
+    "overnight_move_atr": -0.00273,
+    "overnight_vs_spy_atr": -0.00536,
+    "overnight_beta_adj": -0.0014,
+    "overnight_gap_z": -0.03382,
+    "overnight_volume": 2849.0,
+    "overnight_dollars": 39458.65,
+    "overnight_spread": 0.00793,
+    "overnight_at": "2026-11-30T20:31:00-05:00"
+   },
+   "next_earnings": {
+    "date": "2027-01-06",
+    "when": "after_close",
+    "sessions_away": 26
+   },
+   "also": [],
+   "score": 3.9,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "APLD": "0.72%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (APLD 0.7% wide)",
+   "overnight_hedge": {
+    "symbol": "SMH",
+    "spread": "0.10%",
+    "trading": true,
+    "tradeable": true
+   },
+   "screen_rank": 4,
+   "display_rank": 12
+  },
+  {
+   "name": "LTM",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "strength": 1.0,
+   "why": "peer PAC (International airlines and airports basket) triggered edgar_6k (short): filed Form 6-K on 2026-11-30; -2.4% today (-0.7 ATR); LTM has moved only +1.0% (+0.3 ATR) so far",
+   "adjust": {},
+   "hedge": "JETS",
+   "hedge_fit": {
+    "corr_60d": 0.73,
+    "beta_60d": 0.97,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "International airlines and airports"
+   ],
+   "chart": "after-hours at 3:05 PM CT: 50.13, +0.4% from the last regular close (+0.1 ATR), a trade in 1 five-minute bars; above the 50-day, below the 200-day; 50-day below the 200-day and falling (trend down); +1.4 ATR from the 20-day, RSI 58; volume 1.3x; daily ranges of the 10 sessions before today 1.12x the 50 before; resistance 51.00 (20-day high, +2.2%); support 48.17 (50-day, -3.5%); ATR 1.90 (3.8%); hedge JETS: correlation +0.73, beta 0.97",
+   "numbers": {
+    "close": 49.92,
+    "ret_1d": 0.01032,
+    "ret_5d": 0.12483,
+    "ret_20d": 0.17791,
+    "atr": 1.90273,
+    "atr_pct": 0.03812,
+    "atr_pct_60d": 0.0369,
+    "gap_sd_120d": 0.01859,
+    "rsi": 58.28594,
+    "dist20_atr": 1.40036,
+    "vol_ratio": 1.26871,
+    "sma50": 48.1686,
+    "sma200": 51.07686,
+    "hi52": 70.24062,
+    "lo52": 41.44,
+    "usd_volume": 34904461.12099,
+    "tightness": 1.11688,
+    "trend": "down",
+    "sma50_change_20d": -0.03341,
+    "beta_spy": 1.32,
+    "ret_1d_beta_adj": 0.00198,
+    "price": 50.1318,
+    "price_at": "2026-11-30T16:05:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.00424,
+    "live_move_atr": 0.11131,
+    "live_bars": 1
+   },
+   "next_earnings": {
+    "date": "2027-02-03",
+    "when": "after_close",
+    "sessions_away": 45
+   },
+   "also": [],
+   "peer_of": "PAC",
+   "peer_basket": "International airlines and airports",
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1347557/000117184326007744/f6k_112726.htm"
+   ],
+   "score": 2.517,
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "LTM": "30.88%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (LTM 30.9% wide)",
+   "overnight_hedge": {
+    "symbol": "JETS",
+    "spread": "6.87%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 15,
+   "display_rank": 13
+  },
+  {
+   "name": "NET",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "strength": 1.64,
+   "why": "closed at 331.75, above the 20-day high 326.50, on 1.5x volume (+11.8%, +1.6 ATR); from a loose base: daily ranges of the 10 sessions before today 1.22x the 50 before; 50-day above the 200-day and falling (trend mixed)",
+   "adjust": {},
+   "hedge": "CIBR",
+   "hedge_fit": {
+    "corr_60d": 0.82,
+    "beta_60d": 1.62,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "AI software"
+   ],
+   "chart": "overnight at 7:31 PM CT: 325.30 mid, -1.9% from the last regular close (-0.3 ATR; -0.3 ATR net of SPY's +0.0%), 709 shares traded ($229,000), spread 1.97%; after-hours at 7:00 PM CT: 323.62, -2.4% from the last regular close (-0.4 ATR), a trade in 42 five-minute bars; above the 50 and 200-day; 50-day above the 200-day and falling (trend mixed); +1.9 ATR from the 20-day, RSI 59; volume 1.5x; daily ranges of the 10 sessions before today 1.22x the 50 before; resistance 370.35 (52-week high, +11.6%); support 326.50 (20-day high, -1.6%); ATR 22.34 (6.7%); hedge CIBR: correlation +0.82, beta 1.62",
+   "numbers": {
+    "close": 331.75,
+    "ret_1d": 0.11779,
+    "ret_5d": 0.20654,
+    "ret_20d": 0.18187,
+    "atr": 22.34272,
+    "atr_pct": 0.06735,
+    "atr_pct_60d": 0.05492,
+    "gap_sd_120d": 0.02734,
+    "rsi": 58.97013,
+    "dist20_atr": 1.85588,
+    "vol_ratio": 1.52211,
+    "sma50": 316.303,
+    "sma200": 259.2025,
+    "hi52": 370.35001,
+    "lo52": 158.83,
+    "usd_volume": 1147774996.2616,
+    "tightness": 1.22003,
+    "trend": "mixed",
+    "sma50_change_20d": -0.01379,
+    "beta_spy": 2.02,
+    "ret_1d_beta_adj": 0.10504,
+    "price": 323.623,
+    "price_at": "2026-11-30T20:00:00-05:00",
+    "live_phase": "post",
+    "live_move": -0.0245,
+    "live_move_atr": -0.36374,
+    "live_bars": 42,
+    "overnight_price": 325.3,
+    "overnight_move": -0.01944,
+    "overnight_move_atr": -0.28868,
+    "overnight_vs_spy_atr": -0.29385,
+    "overnight_beta_adj": -0.02015,
+    "overnight_gap_z": -0.73673,
+    "overnight_volume": 709.0,
+    "overnight_dollars": 228999.91,
+    "overnight_spread": 0.01967,
+    "overnight_at": "2026-11-30T20:31:00-05:00"
+   },
+   "next_earnings": {
+    "date": "2027-02-09",
+    "when": "after_close",
+    "sessions_away": 49
+   },
+   "also": [],
+   "score": 2.373,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "overnight": {
+    "NET": "1.97%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (NET 2.0% wide)",
+   "overnight_hedge": {
+    "symbol": "CIBR",
+    "spread": "0.52%",
+    "trading": true,
+    "tradeable": false
+   },
+   "screen_rank": 24,
+   "display_rank": 14
+  },
+  {
+   "name": "WST",
+   "kind": "stock",
+   "setup": "turn",
+   "direction": "long",
+   "strength": 3.01,
+   "why": "was stretched down (RSI 33, -3.0 ATR from the 20-day) and turned: +1.3%, closed in the top quarter of the day",
+   "adjust": {},
+   "hedge": "XLV",
+   "hedge_fit": {
+    "corr_60d": 0.44,
+    "beta_60d": 0.58,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "after-hours at 4:25 PM CT: 370.77, +0.0% from the last regular close (+0.0 ATR), a trade in 6 five-minute bars; below the 50-day, above the 200-day; 50-day above the 200-day and rising (trend up); -2.5 ATR from the 20-day, RSI 37; volume 2.3x; daily ranges of the 10 sessions before today 1.23x the 50 before; resistance 388.09 (50-day, +4.7%); support 364.20 (20-day low, -1.8%); ATR 11.72 (3.2%); hedge XLV: correlation +0.44, beta 0.58",
+   "numbers": {
+    "close": 370.77,
+    "ret_1d": 0.01256,
+    "ret_5d": -0.05004,
+    "ret_20d": -0.10086,
+    "atr": 11.71551,
+    "atr_pct": 0.0316,
+    "atr_pct_60d": 0.02659,
+    "gap_sd_120d": 0.01055,
+    "rsi": 36.67298,
+    "dist20_atr": -2.50135,
+    "vol_ratio": 2.28721,
+    "sma50": 388.09358,
+    "sma200": 328.64969,
+    "hi52": 437.99413,
+    "lo52": 223.37474,
+    "usd_volume": 246717806.70471,
+    "tightness": 1.22555,
+    "trend": "up",
+    "sma50_change_20d": 0.05641,
+    "beta_spy": 0.53,
+    "ret_1d_beta_adj": 0.00922,
+    "price": 370.77,
+    "price_at": "2026-11-30T17:25:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 6
+   },
+   "next_earnings": {
+    "date": "2027-02-18",
+    "when": "before_open",
+    "sessions_away": 54
+   },
+   "also": [],
+   "score": 2.502,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "overnight": {
+    "WST": "18.11%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (WST 18.1% wide)",
+   "overnight_hedge": {
+    "symbol": "XLV",
+    "spread": "0.20%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 22,
+   "display_rank": 15
+  },
+  {
+   "name": "RBRK",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "strength": 2.12,
+   "why": "filed 8-K Item 2.02 (earnings release) on 2026-11-30; -15.2% after-hours (-2.2 ATR), +3.4% regular",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1943896/000194389626000063/rbrk-20261130.htm"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "CIBR",
+   "hedge_fit": {
+    "corr_60d": 0.9,
+    "beta_60d": 1.61,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Cybersecurity"
+   ],
+   "chart": "overnight at 7:31 PM CT: 98.97 mid, -15.2% from the last regular close (-2.2 ATR; -2.2 ATR net of SPY's +0.0%), 4,842 shares traded ($478,632), spread 0.43%; after-hours at 7:00 PM CT: 98.97, -15.2% from the last regular close (-2.2 ATR), a trade in 48 five-minute bars; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); +0.8 ATR from the 20-day, RSI 54; volume 2.9x; daily ranges of the 10 sessions before today 1.34x the 50 before; resistance 134.35 (20-day high, +15.1%); support 116.28 (50-day, -0.4%); ATR 8.04 (6.9%); hedge CIBR: correlation +0.90, beta 1.61",
+   "numbers": {
+    "close": 116.73,
+    "ret_1d": 0.03402,
+    "ret_5d": 0.09369,
+    "ret_20d": -0.05977,
+    "atr": 8.03768,
+    "atr_pct": 0.06886,
+    "atr_pct_60d": 0.0544,
+    "gap_sd_120d": 0.02198,
+    "rsi": 53.5027,
+    "dist20_atr": 0.76496,
+    "vol_ratio": 2.91823,
+    "sma50": 116.2826,
+    "sma200": 81.7933,
+    "hi52": 139.92,
+    "lo52": 42.25,
+    "usd_volume": 304793275.93842,
+    "tightness": 1.34181,
+    "trend": "up",
+    "sma50_change_20d": 0.05268,
+    "beta_spy": 1.8,
+    "ret_1d_beta_adj": 0.02265,
+    "price": 98.9721,
+    "price_at": "2026-11-30T20:00:00-05:00",
+    "live_phase": "post",
+    "live_move": -0.15213,
+    "live_move_atr": -2.20933,
+    "live_bars": 48,
+    "overnight_price": 98.965,
+    "overnight_move": -0.15219,
+    "overnight_move_atr": -2.21021,
+    "overnight_vs_spy_atr": -2.21527,
+    "overnight_beta_adj": -0.15282,
+    "overnight_gap_z": -6.95132,
+    "overnight_volume": 4842.0,
+    "overnight_dollars": 478631.7,
+    "overnight_spread": 0.00434,
+    "overnight_at": "2026-11-30T20:31:00-05:00"
+   },
+   "next_earnings": {
+    "date": "2026-11-30",
+    "when": "after_close",
+    "sessions_away": 1
+   },
+   "also": [
+    "overnight_move (short)",
+    "live_move (short)"
+   ],
+   "score": 2.904,
+   "door": "disclosure",
+   "route": "earnings",
+   "screen_tier": 2,
+   "fresh": true,
+   "overnight": {
+    "RBRK": "0.48%"
+   },
+   "overnight_tradeable": true,
+   "overnight_hedge": {
+    "symbol": "CIBR",
+    "spread": "0.52%",
+    "trading": true,
+    "tradeable": false
+   },
+   "screen_rank": 10,
+   "display_rank": 16
+  },
+  {
+   "name": "CTRI",
+   "kind": "stock",
+   "setup": "edgar_8k",
+   "direction": "short",
+   "strength": 2.0,
+   "why": "filed 8-K on 2026-11-30: termination of a material agreement (8-K 1.02)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1981599/000198159926000143/ctri-20261127.htm"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "XAR",
+   "hedge_fit": {
+    "corr_60d": 0.81,
+    "beta_60d": 1.42,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "after-hours at 3:15 PM CT: 21.76, +0.0% from the last regular close (+0.0 ATR), a trade in 3 five-minute bars; above the 50-day, below the 200-day; 50-day below the 200-day and rising (trend mixed); +0.2 ATR from the 20-day, RSI 52; volume 8.0x; daily ranges of the 10 sessions before today 1.41x the 50 before; resistance 23.34 (20-day high, +7.3%); support 20.82 (50-day, -4.3%); ATR 1.29 (5.9%); hedge XAR: correlation +0.81, beta 1.42",
+   "numbers": {
+    "close": 21.76,
+    "ret_1d": -0.03289,
+    "ret_5d": 0.10345,
+    "ret_20d": 0.01256,
+    "atr": 1.28842,
+    "atr_pct": 0.05921,
+    "atr_pct_60d": 0.0525,
+    "gap_sd_120d": 0.01849,
+    "rsi": 52.29477,
+    "dist20_atr": 0.23944,
+    "vol_ratio": 7.96886,
+    "sma50": 20.8214,
+    "sma200": 26.67715,
+    "hi52": 42.985,
+    "lo52": 18.505,
+    "usd_volume": 32513234.6983,
+    "tightness": 1.4122,
+    "trend": "mixed",
+    "sma50_change_20d": 0.02305,
+    "beta_spy": 1.93,
+    "ret_1d_beta_adj": -0.04508,
+    "price": 21.76,
+    "price_at": "2026-11-30T16:15:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 3
+   },
+   "next_earnings": {
+    "date": "2027-02-24",
+    "when": "before_open",
+    "sessions_away": 58
+   },
+   "also": [],
+   "score": 3.433,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "CTRI": null
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (CTRI has no overnight bid and ask)",
+   "overnight_hedge": {
+    "symbol": "XAR",
+    "spread": "14.65%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 9,
+   "display_rank": 17
+  },
+  {
+   "name": "HUBG",
+   "kind": "stock",
+   "setup": "breakdown",
+   "direction": "short",
+   "strength": 1.08,
+   "why": "closed at 21.74, below the 52-week closing low 22.66, on 2.2x volume (-5.2%, -1.1 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.98x the 50 before; 50-day below the 200-day and falling (trend down)",
+   "adjust": {},
+   "hedge": "IYT",
+   "hedge_fit": {
+    "corr_60d": 0.66,
+    "beta_60d": 1.24,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Parcel and freight forwarding"
+   ],
+   "chart": "after-hours at 4:30 PM CT: 21.74, +0.0% from the last regular close (+0.0 ATR), a trade in 4 five-minute bars; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -2.3 ATR from the 20-day, RSI 28; volume 2.2x; daily ranges of the 10 sessions before today 0.98x the 50 before; resistance 22.34 (20-day low, +2.8%); ATR 1.14 (5.2%); hedge IYT: correlation +0.66, beta 1.24",
+   "numbers": {
+    "close": 21.74,
+    "ret_1d": -0.0519,
+    "ret_5d": -0.0406,
+    "ret_20d": -0.18607,
+    "atr": 1.14131,
+    "atr_pct": 0.0525,
+    "atr_pct_60d": 0.06488,
+    "gap_sd_120d": 0.01394,
+    "rsi": 27.59085,
+    "dist20_atr": -2.26318,
+    "vol_ratio": 2.17191,
+    "sma50": 26.4724,
+    "sma200": 37.557,
+    "hi52": 52.71493,
+    "lo52": 22.34,
+    "usd_volume": 21054552.36015,
+    "tightness": 0.97695,
+    "trend": "down",
+    "sma50_change_20d": -0.15806,
+    "beta_spy": 0.59,
+    "ret_1d_beta_adj": -0.05562,
+    "price": 21.74,
+    "price_at": "2026-11-30T17:30:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 4
+   },
+   "next_earnings": null,
+   "also": [],
+   "score": 2.28,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "overnight": {
+    "HUBG": "22.21%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (HUBG 22.2% wide)",
+   "overnight_hedge": {
+    "symbol": "IYT",
+    "spread": "29.99%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 25,
+   "display_rank": 18
+  },
+  {
+   "name": "FIVN",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "strength": 6.0,
+   "why": "Form 4 open-market purchase (Mathradas Amit) totalling $1,495,022 (latest filed 2026-11-30)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1288847/000177068626000012/wk-form4_1796072551.xml"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "IGV",
+   "hedge_fit": {
+    "corr_60d": 0.55,
+    "beta_60d": 1.25,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "after-hours at 3:40 PM CT: 23.70, +3.5% from the last regular close (+0.4 ATR), a trade in 8 five-minute bars; below the 50 and 200-day; 50-day above the 200-day and falling (trend mixed); -2.5 ATR from the 20-day, RSI 29; volume 1.1x; daily ranges of the 10 sessions before today 1.12x the 50 before; resistance 25.13 (200-day, +9.8%); support 22.41 (20-day low, -2.2%); ATR 1.92 (8.4%); hedge IGV: correlation +0.55, beta 1.25",
+   "numbers": {
+    "close": 22.9,
+    "ret_1d": -0.02884,
+    "ret_5d": 0.01642,
+    "ret_20d": -0.36984,
+    "atr": 1.92074,
+    "atr_pct": 0.08388,
+    "atr_pct_60d": 0.08176,
+    "gap_sd_120d": 0.02647,
+    "rsi": 29.39842,
+    "dist20_atr": -2.46129,
+    "vol_ratio": 1.09986,
+    "sma50": 32.3498,
+    "sma200": 25.13458,
+    "hi52": 40.0,
+    "lo52": 13.29,
+    "usd_volume": 49772469.22684,
+    "tightness": 1.12295,
+    "trend": "mixed",
+    "sma50_change_20d": -0.06028,
+    "beta_spy": 1.46,
+    "ret_1d_beta_adj": -0.03806,
+    "price": 23.7,
+    "price_at": "2026-11-30T16:40:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.03493,
+    "live_move_atr": 0.41651,
+    "live_bars": 8
+   },
+   "next_earnings": {
+    "date": "2027-02-25",
+    "when": "after_close",
+    "sessions_away": 60
+   },
+   "also": [],
+   "score": 3.9,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "FIVN": "1.23%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (FIVN 1.2% wide)",
+   "overnight_hedge": {
+    "symbol": "IGV",
+    "spread": "9.19%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 2,
+   "display_rank": 19
+  },
+  {
+   "name": "BH",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "strength": 6.0,
+   "why": "Form 4 open-market purchase (BIGLARI, SARDAR) totalling $4,289,274 (latest filed 2026-11-30)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1726173/000092189526003269/form408106003_11302026.xml"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "PAVE",
+   "hedge_fit": {
+    "corr_60d": 0.5,
+    "beta_60d": 1.1,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "after-hours at 7:00 PM CT: 376.00, +0.6% from the last regular close (+0.1 ATR), a trade in 6 five-minute bars; above the 50 and 200-day; 50-day above the 200-day and falling (trend mixed); +0.6 ATR from the 20-day, RSI 52; volume 0.7x; daily ranges of the 10 sessions before today 0.90x the 50 before; resistance 404.45 (20-day high, +8.2%); support 372.14 (50-day, -0.4%); ATR 18.18 (4.9%); hedge PAVE: correlation +0.50, beta 1.10",
+   "numbers": {
+    "close": 373.82,
+    "ret_1d": 0.01922,
+    "ret_5d": 0.047,
+    "ret_20d": -0.0505,
+    "atr": 18.17522,
+    "atr_pct": 0.04862,
+    "atr_pct_60d": 0.04824,
+    "gap_sd_120d": 0.01315,
+    "rsi": 52.23728,
+    "dist20_atr": 0.64888,
+    "vol_ratio": 0.66205,
+    "sma50": 372.1398,
+    "sma200": 351.8546,
+    "hi52": 483.60001,
+    "lo52": 234.92,
+    "usd_volume": 20948041.18958,
+    "tightness": 0.89712,
+    "trend": "mixed",
+    "sma50_change_20d": -0.01128,
+    "beta_spy": 1.2,
+    "ret_1d_beta_adj": 0.01164,
+    "price": 376.0,
+    "price_at": "2026-11-30T20:00:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.00583,
+    "live_move_atr": 0.11994,
+    "live_bars": 6
+   },
+   "next_earnings": null,
+   "also": [],
+   "score": 3.9,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "BH": "23.61%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (BH 23.6% wide)",
+   "overnight_hedge": {
+    "symbol": "PAVE",
+    "spread": "0.74%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 5,
+   "display_rank": 20
+  },
+  {
+   "name": "EXPO",
+   "kind": "stock",
+   "setup": "turn",
+   "direction": "short",
+   "strength": 2.08,
+   "why": "was stretched up (RSI 81, +2.1 ATR from the 20-day) and turned: -1.4%, closed in the bottom quarter of the day",
+   "adjust": {},
+   "hedge": "KIE",
+   "hedge_fit": {
+    "corr_60d": 0.6,
+    "beta_60d": 1.08,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Business data services"
+   ],
+   "chart": "after-hours at 4:25 PM CT: 90.90, +0.0% from the last regular close (+0.0 ATR), a trade in 4 five-minute bars; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); +1.3 ATR from the 20-day, RSI 73; volume 1.0x; daily ranges of the 10 sessions before today 0.77x the 50 before; resistance 92.42 (20-day high, +1.7%); support 80.03 (20-day low, -12.0%); ATR 2.21 (2.4%); hedge KIE: correlation +0.60, beta 1.08",
+   "numbers": {
+    "close": 90.9,
+    "ret_1d": -0.01378,
+    "ret_5d": 0.01952,
+    "ret_20d": 0.13257,
+    "atr": 2.21416,
+    "atr_pct": 0.02436,
+    "atr_pct_60d": 0.02378,
+    "gap_sd_120d": 0.00912,
+    "rsi": 73.03448,
+    "dist20_atr": 1.31314,
+    "vol_ratio": 1.04013,
+    "sma50": 77.693,
+    "sma200": 67.65427,
+    "hi52": 92.42,
+    "lo52": 51.41092,
+    "usd_volume": 33725747.90154,
+    "tightness": 0.76538,
+    "trend": "up",
+    "sma50_change_20d": 0.10786,
+    "beta_spy": 0.01,
+    "ret_1d_beta_adj": -0.01384,
+    "price": 90.9,
+    "price_at": "2026-11-30T17:25:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 4
+   },
+   "next_earnings": {
+    "date": "2027-02-04",
+    "when": "after_close",
+    "sessions_away": 46
+   },
+   "also": [],
+   "score": 2.347,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "overnight": {
+    "EXPO": "36.47%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (EXPO 36.5% wide)",
+   "overnight_hedge": {
+    "symbol": "KIE",
+    "spread": "21.92%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 20,
+   "display_rank": 21
+  },
+  {
+   "name": "ETN",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "strength": 5.04,
+   "why": "Form 4 open-market purchase (Trabacchin Andrea) totalling $504,256 (latest filed 2026-11-30)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1551182/000110465926132815/tm2630844-1_4seq1.xml"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "XSD",
+   "hedge_fit": {
+    "corr_60d": 0.87,
+    "beta_60d": 0.76,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Data-center power equipment"
+   ],
+   "chart": "after-hours at 7:04 PM CT: 333.46, +0.9% from the last regular close (+0.2 ATR), a trade in 20 five-minute bars; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -0.7 ATR from the 20-day, RSI 43; volume 1.0x; daily ranges of the 10 sessions before today 1.25x the 50 before; resistance 384.11 (50-day, +16.2%); support 301.43 (52-week low, -8.8%); ATR 17.34 (5.2%); hedge XSD: correlation +0.87, beta 0.76",
+   "numbers": {
+    "close": 330.46,
+    "ret_1d": 0.01393,
+    "ret_5d": 0.06145,
+    "ret_20d": -0.10405,
+    "atr": 17.34307,
+    "atr_pct": 0.05248,
+    "atr_pct_60d": 0.04911,
+    "gap_sd_120d": 0.02471,
+    "rsi": 42.5605,
+    "dist20_atr": -0.67468,
+    "vol_ratio": 1.01354,
+    "sma50": 384.11335,
+    "sma200": 393.56574,
+    "hi52": 476.5366,
+    "lo52": 301.42999,
+    "usd_volume": 1133691731.16435,
+    "tightness": 1.25328,
+    "trend": "down",
+    "sma50_change_20d": -0.06285,
+    "beta_spy": 1.71,
+    "ret_1d_beta_adj": 0.00313,
+    "price": 333.458,
+    "price_at": "2026-11-30T20:04:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.00907,
+    "live_move_atr": 0.17286,
+    "live_bars": 20
+   },
+   "next_earnings": {
+    "date": "2027-02-02",
+    "when": "before_open",
+    "sessions_away": 43
+   },
+   "also": [],
+   "score": 3.74,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "ETN": "1.17%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (ETN 1.2% wide)",
+   "overnight_hedge": {
+    "symbol": "XSD",
+    "spread": "17.35%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 1,
+   "display_rank": 22
+  },
+  {
+   "name": "PAC",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "strength": 1.0,
+   "why": "filed Form 6-K on 2026-11-30; -2.4% today (-0.7 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1347557/000117184326007744/f6k_112726.htm"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "XLRE",
+   "hedge_fit": {
+    "corr_60d": 0.51,
+    "beta_60d": 0.98,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "International airlines and airports"
+   ],
+   "chart": "after-hours at 3:15 PM CT: 226.64, +0.0% from the last regular close (+0.0 ATR), a trade in 2 five-minute bars; above the 50 and 200-day; 50-day below the 200-day and rising (trend mixed); -0.7 ATR from the 20-day, RSI 52; volume 1.9x; daily ranges of the 10 sessions before today 0.87x the 50 before; resistance 245.00 (20-day high, +8.1%); support 222.39 (200-day, -1.9%); ATR 7.52 (3.3%); hedge XLRE: correlation +0.51, beta 0.98",
+   "numbers": {
+    "close": 226.64,
+    "ret_1d": -0.02378,
+    "ret_5d": 0.02785,
+    "ret_20d": 0.02917,
+    "atr": 7.51587,
+    "atr_pct": 0.03316,
+    "atr_pct_60d": 0.03076,
+    "gap_sd_120d": 0.01023,
+    "rsi": 52.36539,
+    "dist20_atr": -0.67125,
+    "vol_ratio": 1.85796,
+    "sma50": 213.27617,
+    "sma200": 222.39109,
+    "hi52": 286.8956,
+    "lo52": 183.98334,
+    "usd_volume": 20837189.4516,
+    "tightness": 0.87412,
+    "trend": "mixed",
+    "sma50_change_20d": 0.06937,
+    "beta_spy": 0.35,
+    "ret_1d_beta_adj": -0.02599,
+    "price": 226.64,
+    "price_at": "2026-11-30T16:15:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 2
+   },
+   "next_earnings": {
+    "date": "2027-02-22",
+    "when": "after_close",
+    "sessions_away": 57
+   },
+   "also": [],
+   "score": 3.167,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "PAC": "36.32%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (PAC 36.3% wide)",
+   "overnight_hedge": {
+    "symbol": "XLRE",
+    "spread": "0.75%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 7,
+   "display_rank": 23
+  },
+  {
+   "name": "NVST",
+   "kind": "stock",
+   "setup": "edgar_8k",
+   "direction": "short",
+   "strength": 2.0,
+   "why": "filed 8-K on 2026-11-30: termination of a material agreement (8-K 1.02)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1757073/000121390026125036/ea0313921-8k_envista.htm"
+   ],
+   "filed": "2026-11-30",
+   "hedge": "JETS",
+   "hedge_fit": {
+    "corr_60d": 0.72,
+    "beta_60d": 0.87,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Dental and medical supplies"
+   ],
+   "chart": "after-hours at 4:10 PM CT: 24.59, +0.0% from the last regular close (+0.0 ATR), a trade in 7 five-minute bars; above the 50-day, below the 200-day; 50-day below the 200-day and falling (trend down); -0.1 ATR from the 20-day, RSI 52; volume 0.9x; daily ranges of the 10 sessions before today 1.03x the 50 before; resistance 25.66 (200-day, +4.4%); support 23.91 (50-day, -2.8%); ATR 0.88 (3.6%); hedge JETS: correlation +0.72, beta 0.87",
+   "numbers": {
+    "close": 24.59,
+    "ret_1d": -0.00606,
+    "ret_5d": 0.07333,
+    "ret_20d": 0.04594,
+    "atr": 0.8754,
+    "atr_pct": 0.0356,
+    "atr_pct_60d": 0.03483,
+    "gap_sd_120d": 0.00985,
+    "rsi": 52.25199,
+    "dist20_atr": -0.08853,
+    "vol_ratio": 0.88262,
+    "sma50": 23.911,
+    "sma200": 25.6623,
+    "hi52": 30.42,
+    "lo52": 19.89,
+    "usd_volume": 62956911.09165,
+    "tightness": 1.02873,
+    "trend": "down",
+    "sma50_change_20d": -0.02785,
+    "beta_spy": 1.14,
+    "ret_1d_beta_adj": -0.01326,
+    "price": 24.59,
+    "price_at": "2026-11-30T17:10:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 7
+   },
+   "next_earnings": {
+    "date": "2027-02-03",
+    "when": "after_close",
+    "sessions_away": 45
+   },
+   "also": [],
+   "score": 3.433,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "overnight": {
+    "NVST": "19.87%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (NVST 19.9% wide)",
+   "overnight_hedge": {
+    "symbol": "JETS",
+    "spread": "6.87%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 3,
+   "display_rank": 24
+  },
+  {
+   "name": "ALGN",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "strength": 2.0,
+   "why": "peer NVST (Dental and medical supplies basket) triggered edgar_8k (short): filed 8-K on 2026-11-30: termination of a material agreement (8-K 1.02); ALGN has moved only -2.6% (-0.7 ATR) so far",
+   "adjust": {},
+   "hedge": "XRT",
+   "hedge_fit": {
+    "corr_60d": 0.74,
+    "beta_60d": 1.06,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Dental and medical supplies"
+   ],
+   "chart": "after-hours at 3:40 PM CT: 161.70, +0.0% from the last regular close (+0.0 ATR), a trade in 3 five-minute bars; above the 50-day, below the 200-day; 50-day below the 200-day and rising (trend mixed); -0.4 ATR from the 20-day, RSI 51; volume 1.0x; daily ranges of the 10 sessions before today 1.06x the 50 before; resistance 167.93 (200-day, +3.9%); support 153.95 (50-day, -4.8%); ATR 5.80 (3.6%); hedge XRT: correlation +0.74, beta 1.06",
+   "numbers": {
+    "close": 161.7,
+    "ret_1d": -0.02573,
+    "ret_5d": 0.04208,
+    "ret_20d": 0.07879,
+    "atr": 5.80254,
+    "atr_pct": 0.03588,
+    "atr_pct_60d": 0.03569,
+    "gap_sd_120d": 0.00919,
+    "rsi": 51.07462,
+    "dist20_atr": -0.40026,
+    "vol_ratio": 1.03706,
+    "sma50": 153.9546,
+    "sma200": 167.9262,
+    "hi52": 200.44,
+    "lo52": 138.05,
+    "usd_volume": 163242575.69122,
+    "tightness": 1.05532,
+    "trend": "mixed",
+    "sma50_change_20d": 0.02326,
+    "beta_spy": 0.91,
+    "ret_1d_beta_adj": -0.03148,
+    "price": 161.7,
+    "price_at": "2026-11-30T16:40:00-05:00",
+    "live_phase": "post",
+    "live_move": 0.0,
+    "live_move_atr": 0.0,
+    "live_bars": 3
+   },
+   "next_earnings": {
+    "date": "2027-02-03",
+    "when": "after_close",
+    "sessions_away": 45
+   },
+   "also": [],
+   "peer_of": "NVST",
+   "peer_basket": "Dental and medical supplies",
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1757073/000121390026125036/ea0313921-8k_envista.htm"
+   ],
+   "score": 2.683,
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "overnight": {
+    "ALGN": "29.87%"
+   },
+   "overnight_tradeable": false,
+   "overnight_note": "queues for 8:35 AM CT (ALGN 29.9% wide)",
+   "overnight_hedge": {
+    "symbol": "XRT",
+    "spread": "23.10%",
+    "trading": false,
+    "tradeable": false
+   },
+   "screen_rank": 16,
+   "display_rank": 25
+  }
+ ],
+ "more": [
+  {
+   "name": "BG",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "direction": "long",
+   "score": 3.636,
+   "why": "Form 4 open-market purchase (Mahoney Christopher) totalling $441,850 (latest filed 2026-11-30)"
+  },
+  {
+   "name": "COHR",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "direction": "long",
+   "score": 3.9,
+   "why": "Form 4 open-market purchase (PAGLIUCA STEPHEN G) totalling $2,201,294 (latest filed 2026-11-30)"
+  },
+  {
+   "name": "CRM",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": false,
+   "direction": "short",
+   "score": 2.561,
+   "why": "peer ADSK (Seat-based software basket) triggered earnings_gap_faded (short): reported 2026-11-24 after close, reacted 2 sessions ago: gap -4.3% (-1.2 ATR), day -3.5%, -4.5% against KIE, volume 1.6x, EPS surprise +4%; beat estimates and still fell against KIE (good news sold); CRM has moved only -2.3% (-0.5 ATR) so far"
+  },
+  {
+   "name": "NOW",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": false,
+   "direction": "short",
+   "score": 2.561,
+   "why": "peer ADSK (Seat-based software basket) triggered earnings_gap_faded (short): reported 2026-11-24 after close, reacted 2 sessions ago: gap -4.3% (-1.2 ATR), day -3.5%, -4.5% against KIE, volume 1.6x, EPS surprise +4%; beat estimates and still fell against KIE (good news sold); NOW has moved only -2.3% (-0.4 ATR) so far"
+  },
+  {
+   "name": "VRSN",
+   "kind": "stock",
+   "setup": "breakout",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.163,
+   "why": "closed at 323.26, above the 52-week closing high 320.20, on 2.1x volume (+1.0%, +0.4 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.89x the 50 before; 50-day above the 200-day and rising (trend up)"
+  },
+  {
+   "name": "FFIN",
+   "kind": "stock",
+   "setup": "breakdown",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.253,
+   "why": "closed at 28.62, below the 20-day low 29.02, on 1.6x volume (-2.0%, -0.9 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.78x the 50 before; 50-day below the 200-day and falling (trend down)"
+  },
+  {
+   "name": "MSI",
+   "kind": "stock",
+   "setup": "breakout",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.127,
+   "why": "closed at 546.75, above the 52-week closing high 544.83, on 1.8x volume (+0.4%, +0.2 ATR); from a loose base: daily ranges of the 10 sessions before today 1.09x the 50 before; 50-day above the 200-day and rising (trend up)"
+  },
+  {
+   "name": "BF B",
+   "kind": "stock",
+   "setup": "breakdown",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.277,
+   "why": "closed at 28.31, below the 20-day low 28.50, on 1.7x volume (-3.3%, -1.1 ATR); from a loose base: daily ranges of the 10 sessions before today 1.04x the 50 before; 50-day above the 200-day and rising (trend up), against this trade"
+  },
+  {
+   "name": "G",
+   "kind": "stock",
+   "setup": "breakout",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.122,
+   "why": "closed at 45.24, above the 20-day high 45.16, on 1.6x volume (+0.4%, +0.1 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.90x the 50 before; 50-day above the 200-day and rising (trend up)"
+  },
+  {
+   "name": "MTN",
+   "kind": "stock",
+   "setup": "breakdown",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.286,
+   "why": "closed at 137.51, below the 20-day low 142.04, on 1.8x volume (-3.9%, -1.1 ATR); from a loose base: daily ranges of the 10 sessions before today 1.08x the 50 before; 50-day above the 200-day and rising (trend up), against this trade"
+  },
+  {
+   "name": "HR",
+   "kind": "stock",
+   "setup": "turn",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.512,
+   "why": "was stretched up (RSI 79, +3.1 ATR from the 20-day) and turned: -0.9%, closed in the bottom quarter of the day"
+  },
+  {
+   "name": "CDP",
+   "kind": "stock",
+   "setup": "breakdown",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.235,
+   "why": "closed at 31.39, below the 20-day low 31.42, on 1.9x volume (-1.8%, -0.8 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.93x the 50 before; 50-day below the 200-day and falling (trend down)"
+  },
+  {
+   "name": "EBAY",
+   "kind": "stock",
+   "setup": "breakdown",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.266,
+   "why": "closed at 109.39, below the 20-day low 112.04, on 2.5x volume (-3.5%, -1.0 ATR); from a loose base: daily ranges of the 10 sessions before today 1.08x the 50 before; 50-day above the 200-day and rising (trend up), against this trade"
+  },
+  {
+   "name": "RCAT",
+   "kind": "stock",
+   "setup": "turn",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 4,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.6,
+   "why": "was stretched down (RSI 26, -3.6 ATR from the 20-day) and turned: +23.4%, closed in the top quarter of the day"
+  },
+  {
+   "name": "Networking equipment",
+   "kind": "basket",
+   "setup": "basket_stretched",
+   "door": "market_move",
+   "route": "chart_control",
+   "screen_tier": 5,
+   "fresh": true,
+   "direction": "short",
+   "score": 1.178,
+   "why": "Networking equipment against XLK: +1.5% today (+0.9 sd), 5-day -0.1%, 20-day +19.7%, z +2.1, the 10 sessions before today 1.31x as volatile as the 50 before; stretched, no turn yet"
+  }
+ ],
+ "held_back": [],
+ "in_book": [
+  {
+   "name": "YPF",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-11-30; after-hours +2.5% (+0.4 ATR)",
+   "in_book": "the book holds it (2026-11-30-S06)"
+  },
+  {
+   "name": "LI",
+   "kind": "stock",
+   "setup": "earnings_gap_held",
+   "direction": "long",
+   "score": 3.289,
+   "why": "reported 2026-11-25 before open, reacted 2 sessions ago: gap +6.6% (+1.7 ATR), day +11.0%, +11.4% against FXI, volume 3.5x, EPS surprise +86%; closed in the top third and still above the middle of that day's range (11.20)",
+   "in_book": "the book holds it (2026-11-27-S01)"
+  },
+  {
+   "name": "DIS",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "score": 2.172,
+   "why": "closed at 128.59, above the 52-week closing high 127.24, on 2.2x volume (+1.1%, +0.4 ATR); from a loose base: daily ranges of the 10 sessions before today 1.54x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "in_book": "the book closed it on 2026-11-27 (2026-11-18-S06: review: Its time limit ended at the close on 11-25 and the book still shows it open (no exit was recorded that day), so close it at the next open. In profit: Disney closed at a 52-week closing high of 125.60 on 11-25, brokers raised targets, Doomsday tracking is strong; no wrong-if event found.)"
+  },
+  {
+   "name": "ANF",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "score": 2.129,
+   "why": "closed at 186.12, above the 52-week closing high 184.43, on 1.7x volume (+0.9%, +0.2 ATR); from a loose base: daily ranges of the 10 sessions before today 1.86x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "in_book": "the book holds it (2026-11-24-S02)"
+  },
+  {
+   "name": "CVI",
+   "kind": "stock",
+   "setup": "stretched",
+   "direction": "long",
+   "score": 1.147,
+   "why": "stretched down: RSI 24, -2.7 ATR from the 20-day, no turn yet",
+   "in_book": "the book closed it on 2026-11-27 (2026-11-18-S07: review: Its time limit ended at the close on 11-25 and the book still shows it open, so close it at the next open. The refiners fell another 3.2% against XLE on Wednesday to a 20-day low and the 11-25 EIA report showed gasoline and distillate builds, so the expected move has happened; no wrong-if event.)"
+  },
+  {
+   "name": "CSIQ",
+   "kind": "stock",
+   "setup": "stretched",
+   "direction": "long",
+   "score": 1.219,
+   "why": "stretched down: RSI 25, -3.9 ATR from the 20-day, no turn yet",
+   "in_book": "the book holds it (2026-11-23-S03)"
+  }
+ ],
+ "judged_recently": [
+  {
+   "name": "SKYD",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "score": 3.15,
+   "why": "Form 4 open-market purchase (Cardinale Gerald J.) totalling $149,883 (latest filed 2026-11-27)",
+   "judged": "the night pass for 2026-11-30 judged it (pass) and it has moved -0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "IESC",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "score": 3.9,
+   "why": "Form 4 open-market purchase (cluster of 2 insiders) totalling $694,150 (latest filed 2026-11-27)",
+   "judged": "the night pass for 2026-11-30 judged it (pass) and it has moved +1.1 ATR since, under 1.5"
+  },
+  {
+   "name": "BORR",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "score": 3.9,
+   "why": "Form 4 open-market purchase (Troim Tor Olav) totalling $2,087,850 (latest filed 2026-11-30)",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) and it has moved +0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "NTNX",
+   "kind": "stock",
+   "setup": "earnings_gap_faded",
+   "direction": "long",
+   "score": 3.125,
+   "why": "reported 2026-11-24 after close, reacted 2 sessions ago: gap -16.2% (-3.2 ATR), day -15.2%, -14.4% against XLK, volume 5.4x, EPS surprise +21%; closed in the top third, against the gap",
+   "judged": "the night pass for 2026-11-30 judged it (pass) and it has moved +0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "AMBA",
+   "kind": "stock",
+   "setup": "earnings_gap_faded",
+   "direction": "long",
+   "score": 2.983,
+   "why": "reported 2026-11-24 after close, reacted 2 sessions ago: gap -24.3% (-2.3 ATR), day -19.8%, -20.3% against XSD, volume 8.3x, EPS surprise -11%; closed in the top third, against the gap",
+   "judged": "the night pass for 2026-11-30 judged it (pass) and it has moved +0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "ADSK",
+   "kind": "stock",
+   "setup": "earnings_gap_faded",
+   "direction": "short",
+   "score": 2.811,
+   "why": "reported 2026-11-24 after close, reacted 2 sessions ago: gap -4.3% (-1.2 ATR), day -3.5%, -4.5% against KIE, volume 1.6x, EPS surprise +4%; beat estimates and still fell against KIE (good news sold)",
+   "judged": "the night pass for 2026-11-30 judged it (pass) and it has moved -1.0 ATR since, under 1.5"
+  },
+  {
+   "name": "Mid-cap regional banks (2)",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.413,
+   "why": "Mid-cap regional banks (2) against XLF: -0.7% today (-1.3 sd), 5-day -2.0%, 20-day -6.0%, z -2.0, the 10 sessions before today 0.38x as volatile as the 50 before; a 20-day low",
+   "judged": "the morning pass for 2026-11-30 judged it (pass) on the same setup"
+  },
+  {
+   "name": "Memory and storage",
+   "kind": "basket",
+   "setup": "basket_big_move",
+   "direction": "long",
+   "score": 2.173,
+   "why": "Memory and storage against SMH: +6.3% today (+2.2 sd), 5-day +8.5%, 20-day -4.8%, z -0.4, the 10 sessions before today 0.86x as volatile as the 50 before",
+   "judged": "the morning pass for 2026-11-30 judged it (pass) on the same setup"
+  },
+  {
+   "name": "XPEV",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "long",
+   "score": 2.639,
+   "why": "peer LI (China electric vehicles basket) triggered earnings_gap_held (long): reported 2026-11-25 before open, reacted 2 sessions ago: gap +6.6% (+1.7 ATR), day +11.0%, +11.4% against FXI, volume 3.5x, EPS surprise +86%; closed in the top third and still above the middle of that day's range (11.20); XPEV has moved only -4.2% (-0.8 ATR) so far",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) and it has moved -0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "Media, music and advertising",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.482,
+   "why": "Media, music and advertising against XLC: -3.2% today (-1.7 sd), 5-day -6.2%, 20-day -9.8%, z -0.3, the 10 sessions before today 0.72x as volatile as the 50 before; a 20-day low",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) on the same setup"
+  },
+  {
+   "name": "Cybersecurity",
+   "kind": "basket",
+   "setup": "basket_breakout",
+   "direction": "long",
+   "score": 2.454,
+   "why": "Cybersecurity against IGV: +4.1% today (+1.5 sd), 5-day +6.7%, 20-day +8.7%, z +2.8, the 10 sessions before today 1.22x as volatile as the 50 before; a 20-day high",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) on the same setup"
+  },
+  {
+   "name": "Gas utilities",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.514,
+   "why": "Gas utilities against XLU: -1.2% today (-1.9 sd), 5-day -1.9%, 20-day -3.2%, z -2.4, the 10 sessions before today 1.30x as volatile as the 50 before; a 20-day low",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) on the same setup"
+  },
+  {
+   "name": "ATAT",
+   "kind": "stock",
+   "setup": "turn",
+   "direction": "short",
+   "score": 2.529,
+   "why": "was stretched up (RSI 74, +3.2 ATR from the 20-day) and turned: -1.5%, closed in the bottom quarter of the day",
+   "judged": "the night pass for 2026-11-30 judged it (pass) and it has moved -0.5 ATR since, under 1.5"
+  },
+  {
+   "name": "LIND",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "score": 2.844,
+   "why": "closed at 40.56, above the 52-week closing high 37.38, on 15.6x volume (+24.8%, +4.5 ATR); from a loose base: daily ranges of the 10 sessions before today 1.13x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "judged": "the morning pass for 2026-11-30 judged it (pass) and it has moved +0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "TME",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "score": 2.175,
+   "why": "closed at 10.26, above the 20-day high 10.23, on 2.8x volume (+1.6%, +0.4 ATR); from a loose base: daily ranges of the 10 sessions before today 1.67x the 50 before; 50-day below the 200-day and rising (trend mixed)",
+   "judged": "the morning pass for 2026-11-30 judged it (pass) and it has moved -0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "COLM",
+   "kind": "stock",
+   "setup": "turn",
+   "direction": "short",
+   "score": 2.528,
+   "why": "was stretched up (RSI 79, +3.2 ATR from the 20-day) and turned: -3.7%, closed in the bottom quarter of the day",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) and it has moved -0.5 ATR since, under 1.5"
+  },
+  {
+   "name": "VNT",
+   "kind": "stock",
+   "setup": "turn",
+   "direction": "short",
+   "score": 2.475,
+   "why": "was stretched up (RSI 78, +2.9 ATR from the 20-day) and turned: -1.4%, closed in the bottom quarter of the day",
+   "judged": "the morning pass for 2026-11-30 judged it (pass) and it has moved -0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "BHF",
+   "kind": "stock",
+   "setup": "breakdown",
+   "direction": "short",
+   "score": 2.271,
+   "why": "closed at 40.13, below the 52-week closing low 40.84, on 1.9x volume (-3.3%, -1.0 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.88x the 50 before; 50-day below the 200-day and falling (trend down)",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) and it has moved -0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "UUP",
+   "kind": "etf",
+   "setup": "stretched",
+   "direction": "short",
+   "score": 1.186,
+   "why": "stretched up: RSI 71, +3.3 ATR from the 20-day, no turn yet",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) and it has moved +0.7 ATR since, under 1.5"
+  },
+  {
+   "name": "SBS",
+   "kind": "stock",
+   "setup": "stretched",
+   "direction": "short",
+   "score": 1.175,
+   "why": "stretched up: RSI 62, +3.1 ATR from the 20-day, no turn yet",
+   "judged": "the midday pass for 2026-11-30 judged it (pass) and it has moved +0.3 ATR since, under 1.5"
+  }
+ ],
+ "earnings_ahead": [
+  {
+   "symbol": "CPRT",
+   "date": "2026-12-01",
+   "when": "before_open",
+   "sessions_away": 1,
+   "baskets": [
+    "Business data services"
+   ],
+   "usd_volume": 336867363
+  },
+  {
+   "symbol": "RBRK",
+   "date": "2026-11-30",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Cybersecurity"
+   ],
+   "usd_volume": 304793276
+  },
+  {
+   "symbol": "NIO",
+   "date": "2026-12-01",
+   "when": "before_open",
+   "sessions_away": 1,
+   "baskets": [
+    "China electric vehicles"
+   ],
+   "usd_volume": 144818088
+  },
+  {
+   "symbol": "NAT",
+   "date": "2026-11-30",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Oil tankers"
+   ],
+   "usd_volume": 26508238
+  },
+  {
+   "symbol": "MRVL",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [
+    "AI networking and optics"
+   ],
+   "usd_volume": 4450951420
+  },
+  {
+   "symbol": "CRDO",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [
+    "AI networking and optics"
+   ],
+   "usd_volume": 928206642
+  },
+  {
+   "symbol": "OKTA",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [
+    "Cybersecurity"
+   ],
+   "usd_volume": 603009332
+  },
+  {
+   "symbol": "MDB",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [
+    "AI software"
+   ],
+   "usd_volume": 377027841
+  },
+  {
+   "symbol": "NTAP",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [
+    "PC and server hardware"
+   ],
+   "usd_volume": 319284380
+  },
+  {
+   "symbol": "M",
+   "date": "2026-12-02",
+   "when": "before_open",
+   "sessions_away": 2,
+   "baskets": [
+    "Home improvement and specialty retail"
+   ],
+   "usd_volume": 133970077
+  },
+  {
+   "symbol": "TCOM",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [],
+   "usd_volume": 129377850
+  },
+  {
+   "symbol": "BNS",
+   "date": "2026-12-02",
+   "when": "before_open",
+   "sessions_away": 2,
+   "baskets": [
+    "Canadian big banks"
+   ],
+   "usd_volume": 82957619
+  },
+  {
+   "symbol": "BMO",
+   "date": "2026-12-02",
+   "when": "before_open",
+   "sessions_away": 2,
+   "baskets": [
+    "Canadian big banks"
+   ],
+   "usd_volume": 82711949
+  },
+  {
+   "symbol": "HQY",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [],
+   "usd_volume": 78490310
+  },
+  {
+   "symbol": "DCI",
+   "date": "2026-12-02",
+   "when": "before_open",
+   "sessions_away": 2,
+   "baskets": [
+    "Trucks and farm machinery"
+   ],
+   "usd_volume": 60350456
+  },
+  {
+   "symbol": "CBRL",
+   "date": "2026-12-02",
+   "when": "before_open",
+   "sessions_away": 2,
+   "baskets": [
+    "Casual and fast-casual restaurants"
+   ],
+   "usd_volume": 46037085
+  },
+  {
+   "symbol": "ASAN",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [
+    "Seat-based software"
+   ],
+   "usd_volume": 41643050
+  },
+  {
+   "symbol": "NCNO",
+   "date": "2026-12-01",
+   "when": "after_close",
+   "sessions_away": 2,
+   "baskets": [
+    "Mid and small-cap software"
+   ],
+   "usd_volume": 29555922
+  },
+  {
+   "symbol": "CRM",
+   "date": "2026-12-02",
+   "when": "after_close",
+   "sessions_away": 3,
+   "baskets": [
+    "Seat-based software"
+   ],
+   "usd_volume": 1469206254
+  },
+  {
+   "symbol": "SNOW",
+   "date": "2026-12-02",
+   "when": "after_close",
+   "sessions_away": 3,
+   "baskets": [
+    "AI software"
+   ],
+   "usd_volume": 1151187462
+  },
+  {
+   "symbol": "KR",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Grocery and warehouse retail"
+   ],
+   "usd_volume": 386070243
+  },
+  {
+   "symbol": "DG",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Discount stores"
+   ],
+   "usd_volume": 269948501
+  },
+  {
+   "symbol": "RY",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Canadian big banks"
+   ],
+   "usd_volume": 182717118
+  },
+  {
+   "symbol": "FIVE",
+   "date": "2026-12-02",
+   "when": "after_close",
+   "sessions_away": 3,
+   "baskets": [],
+   "usd_volume": 161314568
+  },
+  {
+   "symbol": "TD",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Canadian big banks"
+   ],
+   "usd_volume": 137460867
+  },
+  {
+   "symbol": "HRL",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [],
+   "usd_volume": 118929064
+  },
+  {
+   "symbol": "CM",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Canadian big banks"
+   ],
+   "usd_volume": 74151238
+  },
+  {
+   "symbol": "BF B",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Beer and spirits"
+   ],
+   "usd_volume": 68079203
+  },
+  {
+   "symbol": "PVH",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Apparel and footwear"
+   ],
+   "usd_volume": 66867220
+  },
+  {
+   "symbol": "SAIC",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Government IT and defense services"
+   ],
+   "usd_volume": 59552542
+  },
+  {
+   "symbol": "AI",
+   "date": "2026-12-02",
+   "when": "after_close",
+   "sessions_away": 3,
+   "baskets": [],
+   "usd_volume": 41224562
+  },
+  {
+   "symbol": "CSIQ",
+   "date": "2026-12-03",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Utility-scale solar"
+   ],
+   "usd_volume": 25304665
+  },
+  {
+   "symbol": "BLBD",
+   "date": "2026-12-02",
+   "when": "after_close",
+   "sessions_away": 3,
+   "baskets": [],
+   "usd_volume": 24270351
+  },
+  {
+   "symbol": "VEEV",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [],
+   "usd_volume": 389512466
+  },
+  {
+   "symbol": "PATH",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Mid and small-cap software"
+   ],
+   "usd_volume": 286775421
+  },
+  {
+   "symbol": "ULTA",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Home improvement and specialty retail"
+   ],
+   "usd_volume": 268913420
+  },
+  {
+   "symbol": "S",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Cybersecurity"
+   ],
+   "usd_volume": 244379597
+  },
+  {
+   "symbol": "DOCU",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Seat-based software"
+   ],
+   "usd_volume": 173676827
+  },
+  {
+   "symbol": "GWRE",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Design and analytics software"
+   ],
+   "usd_volume": 140731631
+  },
+  {
+   "symbol": "COO",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Dental and medical supplies"
+   ],
+   "usd_volume": 127444272
+  }
+ ],
+ "calendar_ahead": [],
+ "regime": [],
+ "edgar": {
+  "ok": true,
+  "at": "2026-12-01T01:31:00+00:00",
+  "window": [
+   "2026-11-28",
+   "2026-11-30"
+  ],
+  "matched_ciks": 1375,
+  "counts": {
+   "8k_material": 2,
+   "8k_earnings": 1,
+   "6k": 44,
+   "13d": 0,
+   "late": 0,
+   "form4_buys": 11
+  },
+  "truncated": []
+ },
+ "overnight": {
+  "checked": true,
+  "quoted": 67,
+  "dropped": []
+ },
+ "overnight_sweep": {
+  "swept": true,
+  "at": "2026-11-30T20:31:00-05:00",
+  "quoted": 1442,
+  "usable": 144,
+  "trading": 114,
+  "hedges": [
+   {
+    "symbol": "QQQ",
+    "spread": 0.00011,
+    "dollars": 12688971
+   },
+   {
+    "symbol": "SPY",
+    "spread": 0.00012,
+    "dollars": 7849211
+   },
+   {
+    "symbol": "SLV",
+    "spread": 0.00078,
+    "dollars": 4570440
+   },
+   {
+    "symbol": "IBIT",
+    "spread": 0.0006,
+    "dollars": 2454323
+   },
+   {
+    "symbol": "SOXX",
+    "spread": 0.00065,
+    "dollars": 2275520
+   },
+   {
+    "symbol": "TLT",
+    "spread": 0.00037,
+    "dollars": 2081557
+   },
+   {
+    "symbol": "GLD",
+    "spread": 0.00061,
+    "dollars": 1297836
+   },
+   {
+    "symbol": "SMH",
+    "spread": 0.00267,
+    "dollars": 673949
+   },
+   {
+    "symbol": "FXI",
+    "spread": 0.00253,
+    "dollars": 455941
+   },
+   {
+    "symbol": "IWM",
+    "spread": 0.00011,
+    "dollars": 292315
+   },
+   {
+    "symbol": "USO",
+    "spread": 0.00066,
+    "dollars": 189459
+   },
+   {
+    "symbol": "GDX",
+    "spread": 0.00362,
+    "dollars": 149517
+   },
+   {
+    "symbol": "DIA",
+    "spread": 0.00014,
+    "dollars": 105733
+   },
+   {
+    "symbol": "CIBR",
+    "spread": 0.00507,
+    "dollars": 103626
+   },
+   {
+    "symbol": "XOP",
+    "spread": 0.00424,
+    "dollars": 59783
+   },
+   {
+    "symbol": "XLY",
+    "spread": 0.0054,
+    "dollars": 42218
+   },
+   {
+    "symbol": "IEF",
+    "spread": 0.00318,
+    "dollars": 32401
+   }
+  ],
+  "spy_move": 0.00035,
+  "threshold_atr": 1.5,
+  "movers": [
+   "RBRK"
+  ],
+  "largest": [
+   {
+    "symbol": "RBRK",
+    "move": -0.15219,
+    "rel_atr": -2.22,
+    "volume": 4842.0,
+    "dollars": 478632,
+    "spread": 0.00434
+   },
+   {
+    "symbol": "SONY",
+    "move": -0.02643,
+    "rel_atr": -1.16,
+    "volume": 2519.0,
+    "dollars": 68340,
+    "spread": 0.00259
+   },
+   {
+    "symbol": "KB",
+    "move": 0.02868,
+    "rel_atr": 1.02,
+    "volume": 770.0,
+    "dollars": 87588,
+    "spread": 0.01554
+   },
+   {
+    "symbol": "IEF",
+    "move": -0.00486,
+    "rel_atr": -0.98,
+    "volume": 355.0,
+    "dollars": 32401,
+    "spread": 0.00318
+   },
+   {
+    "symbol": "JD",
+    "move": -0.02688,
+    "rel_atr": -0.87,
+    "volume": 11095.0,
+    "dollars": 287471,
+    "spread": 0.00425
+   },
+   {
+    "symbol": "TLT",
+    "move": -0.00705,
+    "rel_atr": -0.74,
+    "volume": 25730.0,
+    "dollars": 2081557,
+    "spread": 0.00037
+   },
+   {
+    "symbol": "TCOM",
+    "move": -0.01503,
+    "rel_atr": -0.61,
+    "volume": 4719.0,
+    "dollars": 191875,
+    "spread": 0.00443
+   },
+   {
+    "symbol": "EDU",
+    "move": -0.019,
+    "rel_atr": -0.6,
+    "volume": 1007.0,
+    "dollars": 51015,
+    "spread": 0.00548
+   },
+   {
+    "symbol": "HOOD",
+    "move": 0.03383,
+    "rel_atr": 0.47,
+    "volume": 4104.0,
+    "dollars": 294339,
+    "spread": 0.00433
+   },
+   {
+    "symbol": "CRWD",
+    "move": -0.02736,
+    "rel_atr": -0.43,
+    "volume": 1417.0,
+    "dollars": 325202,
+    "spread": 0.01053
+   },
+   {
+    "symbol": "MUFG",
+    "move": 0.0117,
+    "rel_atr": 0.42,
+    "volume": 24005.0,
+    "dollars": 487542,
+    "spread": 0.00344
+   },
+   {
+    "symbol": "LI",
+    "move": -0.01571,
+    "rel_atr": -0.41,
+    "volume": 8842.0,
+    "dollars": 106900,
+    "spread": 0.00409
+   },
+   {
+    "symbol": "IBIT",
+    "move": 0.01914,
+    "rel_atr": 0.4,
+    "volume": 73176.0,
+    "dollars": 2454323,
+    "spread": 0.0006
+   },
+   {
+    "symbol": "PANW",
+    "move": -0.02196,
+    "rel_atr": -0.4,
+    "volume": 1265.0,
+    "dollars": 499042,
+    "spread": 0.00714
+   },
+   {
+    "symbol": "BE",
+    "move": 0.0448,
+    "rel_atr": 0.4,
+    "volume": 56865.0,
+    "dollars": 11424747,
+    "spread": 0.00139
+   },
+   {
+    "symbol": "GLD",
+    "move": -0.00846,
+    "rel_atr": -0.36,
+    "volume": 3940.0,
+    "dollars": 1297836,
+    "spread": 0.00061
+   },
+   {
+    "symbol": "SKHY",
+    "move": 0.03185,
+    "rel_atr": 0.36,
+    "volume": 55015.0,
+    "dollars": 7216868,
+    "spread": 0.00182
+   },
+   {
+    "symbol": "MSTR",
+    "move": 0.03551,
+    "rel_atr": 0.33,
+    "volume": 18682.0,
+    "dollars": 1537529,
+    "spread": 0.00182
+   },
+   {
+    "symbol": "NET",
+    "move": -0.01944,
+    "rel_atr": -0.29,
+    "volume": 709.0,
+    "dollars": 229000,
+    "spread": 0.01967
+   },
+   {
+    "symbol": "ASX",
+    "move": 0.0263,
+    "rel_atr": 0.29,
+    "volume": 32363.0,
+    "dollars": 1103902,
+    "spread": 0.00966
+   },
+   {
+    "symbol": "PURR",
+    "move": 0.02972,
+    "rel_atr": 0.28,
+    "volume": 7995.0,
+    "dollars": 63960,
+    "spread": 0.01506
+   },
+   {
+    "symbol": "UMC",
+    "move": 0.02138,
+    "rel_atr": 0.27,
+    "volume": 56258.0,
+    "dollars": 789300,
+    "spread": 0.00922
+   },
+   {
+    "symbol": "COIN",
+    "move": 0.02204,
+    "rel_atr": 0.27,
+    "volume": 2645.0,
+    "dollars": 280899,
+    "spread": 0.00301
+   },
+   {
+    "symbol": "NKE",
+    "move": -0.01075,
+    "rel_atr": -0.26,
+    "volume": 3913.0,
+    "dollars": 140594,
+    "spread": 0.00613
+   },
+   {
+    "symbol": "FXI",
+    "move": -0.00378,
+    "rel_atr": -0.26,
+    "volume": 14383.0,
+    "dollars": 455941,
+    "spread": 0.00253
+   }
+  ]
+ },
+ "session": "2026-12-01",
+ "slot": "night",
+ "live": true,
+ "phase": "post",
+ "prices_at": "2026-11-30T20:00:00-05:00",
+ "session_minutes": null,
+ "priced": 1442
+}
