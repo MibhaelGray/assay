@@ -465,7 +465,7 @@
   <section class="fr-view" id="portfolio" data-view="portfolio" hidden>
     <div class="fr-viewhead"><h2>Portfolio</h2>
       <p data-draw="pf-asof" data-source="mkt_paper_account">—</p></div>
-    <div class="fr-band fr-pfstrip" aria-label="Summary" data-draw="pf-summary" data-source="mkt_portfolio_accounts mkt_portfolio_pos"></div>
+    <div class="fr-band fr-pfstrip" aria-label="Summary" data-draw="pf-summary" data-source="mkt_portfolio_accounts mkt_portfolio_pos mkt_paper_proposals"></div>
     <details class="fr-pfmore">
       <summary>Returns, money at work and pause levels</summary>
       <div class="fr-tablewrap" data-draw="pf-details" data-source="mkt_portfolio_accounts mkt_portfolio_book"></div>
@@ -1473,16 +1473,16 @@
       const tot = pfTotals(b, usingBars); const base = pfAt(tot, pts[0].ts + 60000);
       return { name: PF_BOOK[b], color: dash.colors[i + 1] || 'var(--fr-muted)', values: pts.map((p) => pfAt(tot, p.ts + 60000) - base) };
     });
-    // The as-planned book over the same time frame. It is known at each close only, so its line is drawn on the
-    // daily time frames; on the 15-minute ones the legend still gives its change.
+    // The as-planned book over the same time frame. It has one mark a day (each close, and today's at the page build), so
+    // on the 15-minute time frames its line holds each mark until the next one and shows today's move at the latest point.
     const plan = (pfData('mkt_paper_planned') || []).map((r) => ({ ts: Math.min(pfClose(r.date), Date.now()), total: r.pnl }));
     const planned = !plan.length ? null : { name: 'As planned, before costs', color: dash.colors[2] || 'var(--fr-muted)',
       values: pts.map((p) => pfAt(plan, p.ts + 60000) - pfAt(plan, pts[0].ts + 60000)) };
-    const lines = planned && !usingBars ? [...extra, planned] : extra;
+    const lines = planned ? [...extra, planned] : extra;
     legend.hidden = !split && !planned;
     if (split || planned) {
       const real = { name: split ? 'Both books' : `${PF_BOOK[key]}, real`, color: dash.colors[0], v: change };
-      const rest = [...extra, ...(planned ? [{ ...planned, name: usingBars ? `${planned.name} (line on 1M and longer)` : planned.name }] : [])];
+      const rest = [...extra, ...(planned ? [{ ...planned, name: usingBars ? `${planned.name} (one mark a day, so today's move shows at the latest point)` : planned.name }] : [])];
       legend.replaceChildren(...[real, ...rest.map((s) => ({ ...s, v: s.values[s.values.length - 1] }))].map((s) => {
         const li = h('li'); const sw = h('span', 'fr-swatch'); sw.style.background = s.color;
         li.append(sw, h('span', null, `${s.name} ${fmtPnl(s.v)}`)); return li;
@@ -1530,12 +1530,22 @@
     const pos = pfRows('mkt_portfolio_pos');
     const unreal = one ? one.open : d3.sum(a.books, (b) => b.open); const real = one ? one.realized : d3.sum(a.books, (b) => b.realized);
     const longs = d3.sum(pos.filter((r) => r.side === 'long'), (r) => r.value); const shorts = -d3.sum(pos.filter((r) => r.side === 'short'), (r) => r.value);
+    // The swing book as if every take had entered when the rules said it should and run its own plan (learn.as_planned).
+    const props = pfData('mkt_paper_proposals') || [];
+    const plan = props.filter((r) => r.as_planned && r.as_planned_usd != null);
+    const planCell = !plan.length || (one && one.book !== 'swing') || a.shadow ? null : (() => {
+      const usd = d3.sum(plan, (r) => r.as_planned_usd); const out = props.filter((r) => r.as_planned === false).length;
+      const c = cell('div', 'As planned', fmtPnl(usd), tone(usd), `${plan.length} takes · before costs`, `Real minus planned ${fmtPnl(scope.pnl - usd)}`);
+      c.title = `Every swing take that filled or that only a gateway fault kept out, at the size the order job gave it, from its planned entry to its plan's stop or time limit, before costs.${out ? ` ${out} take${out === 1 ? '' : 's'} a spread limit, the chase limit or a cap kept out ${out === 1 ? 'is' : 'are'} left out.` : ''}`;
+      return c;
+    })();
     el.replaceChildren(
       a.shadow ? cell('div', 'Shadow book', pfUsd(a.capital + a.pnl), '', `Not traded · ${fmtUsd(a.capital)} planned`, a.waiting ? `${a.waiting} take${a.waiting === 1 ? '' : 's'} waiting for the open` : null)
         : one ? cell('div', 'Book value', pfUsd(one.value), '', `${fmtUsd(one.capital)} capital`, `Paper account ${pfUsd(a.net_liquidation)}${a.pulled_at ? `, IBKR ${whenEt(a.pulled_at)}` : ''}`, one.paused ? chip('Paused', 'is-bad') : null)
         : cell('div', 'Paper account', pfUsd(a.net_liquidation), '', a.pulled_at ? `IBKR, ${whenEt(a.pulled_at)}` : 'Not synced yet'),
       cell('div', 'Profit', fmtPnl(scope.pnl), tone(scope.pnl),
         one ? `${PF_BOOK[one.book]} book · ${pfPct(one.return_pct)} on its ${fmtUsd(one.capital)}` : `Both books · ${pfPct(a.account_pct)} of the account`, since ? `Since ${day(since, '%b %-d')}` : null),
+      ...(planCell ? [planCell] : []),
       cell('div', 'Unrealized', fmtPnl(unreal), tone(unreal), `${pos.length} open position${pos.length === 1 ? '' : 's'}`, 'Before commissions'),
       cell('div', 'Realized', fmtPnl(real), tone(real), 'Closed trades', 'Before commissions'),
       cell('div', today, fmtPnl(scope.day_pnl), tone(scope.day_pnl), 'Since the last close'),
