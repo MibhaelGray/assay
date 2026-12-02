@@ -668,9 +668,11 @@ def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int) -> dic
         "--effort", effort,
         "--output-format", "json",
         "--tools", "",
+        "--strict-mcp-config",
         "--setting-sources", "",
         "--disable-slash-commands",
         "--no-session-persistence",
+        "--max-turns", "1",
         "--permission-mode", "dontAsk",
         "--system-prompt", _SYSTEM_PROMPT,
     ]
@@ -693,6 +695,8 @@ def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int) -> dic
                 last_err = err_msg
                 continue
             raise RuntimeError(err_msg)
+        if int(reply.get("num_turns") or 1) > 1:
+            raise RuntimeError(f"hermetic replay violation: claude executed {reply.get('num_turns')} turns (tools must be disabled)")
         usage = reply.get("usage") or {}
         return {
             "text": reply.get("result") or "",
