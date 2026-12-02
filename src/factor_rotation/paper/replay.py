@@ -42,8 +42,8 @@ log = logging.getLogger(__name__)
 
 ROOT = Path("data/replays")
 OUTCOME_CACHE_FILE = "_outcome_cache.json"
-DEFAULT_MODEL = passes.MODEL
-DEFAULT_EFFORT = passes.EFFORT
+DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_EFFORT = "medium"
 DEFAULT_WORKERS = 12
 FAST_WORKERS = 19
 DEFAULT_TIMEOUT = 15 * 60
@@ -566,31 +566,46 @@ def _normalize_raw_item(raw: dict, cands: dict, *, compact: bool = False, auto_r
                 "why_not": str(pc.get("why_not") or why).strip() or why,
             }
             if compact:
-                for k in ("reasoning", "wrong_if", "hedge_why", "plan", "through_earnings"):
+                for k in ("reasoning", "wrong_if", "hedge", "hedge_why", "plan", "through_earnings"):
                     item.pop(k, None)
     elif dec == "take" and auto_repair:
         nm = item.get("candidate")
-        if nm in cands and isinstance(item.get("plan"), dict):
-            plan = dict(item["plan"])
-            if "horizon_days" in plan and plan["horizon_days"] is not None:
-                try:
-                    plan["horizon_days"] = max(1, min(10, int(round(float(plan["horizon_days"])))))
-                except (TypeError, ValueError):
-                    pass
-            if isinstance(plan.get("stop"), dict) and plan["stop"].get("spread_pct") is not None:
-                try:
-                    sp = float(plan["stop"]["spread_pct"])
-                    if sp > 0:
-                        sp = -sp
-                    c = cands[nm][1]
-                    nums = c.get("numbers") or {}
-                    dm = nums.get("atr_pct") if c.get("kind") in ("stock", "etf") else nums.get("sd_20d")
-                    cap = rules.max_stop_pct(dm)
-                    sp = max(-float(cap), min(-1.0, round(sp, 2)))
-                    plan["stop"] = {**plan["stop"], "spread_pct": sp}
-                except (TypeError, ValueError):
-                    pass
-            item["plan"] = plan
+        if nm in cands:
+            c = cands[nm][1]
+            if "hedge" in item:
+                hv = item["hedge"]
+                if isinstance(hv, str) and hv.strip().lower() in ("", "none", "null", "outright"):
+                    item["hedge"] = None
+                if c.get("kind") in ("basket", "factor") and not item["hedge"]:
+                    item.pop("hedge", None)
+            if isinstance(item.get("plan"), dict):
+                plan = dict(item["plan"])
+                if "horizon_days" in plan and plan["horizon_days"] is not None:
+                    try:
+                        plan["horizon_days"] = max(1, min(10, int(round(float(plan["horizon_days"])))))
+                    except (TypeError, ValueError):
+                        pass
+                if isinstance(plan.get("stop"), dict) and plan["stop"].get("spread_pct") is not None:
+                    try:
+                        sp = float(plan["stop"]["spread_pct"])
+                        if sp > 0:
+                            sp = -sp
+                        nums = c.get("numbers") or {}
+                        dm = nums.get("atr_pct") if c.get("kind") in ("stock", "etf") else nums.get("sd_20d")
+                        cap = rules.max_stop_pct(dm)
+                        sp = max(-float(cap), min(-1.0, round(sp, 2)))
+                        plan["stop"] = {**plan["stop"], "spread_pct": sp}
+                    except (TypeError, ValueError):
+                        pass
+                item["plan"] = plan
+                nxt = c.get("next_earnings")
+                if isinstance(nxt, dict) and nxt.get("sessions_away") is not None and not item.get("through_earnings"):
+                    try:
+                        hor = int(plan.get("horizon_days") or 0)
+                        if hor > 0 and int(nxt["sessions_away"]) <= hor:
+                            item["through_earnings"] = "replay: auto-noted (horizon spans earnings)"
+                    except (TypeError, ValueError):
+                        pass
     return item
 
 
@@ -602,6 +617,8 @@ def _validate_draft(raw_draft: dict, session_str: str, slot: str, screen: dict, 
     raws = raw_draft.get("proposals")
     if not isinstance(raws, list) or not raws:
         raise ValueError("draft must contain a non-empty 'proposals' list")
+    if auto_repair:
+        raws = [r for r in raws if isinstance(r, dict) and r.get("candidate") in cands]
     cleaned = [_normalize_raw_item(r, cands, compact=compact, auto_repair=auto_repair) for r in raws]
     if auto_repair:
         # Preserve model's within-tier ordering while preventing trivial rank ties/gaps or monotonicity rejections.

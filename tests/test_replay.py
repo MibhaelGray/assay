@@ -344,6 +344,9 @@ class ReplayTests(unittest.TestCase):
             sc2 = replay.score_experiment("sw_cal", compare="sw_v6", root=self.rdir, today=date(2026, 12, 2))
         self.assertEqual(sc1["overall"], sc2["overall"])
 
+        # Verify default replay model is Sonnet 5.5 (never accidentally burns live Fable quota)
+        self.assertEqual(replay.DEFAULT_MODEL, "claude-sonnet-5-5")
+
         # Verify structured registry & leaderboard artifacts
         reg = replay.build_registry(baseline="sw_v6", split="2026-11-17", min_passes=1, root=self.rdir, today=date(2026, 12, 2))
         self.assertEqual(len(reg["experiments"]), 2)
