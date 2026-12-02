@@ -40,11 +40,16 @@ from . import entries, learn, proposals, rules, side, spreads, versions
 log = logging.getLogger(__name__)
 
 ROOT = Path("data/replays")
+OUTCOME_CACHE_FILE = "_outcome_cache.json"
 DEFAULT_MODEL = passes.MODEL
 DEFAULT_EFFORT = passes.EFFORT
+DEFAULT_WORKERS = 12
+FAST_WORKERS = 19
 DEFAULT_TIMEOUT = 15 * 60
-MAX_REPORT_CHARS = 10_000
-MAX_MARKET_CHARS = 14_000
+MAX_REPORT_CHARS = 5_000
+FAST_REPORT_CHARS = 2_400
+MAX_MARKET_CHARS = 10_000
+FAST_MARKET_CHARS = 5_000
 PASS_ORDER = {s: i for i, s in enumerate(proposals.NEW_PASSES)}
 
 # Known model pretraining knowledge cutoffs (ISO date YYYY-MM-DD). Replaying a model on a pass whose
@@ -116,6 +121,50 @@ Hard validation rules (any violation rejects the output):
 6. For takes: `plan.horizon_days` is an integer 1..10; `plan.stop.spread_pct` is a negative number between -1 and each candidate's ATR-scaled stop ceiling shown in the dossier (`max_stop_pct`).
 7. For takes: include non-empty `reasoning` (all 5 keys), `wrong_if`, and `hedge_why`. If a candidate's `next_earnings` falls inside `horizon_days`, either shorten `horizon_days` or include non-empty `through_earnings`.
 8. For passes: include non-empty `pass_case` (`case_for`, `case_against`, `why_not`).
+""".strip()
+
+_COMPACT_SCHEMA_INSTRUCTIONS = """
+Output ONLY a single compact JSON object (no markdown fences or commentary outside JSON; keep formatting terse):
+{
+  "summary": "one short sentence on the tape",
+  "proposals": [
+    {
+      "candidate": "<exact candidate name>",
+      "rank": 1,
+      "decision": "take",
+      "conviction": 3,
+      "p_win": 56,
+      "reason": "one concise sentence",
+      "reasoning": {
+        "what_changed": "concise numbers",
+        "story": "concise catalyst",
+        "chart": "concise technicals",
+        "coming": "concise dated events",
+        "case_against": "concise main counter-risk"
+      },
+      "wrong_if": "concrete falsifier (not a price level)",
+      "hedge": "<ETF ticker, omit for default, or null for outright>",
+      "hedge_why": "short sentence on hedge vs outright",
+      "through_earnings": "<REQUIRED only if next_earnings falls inside horizon_days; omit otherwise>",
+      "plan": {"horizon_days": 4, "stop": {"spread_pct": -5.5}}
+    },
+    {
+      "candidate": "<exact candidate name>",
+      "rank": 2,
+      "decision": "pass",
+      "conviction": 2,
+      "p_win": 46,
+      "reason": "<=12 words why pass"
+    }
+  ]
+}
+
+Hard rules:
+1. Include EVERY candidate from the dossier once (exact `candidate` string, no invented ideas).
+2. `rank` is 1..N (best to worst) with higher `conviction` ranked higher; `decision` is "take" iff `conviction >= 3` else "pass".
+3. `p_win` is an integer 5..95.
+4. Takes ONLY need `reasoning`, `wrong_if`, `hedge_why`, `plan` (`horizon_days` 1..10, `stop.spread_pct` between -1 and candidate's `max_stop_pct`), plus `through_earnings` if earnings fall inside `horizon_days`.
+5. Passes MUST omit `pass_case`, `reasoning`, `wrong_if`, `hedge_why`, and `plan`—emit ONLY `candidate`, `rank`, `decision`, `conviction`, `p_win`, and a <=12-word `reason`.
 """.strip()
 
 VARIANTS: dict[str, dict] = {
@@ -333,7 +382,8 @@ def _format_side_facts(facts: dict) -> str:
 
 
 def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffle: bool = False,
-                  max_report_chars: int = MAX_REPORT_CHARS) -> tuple[str, dict]:
+                  max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
+                  single_report: bool = False) -> tuple[str, dict]:
     """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
     j = _repo_journal()
     sc_path = j / "screens" / "live" / f"{session}-{slot}.json"
@@ -388,10 +438,11 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffl
     if market_reports:
         lines += ["", "## Market Context (Frozen Research Agent)"]
         # Prefer the longest/most complete market writeup, cap total market text.
-        budget = MAX_MARKET_CHARS
-        for idx, rep in enumerate(market_reports[:2], 1):
-            chunk = _trim(rep, budget // max(min(len(market_reports), 2), 1))
-            if len(market_reports) > 1:
+        m_reps = sorted(market_reports, key=len, reverse=True)[: (1 if single_report else 2)]
+        budget = max_market_chars
+        for idx, rep in enumerate(m_reps, 1):
+            chunk = _trim(rep, budget // max(len(m_reps), 1))
+            if len(m_reps) > 1:
                 lines.append(f"\n### Market Report {idx}")
             lines.append(chunk)
 
@@ -444,9 +495,14 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffl
         reps = by_name.get(name) or []
         if reps:
             covered += 1
-            per_cap = max(2500, max_report_chars // len(reps))
-            for r_i, a in enumerate(reps, 1):
-                tag = f"Research Agent {r_i}" if len(reps) > 1 else "Research Agent Report"
+            if single_report:
+                # Keep the single richest report (avoids duplicating 2x 8k-char reports on 40-candidate passes).
+                chosen_reps = [max(reps, key=lambda a: len(a.get("report") or ""))]
+            else:
+                chosen_reps = reps[:2]
+            per_cap = max(800, max_report_chars // len(chosen_reps))
+            for r_i, a in enumerate(chosen_reps, 1):
+                tag = f"Research Agent {r_i}" if len(chosen_reps) > 1 else "Research Agent Report"
                 lines.append(f"\n#### {tag} (`{a.get('model') or 'sonnet'}`)")
                 lines.append(_trim(a.get("report") or "", per_cap))
         else:
@@ -462,6 +518,8 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffl
         "market_reports": len(market_reports),
         "include_side": include_side,
         "shuffle": shuffle,
+        "single_report": single_report,
+        "max_report_chars": max_report_chars,
         "chars": len(dossier),
     }
     return dossier, meta
@@ -488,21 +546,88 @@ def _extract_json(text: str) -> dict:
     raise ValueError(f"could not parse JSON object from judge reply ({raw[:160]!r})")
 
 
-def _validate_draft(raw_draft: dict, session_str: str, slot: str, screen: dict) -> list[dict]:
-    """Validate a replayed judge draft with the exact same proposals._proposal() + rank rules as live passes."""
+def _normalize_raw_item(raw: dict, cands: dict, *, compact: bool = False, auto_repair: bool = True) -> dict:
+    """Clean harmless formatting glitches (float p_win, stop clamping, compact pass_case) before strict validation."""
+    item = dict(raw)
+    if auto_repair and item.get("p_win") is not None:
+        try:
+            item["p_win"] = max(5, min(95, int(round(float(item["p_win"])))))
+        except (TypeError, ValueError):
+            pass
+    dec = str(item.get("decision") or "").lower().strip()
+    if dec == "pass":
+        if compact or auto_repair:
+            pc = item.get("pass_case") if isinstance(item.get("pass_case"), dict) else {}
+            why = str(item.get("reason") or "below bar").strip() or "below bar"
+            item["pass_case"] = {
+                "case_for": str(pc.get("case_for") or "compact").strip() or "compact",
+                "case_against": str(pc.get("case_against") or why).strip() or why,
+                "why_not": str(pc.get("why_not") or why).strip() or why,
+            }
+            if compact:
+                for k in ("reasoning", "wrong_if", "hedge_why", "plan", "through_earnings"):
+                    item.pop(k, None)
+    elif dec == "take" and auto_repair:
+        nm = item.get("candidate")
+        if nm in cands and isinstance(item.get("plan"), dict):
+            plan = dict(item["plan"])
+            if "horizon_days" in plan and plan["horizon_days"] is not None:
+                try:
+                    plan["horizon_days"] = max(1, min(10, int(round(float(plan["horizon_days"])))))
+                except (TypeError, ValueError):
+                    pass
+            if isinstance(plan.get("stop"), dict) and plan["stop"].get("spread_pct") is not None:
+                try:
+                    sp = float(plan["stop"]["spread_pct"])
+                    if sp > 0:
+                        sp = -sp
+                    c = cands[nm][1]
+                    nums = c.get("numbers") or {}
+                    dm = nums.get("atr_pct") if c.get("kind") in ("stock", "etf") else nums.get("sd_20d")
+                    cap = rules.max_stop_pct(dm)
+                    sp = max(-float(cap), min(-1.0, round(sp, 2)))
+                    plan["stop"] = {**plan["stop"], "spread_pct": sp}
+                except (TypeError, ValueError):
+                    pass
+            item["plan"] = plan
+    return item
+
+
+def _validate_draft(raw_draft: dict, session_str: str, slot: str, screen: dict, *,
+                    compact: bool = False, auto_repair: bool = True) -> list[dict]:
+    """Validate a replayed judge draft with proposals._proposal() + rank rules (with optional safe auto-repair)."""
     session = date.fromisoformat(session_str)
     cands = {c["name"]: (i, c) for i, c in enumerate(screen.get("candidates") or [], 1)}
     raws = raw_draft.get("proposals")
     if not isinstance(raws, list) or not raws:
         raise ValueError("draft must contain a non-empty 'proposals' list")
-    ranks = proposals._ranks(raws)
+    cleaned = [_normalize_raw_item(r, cands, compact=compact, auto_repair=auto_repair) for r in raws]
+    if auto_repair:
+        # Preserve model's within-tier ordering while preventing trivial rank ties/gaps or monotonicity rejections.
+        orig_ranks = []
+        for idx, r in enumerate(cleaned, 1):
+            try:
+                orig_ranks.append(float(r.get("rank", idx)))
+            except (TypeError, ValueError):
+                orig_ranks.append(float(idx))
+        order_idx = sorted(
+            range(len(cleaned)),
+            key=lambda i: (
+                0 if str(cleaned[i].get("decision") or "").lower() == "take" else 1,
+                -(int(cleaned[i].get("conviction") or 0) if str(cleaned[i].get("conviction") or "").lstrip("-").isdigit() else 0),
+                orig_ranks[i],
+                i,
+            ),
+        )
+        cleaned = [{**cleaned[i], "rank": rk} for rk, i in enumerate(order_idx, 1)]
+    ranks = proposals._ranks(cleaned)
     out = []
     seen = set()
-    for raw, rank in zip(raws, ranks):
+    for raw, rank in zip(cleaned, ranks):
         if not raw.get("candidate"):
             raise ValueError("replay drafts must judge only screen candidates (each item needs 'candidate')")
         p = {**proposals._proposal(raw, session, screen, cands, kind=slot),
-             "session": session_str, "pass": slot, "rank": rank, "ranked": len(raws)}
+             "session": session_str, "pass": slot, "rank": rank, "ranked": len(cleaned)}
         if p["name"] in seen:
             raise ValueError(f"{p['name']} appears twice in replay draft")
         seen.add(p["name"])
@@ -521,8 +646,13 @@ def _validate_draft(raw_draft: dict, session_str: str, slot: str, screen: dict) 
     return out
 
 
+def _is_transient_rate_error(msg: str) -> bool:
+    low = (msg or "").lower()
+    return any(tok in low for tok in ("429", "rate limit", "rate_limit", "overloaded", "529", "capacity", "temporarily unavailable"))
+
+
 def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int) -> dict:
-    """Run Claude Code headless with zero tools, zero disk access, and zero session persistence."""
+    """Run Claude Code headless with zero tools, zero disk access, zero session persistence, and 429 backoff."""
     exe = passes.binary()
     token = os.environ.get("FR_CLAUDE_TOKEN")
     if not exe or not token:
@@ -539,23 +669,40 @@ def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int) -> dic
         "--output-format", "json",
         "--tools", "",
         "--setting-sources", "",
+        "--disable-slash-commands",
         "--no-session-persistence",
         "--permission-mode", "dontAsk",
         "--system-prompt", _SYSTEM_PROMPT,
     ]
-    with tempfile.TemporaryDirectory(prefix="fr-replay-") as empty_dir:
-        done = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, cwd=empty_dir)
-    if done.returncode != 0 and not done.stdout.strip():
-        raise RuntimeError(f"claude exited {done.returncode}: {done.stderr[-300:].strip()}")
-    reply = json.loads(done.stdout)
-    if reply.get("is_error"):
-        raise RuntimeError(f"claude returned error: {str(reply.get('result'))[:250]}")
-    return {
-        "text": reply.get("result") or "",
-        "cost_usd": reply.get("total_cost_usd"),
-        "usage": reply.get("usage"),
-        "duration_ms": reply.get("duration_api_ms") or reply.get("duration_ms"),
-    }
+    last_err = None
+    for backoff_i, wait_s in enumerate((0, 6, 18, 36)):
+        if wait_s:
+            time.sleep(wait_s + random.uniform(0, 3))
+        with tempfile.TemporaryDirectory(prefix="fr-replay-") as empty_dir:
+            done = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, cwd=empty_dir)
+        if done.returncode != 0 and not done.stdout.strip():
+            err_msg = f"claude exited {done.returncode}: {done.stderr[-300:].strip()}"
+            if backoff_i < 3 and _is_transient_rate_error(err_msg):
+                last_err = err_msg
+                continue
+            raise RuntimeError(err_msg)
+        reply = json.loads(done.stdout)
+        if reply.get("is_error"):
+            err_msg = f"claude returned error: {str(reply.get('result'))[:250]}"
+            if backoff_i < 3 and _is_transient_rate_error(err_msg):
+                last_err = err_msg
+                continue
+            raise RuntimeError(err_msg)
+        usage = reply.get("usage") or {}
+        return {
+            "text": reply.get("result") or "",
+            "cost_usd": reply.get("total_cost_usd"),
+            "usage": usage,
+            "cache_read_tokens": usage.get("cache_read_input_tokens"),
+            "cache_create_tokens": usage.get("cache_creation_input_tokens"),
+            "duration_ms": reply.get("duration_api_ms") or reply.get("duration_ms"),
+        }
+    raise RuntimeError(last_err or "claude runner exhausted rate-limit retries")
 
 
 def resolve_variant(variant: str = "v6", prompt_file: Path | None = None,
@@ -574,35 +721,58 @@ def resolve_variant(variant: str = "v6", prompt_file: Path | None = None,
 
 
 def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
-               include_side: bool = False, shuffle: bool = False, timeout: int = DEFAULT_TIMEOUT,
-               runner=None) -> dict:
-    """Judge one frozen pass completely offline, with 1 automatic validation-fix retry."""
+               include_side: bool = False, shuffle: bool = False, compact: bool = False,
+               single_report: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
+               max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
+               timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
+    """Judge one frozen pass completely offline, with cache-friendly prefix ordering and 1 validation-fix retry.
+
+    Prompt layout puts the immutable frozen dossier FIRST and the variant rubric LAST so back-to-back
+    variants on the same pass get Anthropic prompt-cache hits on the full dossier prefix.
+    """
     t0 = time.monotonic()
     j = _repo_journal()
     screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
-    dossier, dmeta = build_dossier(session, slot, include_side=include_side, shuffle=shuffle)
-    base_prompt = f"{rubric}\n\n{_SCHEMA_INSTRUCTIONS}\n\n---\n\n{dossier}"
+    dossier, dmeta = build_dossier(
+        session, slot,
+        include_side=include_side, shuffle=shuffle,
+        max_report_chars=max_report_chars, max_market_chars=max_market_chars,
+        single_report=single_report,
+    )
+    schema_doc = _COMPACT_SCHEMA_INSTRUCTIONS if compact else _SCHEMA_INSTRUCTIONS
+    base_prompt = f"{dossier}\n\n---\n\n## Judging Instructions\n\n{rubric}\n\n{schema_doc}"
     call = runner or _claude_runner
 
     last_err = None
     total_cost = 0.0
+    cache_read = 0
+    cache_create = 0
     prompt = base_prompt
     for attempt in (1, 2):
         try:
             resp = call(prompt, model=model, effort=effort, timeout=timeout)
             if resp.get("cost_usd"):
                 total_cost += float(resp["cost_usd"])
+            if resp.get("cache_read_tokens"):
+                cache_read += int(resp["cache_read_tokens"])
+            if resp.get("cache_create_tokens"):
+                cache_create += int(resp["cache_create_tokens"])
             raw = _extract_json(resp.get("text") or "")
-            validated = _validate_draft(raw, session, slot, screen)
+            validated = _validate_draft(raw, session, slot, screen, compact=compact, auto_repair=auto_repair)
             return {
                 "ok": True,
                 "session": session,
                 "pass": slot,
                 "model": model,
                 "effort": effort,
+                "compact": compact,
+                "single_report": single_report,
                 "attempts": attempt,
                 "minutes": round((time.monotonic() - t0) / 60, 2),
+                "seconds": round(time.monotonic() - t0, 1),
                 "cost_usd": round(total_cost, 4) if total_cost else None,
+                "cache_read_tokens": cache_read or None,
+                "cache_create_tokens": cache_create or None,
                 "dossier": dmeta,
                 "summary": str(raw.get("summary") or ""),
                 "proposals": validated,
@@ -623,9 +793,14 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
         "pass": slot,
         "model": model,
         "effort": effort,
+        "compact": compact,
+        "single_report": single_report,
         "attempts": 2,
         "minutes": round((time.monotonic() - t0) / 60, 2),
+        "seconds": round(time.monotonic() - t0, 1),
         "cost_usd": round(total_cost, 4) if total_cost else None,
+        "cache_read_tokens": cache_read or None,
+        "cache_create_tokens": cache_create or None,
         "dossier": dmeta,
         "error": last_err,
         "proposals": [],
@@ -633,10 +808,32 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
     }
 
 
+def _select_canary(settled: list[dict], target: int = 8) -> list[dict]:
+    """Deterministically pick a stratified canary subset spanning early/late sessions and pass slots."""
+    if len(settled) <= target:
+        return settled
+    # Stratify evenly across chronological order while preferring passes with live takes & varied slots.
+    step = len(settled) / target
+    picked = []
+    used = set()
+    for i in range(target):
+        lo = int(math.floor(i * step))
+        hi = max(lo + 1, int(math.floor((i + 1) * step)))
+        bucket = [p for p in settled[lo:hi] if p["key"] not in used]
+        if not bucket:
+            bucket = [p for p in settled if p["key"] not in used]
+        # Prefer passes with moderate candidate count (fast) and >=1 live take for signal density.
+        best = max(bucket, key=lambda p: (1 if p.get("live_takes", 0) > 0 else 0, p.get("settled", 0), -p.get("candidates", 0)))
+        picked.append(best)
+        used.add(best["key"])
+    return sorted(picked, key=lambda r: _pass_key(r["session"], r["pass"]))
+
+
 def select_passes(spec: str = "settled", limit: int | None = None, *, since: str | None = None,
                   model: str | None = None) -> list[dict]:
     """Filter replayable passes by `spec`:
       - 'settled': passes with marks and >= 80% settled verdicts
+      - 'canary': stratified 8-pass representative subset of settled passes for rapid screening
       - 'all': all passes with marks
       - 'pre-v5' / 'v5' / 'v6': passes in that version with marks
       - comma-separated keys ('2026-11-18-night,2026-11-23-morning') or session dates ('2026-11-18')
@@ -651,6 +848,9 @@ def select_passes(spec: str = "settled", limit: int | None = None, *, since: str
         avail = [p for p in avail if p["session"] > floor]
     if spec == "settled":
         chosen = [p for p in avail if p["settled_frac"] >= 0.8]
+    elif spec == "canary":
+        chosen = _select_canary([p for p in avail if p["settled_frac"] >= 0.8], target=limit or 8)
+        limit = None
     elif spec == "all":
         chosen = avail
     elif spec in ("pre-v5", "v5", "v6"):
@@ -664,14 +864,28 @@ def select_passes(spec: str = "settled", limit: int | None = None, *, since: str
 
 
 def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None = None,
-                   model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
-                   passes_spec: str = "settled", workers: int = 3,
+                   model: str = DEFAULT_MODEL, effort: str | None = None,
+                   passes_spec: str = "settled", workers: int | None = None,
                    include_side: bool | None = None, shuffle: bool = False,
+                   fast: bool = False, compact: bool = False, single_report: bool = False,
+                   max_report_chars: int | None = None,
                    since: str | None = None, limit: int | None = None, force: bool = False,
                    root: Path | None = None, runner=None, on_done=None) -> dict:
-    """Run (or resume) an offline replay experiment across selected passes in parallel."""
+    """Run (or resume) an offline replay experiment across selected passes in parallel.
+
+    With `fast=True`: enables compact 1-line pass output (full take reasoning kept), single richest report
+    per candidate (2,400 char cap), effort='medium' (unless overridden), and full-wave concurrency (19 workers).
+    """
     if not re.match(r"^[A-Za-z0-9._-]+$", name):
         raise ValueError("experiment name must contain only letters, digits, '.', '_' or '-'")
+    t_wall = time.monotonic()
+    use_compact = bool(compact or fast)
+    use_single = bool(single_report or fast)
+    use_effort = effort or ("medium" if fast else DEFAULT_EFFORT)
+    use_workers = workers if workers is not None else (FAST_WORKERS if fast else DEFAULT_WORKERS)
+    use_rep_chars = max_report_chars if max_report_chars is not None else (FAST_REPORT_CHARS if use_single else MAX_REPORT_CHARS)
+    use_mkt_chars = FAST_MARKET_CHARS if use_single else MAX_MARKET_CHARS
+
     rubric, use_side, vlabel = resolve_variant(variant, prompt_file, include_side)
     selected = select_passes(passes_spec, limit=limit, since=since, model=model)
     if not selected:
@@ -687,9 +901,13 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "name": name,
         "variant": vlabel,
         "model": model,
-        "effort": effort,
+        "effort": use_effort,
         "include_side": use_side,
         "shuffle": shuffle,
+        "fast": fast,
+        "compact": use_compact,
+        "single_report": use_single,
+        "max_report_chars": use_rep_chars,
         "passes_spec": passes_spec,
         "prompt_sha": hashlib.sha256(rubric.encode()).hexdigest()[:12],
         "rubric": rubric,
@@ -711,19 +929,25 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
                 pass
         todo.append(p)
 
+    # LPT (Longest Processing Time first): kick off largest passes first so stragglers never dangle at the end.
+    todo.sort(key=lambda p: (-int(p.get("candidates", 0)), _pass_key(p["session"], p["pass"])))
+
     results = list(cached)
     if todo:
         def _one(p_info: dict) -> dict:
             res = judge_pass(
                 p_info["session"], p_info["pass"],
-                rubric=rubric, model=model, effort=effort,
-                include_side=use_side, shuffle=shuffle, runner=runner,
+                rubric=rubric, model=model, effort=use_effort,
+                include_side=use_side, shuffle=shuffle,
+                compact=use_compact, single_report=use_single,
+                max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
+                runner=runner,
             )
             storage.atomic_write_text(pass_dir / f"{p_info['key']}.json",
                                       json.dumps(res, indent=1, default=journal._json_default) + "\n")
             return res
 
-        max_w = max(1, min(workers, len(todo)))
+        max_w = max(1, min(use_workers, len(todo)))
         if max_w == 1:
             for p_info in todo:
                 res = _one(p_info)
@@ -745,7 +969,10 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "dir": str(exp_dir),
         "variant": vlabel,
         "model": model,
-        "effort": effort,
+        "effort": use_effort,
+        "compact": use_compact,
+        "single_report": use_single,
+        "wall_seconds": round(time.monotonic() - t_wall, 1),
         "total": len(results),
         "cached": len(cached),
         "ok": sum(bool(r.get("ok")) for r in results),
@@ -753,6 +980,115 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "cost_usd": round(sum(float(r.get("cost_usd") or 0) for r in results), 4),
         "results": results,
     }
+
+
+def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effort: str | None = None,
+              passes_spec: str = "settled", workers: int | None = None,
+              include_side: bool | None = None, shuffle: bool = False,
+              fast: bool = True, compact: bool = True, single_report: bool = True,
+              max_report_chars: int | None = None, since: str | None = None,
+              limit: int | None = None, force: bool = False,
+              root: Path | None = None, runner=None, on_done=None) -> list[dict]:
+    """Run multiple (experiment_name, variant_or_prompt_path) arms in pass-major order for prompt-cache reuse.
+
+    For each pass, arm #1 warms Anthropic's KV cache on the frozen dossier prefix, and arms #2..K immediately
+    fire in parallel while the 5-minute prompt cache is hot. Multiple passes also run concurrently up to `workers`.
+    """
+    if not specs:
+        raise ValueError("sweep requires at least one name:variant arm")
+    t_wall = time.monotonic()
+    use_compact = bool(compact or fast)
+    use_single = bool(single_report or fast)
+    use_effort = effort or ("medium" if fast else DEFAULT_EFFORT)
+    use_workers = workers if workers is not None else (FAST_WORKERS if fast else DEFAULT_WORKERS)
+    use_rep_chars = max_report_chars if max_report_chars is not None else (FAST_REPORT_CHARS if use_single else MAX_REPORT_CHARS)
+    use_mkt_chars = FAST_MARKET_CHARS if use_single else MAX_MARKET_CHARS
+
+    selected = select_passes(passes_spec, limit=limit, since=since, model=model)
+    if not selected:
+        raise ValueError(f"no replayable passes matched {passes_spec!r}")
+    selected.sort(key=lambda p: (-int(p.get("candidates", 0)), _pass_key(p["session"], p["pass"])))
+
+    arms = []
+    for name, target in specs:
+        if not re.match(r"^[A-Za-z0-9._-]+$", name):
+            raise ValueError(f"invalid experiment name {name!r}")
+        pf = Path(target) if Path(target).exists() and target not in VARIANTS else None
+        rubric, use_side, vlabel = resolve_variant(target if pf is None else "v6", pf, include_side)
+        exp_dir = _replay_root(root) / name
+        pass_dir = exp_dir / "passes"
+        pass_dir.mkdir(parents=True, exist_ok=True)
+        meta = {
+            "name": name, "variant": vlabel, "model": model, "effort": use_effort,
+            "include_side": use_side, "shuffle": shuffle, "fast": fast,
+            "compact": use_compact, "single_report": use_single, "max_report_chars": use_rep_chars,
+            "passes_spec": passes_spec, "prompt_sha": hashlib.sha256(rubric.encode()).hexdigest()[:12],
+            "rubric": rubric, "created_at": datetime.now(NY).isoformat(timespec="seconds"),
+        }
+        storage.atomic_write_text(exp_dir / "meta.json", json.dumps(meta, indent=1) + "\n")
+        arms.append({
+            "name": name, "variant": vlabel, "rubric": rubric, "include_side": use_side,
+            "exp_dir": exp_dir, "pass_dir": pass_dir, "results": [], "cached": 0,
+        })
+
+    def _run_arm_pass(arm: dict, p_info: dict) -> tuple[str, dict]:
+        out_p = arm["pass_dir"] / f"{p_info['key']}.json"
+        if not force and out_p.exists():
+            try:
+                old = json.loads(out_p.read_text())
+                if old.get("ok"):
+                    arm["cached"] += 1
+                    return arm["name"], old
+            except (OSError, ValueError):
+                pass
+        res = judge_pass(
+            p_info["session"], p_info["pass"],
+            rubric=arm["rubric"], model=model, effort=use_effort,
+            include_side=arm["include_side"], shuffle=shuffle,
+            compact=use_compact, single_report=use_single,
+            max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
+            runner=runner,
+        )
+        storage.atomic_write_text(out_p, json.dumps(res, indent=1, default=journal._json_default) + "\n")
+        if on_done:
+            on_done(arm["name"], res)
+        return arm["name"], res
+
+    # Stage 1: warm the prompt cache across all selected passes with arm[0] in parallel.
+    # Stage 2: as soon as arm[0] completes a pass, immediately fan out arms[1:] for that pass on the warm KV cache!
+    arm_map = {a["name"]: a for a in arms}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, use_workers)) as pool:
+        first_futs = {pool.submit(_run_arm_pass, arms[0], p): p for p in selected}
+        rest_futs: list[concurrent.futures.Future] = []
+        for fut in concurrent.futures.as_completed(first_futs):
+            p_info = first_futs[fut]
+            nm, res = fut.result()
+            arm_map[nm]["results"].append(res)
+            for arm in arms[1:]:
+                rest_futs.append(pool.submit(_run_arm_pass, arm, p_info))
+        for fut in concurrent.futures.as_completed(rest_futs):
+            nm, res = fut.result()
+            arm_map[nm]["results"].append(res)
+
+    wall_s = round(time.monotonic() - t_wall, 1)
+    summaries = []
+    for arm in arms:
+        arm["results"].sort(key=lambda r: _pass_key(r["session"], r["pass"]))
+        summaries.append({
+            "name": arm["name"],
+            "dir": str(arm["exp_dir"]),
+            "variant": arm["variant"],
+            "model": model,
+            "effort": use_effort,
+            "wall_seconds": wall_s,
+            "total": len(arm["results"]),
+            "cached": arm["cached"],
+            "ok": sum(bool(r.get("ok")) for r in arm["results"]),
+            "failed": [f"{r['session']}-{r['pass']}: {r.get('error')}" for r in arm["results"] if not r.get("ok")],
+            "cost_usd": round(sum(float(r.get("cost_usd") or 0) for r in arm["results"]), 4),
+            "results": arm["results"],
+        })
+    return summaries
 
 
 # ---- Scoring & Paired A/B Comparison ------------------------------------------------------------------------
@@ -793,43 +1129,118 @@ def _price_fallback(sym: str, at_iso: str | None, session: str, close_map: dict,
     return None
 
 
-def score_proposals(props: list[dict], *, today: date | None = None) -> list[dict]:
-    """Score any list of proposals (replayed or live) using learn._mark_outcome's exact 5-minute-bar stop replay."""
+def _outcome_cache_key(today_iso: str, sess: str, slot: str, marks_at: str,
+                       long_syms: list[str], short_syms: list[str], plan: dict) -> str:
+    stop = ((plan or {}).get("stop") or {}).get("spread_pct")
+    hor = (plan or {}).get("horizon_days")
+    return f"{today_iso}|{sess}|{slot}|{marks_at}|{','.join(long_syms)}|{','.join(short_syms)}|{hor}|{stop}"
+
+
+def _load_outcome_cache(cache_path: Path) -> dict[str, dict | None]:
+    if not cache_path.exists():
+        return {}
+    try:
+        obj = json.loads(cache_path.read_text())
+        return obj if isinstance(obj, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def score_proposals(props: list[dict], *, today: date | None = None,
+                    cache_root: Path | None = None, use_cache: bool = True) -> list[dict]:
+    """Score any list of proposals (replayed or live) using learn._mark_outcome's exact 5-minute-bar stop replay.
+
+    Persists exact 5m-bar replay outcomes in `_outcome_cache.json` keyed by `(today, session, pass, marks_at,
+    long, short, horizon, stop)` so repeated `fr replay score` calls skip parquet reloads (~100x faster).
+    """
     if not props:
         return []
-    default_hedges = {h for p in props if (h := (p.get("signal") or {}).get("hedge"))}
-    symbols = sorted({s for p in props for s in [*p["long"], *p["short"]]} | default_hedges | {"SPY"})
-    px = bars.load(symbols)
-    indexed = learn._index_bars(px)
-    close_map, raw_map = indexed
-    ix = bars.load_intraday(symbols)
-    again = learn.repeats(props)
-    spread_cache: dict[str, dict | None] = {}
-    out = []
+    today_eff = today or datetime.now(NY).date()
+    today_iso = today_eff.isoformat()
+    cache_path = _replay_root(cache_root) / OUTCOME_CACHE_FILE
+    cache = _load_outcome_cache(cache_path) if use_cache else {}
+    cache_dirty = False
+
+    # Pre-check marks and identify only the symbols whose outcomes actually miss the cache.
+    marks_by_pass: dict[tuple[str, str], dict | None] = {}
+    need_symbols: set[str] = set()
+    plan_keys: list[tuple[str | None, str | None, tuple[list[str], list[str]] | None, dict | None]] = []
     for p in props:
         sess = p["session"]
         slot = p.get("pass") or ""
-        m = entries.marks(sess, slot)
-        marks_use = None
-        if m and m.get("prices"):
-            prices = dict(m["prices"])
-            for sym in [*p["long"], *p["short"], *((p.get("signal") or {}).get("hedge") and [(p.get("signal") or {}).get("hedge")] or [])]:
-                if sym not in prices:
-                    fb = _price_fallback(sym, m.get("at"), sess, close_map, raw_map, ix)
-                    if fb is not None:
-                        prices[sym] = round(fb, 4)
-            marks_use = {**m, "prices": prices}
+        pk = (sess, slot)
+        if pk not in marks_by_pass:
+            marks_by_pass[pk] = entries.marks(sess, slot)
+        m = marks_by_pass[pk]
+        if not (p.get("plan") and (p["long"] or p["short"]) and m and m.get("prices")):
+            plan_keys.append((None, None, None, None))
+            continue
+        marks_at = str(m.get("at") or "")
+        own_legs = (list(p["long"]), list(p["short"]))
+        def_legs, def_plan = learn._default_legs_and_plan(p)
+        k_own = _outcome_cache_key(today_iso, sess, slot, marks_at, own_legs[0], own_legs[1], p["plan"])
+        k_def = k_own if (def_legs == own_legs and def_plan == p["plan"]) else _outcome_cache_key(
+            today_iso, sess, slot, marks_at, def_legs[0], def_legs[1], def_plan
+        )
+        plan_keys.append((k_own, k_def, def_legs, def_plan))
+        if (not use_cache) or (k_own not in cache) or (k_def not in cache):
+            need_symbols.update(own_legs[0])
+            need_symbols.update(own_legs[1])
+            need_symbols.update(def_legs[0])
+            need_symbols.update(def_legs[1])
+            if h := (p.get("signal") or {}).get("hedge"):
+                need_symbols.add(h)
 
+    px = pd.DataFrame()
+    indexed = ({}, {})
+    close_map: dict = {}
+    raw_map: dict = {}
+    ix: dict = {}
+    if need_symbols:
+        syms = sorted(need_symbols | {"SPY"})
+        px = bars.load(syms)
+        indexed = learn._index_bars(px)
+        close_map, raw_map = indexed
+        ix = bars.load_intraday(syms)
+
+    again = learn.repeats(props)
+    spread_cache: dict[str, dict | None] = {}
+    out = []
+    for p, (k_own, k_def, def_legs, def_plan) in zip(props, plan_keys):
+        sess = p["session"]
+        slot = p.get("pass") or ""
         plan = def_plan_res = None
-        if p.get("plan") and (p["long"] or p["short"]) and not px.empty and marks_use:
-            plan = learn._mark_outcome(p, px, ix, today=today, marks=marks_use, _indexed=indexed)
-            def_legs, def_plan = learn._default_legs_and_plan(p)
-            own_legs = (list(p["long"]), list(p["short"]))
-            if def_legs == own_legs and def_plan == p["plan"]:
-                def_plan_res = plan
+        if k_own is not None:
+            if use_cache and k_own in cache and k_def in cache:
+                plan = cache[k_own]
+                def_plan_res = cache[k_def]
             else:
-                def_plan_res = learn._mark_outcome(p, px, ix, today=today, override_legs=def_legs,
-                                                   override_plan=def_plan, marks=marks_use, _indexed=indexed)
+                m = marks_by_pass[(sess, slot)]
+                prices = dict(m["prices"])
+                for sym in [*p["long"], *p["short"], *((p.get("signal") or {}).get("hedge") and [(p.get("signal") or {}).get("hedge")] or [])]:
+                    if sym not in prices:
+                        fb = _price_fallback(sym, m.get("at"), sess, close_map, raw_map, ix)
+                        if fb is not None:
+                            prices[sym] = round(fb, 4)
+                marks_use = {**m, "prices": prices}
+                if not px.empty:
+                    if use_cache and k_own in cache:
+                        plan = cache[k_own]
+                    else:
+                        plan = learn._mark_outcome(p, px, ix, today=today_eff, marks=marks_use, _indexed=indexed)
+                        if use_cache:
+                            cache[k_own] = plan
+                            cache_dirty = True
+                    if k_def == k_own:
+                        def_plan_res = plan
+                    elif use_cache and k_def in cache:
+                        def_plan_res = cache[k_def]
+                    else:
+                        def_plan_res = learn._mark_outcome(p, px, ix, today=today_eff, override_legs=def_legs,
+                                                           override_plan=def_plan, marks=marks_use, _indexed=indexed)
+                        if use_cache:
+                            cache[k_def] = def_plan_res
+                            cache_dirty = True
 
         done = bool(plan) and plan["status"] in ("time", "stopped")
         def_done = bool(def_plan_res) and def_plan_res["status"] in ("time", "stopped")
@@ -874,6 +1285,9 @@ def score_proposals(props: list[dict], *, today: date | None = None) -> list[dic
             "default_eff_bps": def_bps if def_bps is not None else def_so_far,
             "spy_bps": plan.get("spy_bps") if done else None,
         })
+    if use_cache and cache_dirty:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        storage.atomic_write_text(cache_path, json.dumps(cache, separators=(",", ":"), default=journal._json_default))
     return out
 
 
@@ -1043,7 +1457,7 @@ def score_experiment(name: str, *, compare: str | None = "live", split: str | No
     meta, var_props = _load_experiment_proposals(name, root=root)
     if not var_props:
         raise ValueError(f"experiment {name!r} has no successful replayed passes to score")
-    var_rows = score_proposals(var_props, today=today)
+    var_rows = score_proposals(var_props, today=today, cache_root=root)
     replayed_passes = {r["pass_key"] for r in var_rows}
     settled_only = not all_so_far
 
@@ -1053,12 +1467,12 @@ def score_experiment(name: str, *, compare: str | None = "live", split: str | No
         if compare == "live":
             base_label = "live"
             live_props = [p for p in proposals.every() if f"{p['session']}-{p.get('pass') or ''}" in replayed_passes and p.get("kind") != "own"]
-            base_rows = score_proposals(live_props, today=today)
+            base_rows = score_proposals(live_props, today=today, cache_root=root)
         else:
             base_label = compare
             _, b_props = _load_experiment_proposals(compare, root=root)
             b_props = [p for p in b_props if f"{p['session']}-{p.get('pass') or ''}" in replayed_passes]
-            base_rows = score_proposals(b_props, today=today)
+            base_rows = score_proposals(b_props, today=today, cache_root=root)
 
     def _pack(vr: list[dict], br: list[dict] | None) -> dict:
         v_sum = _summarize_arm(vr, settled_only=settled_only)

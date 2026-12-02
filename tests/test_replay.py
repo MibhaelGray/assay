@@ -297,6 +297,53 @@ class ReplayTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 replay.run_experiment("exp_future", model="future-model-2027", passes_spec="all", root=self.rdir)
 
+    def test_fast_compact_auto_repair_cache_prefix_and_sweep(self):
+        seen_prompts: list[str] = []
+
+        def fake_runner(prompt, *, model, effort, timeout):
+            seen_prompts.append(prompt)
+            # Emit compact pass items (NO pass_case) + slightly out-of-order ranks & out-of-bounds stop to test auto_repair.
+            draft = {
+                "summary": "compact test",
+                "proposals": [
+                    {
+                        "candidate": "AAA", "rank": 2, "decision": "take", "conviction": 4, "p_win": 66.4,
+                        "reason": "clean beat",
+                        "reasoning": {"what_changed": "up", "story": "beat", "chart": "good", "coming": "none", "case_against": "macro"},
+                        "wrong_if": "guide cut", "hedge_why": "SPY hedge fits.",
+                        "plan": {"horizon_days": 4, "stop": {"spread_pct": 99.0}},  # positive & above cap -> auto-clamped
+                    },
+                    {"candidate": "BBB", "rank": 1, "decision": "pass", "conviction": 2, "p_win": 44, "reason": "no catalyst"},
+                    {"candidate": "CCC", "rank": 4, "decision": "pass", "conviction": 2, "p_win": 41, "reason": "noise"},
+                    {"candidate": "DDD", "rank": 3, "decision": "pass", "conviction": 1, "p_win": 32, "reason": "extended"},
+                ],
+            }
+            return {"text": json.dumps(draft), "cost_usd": 0.04, "cache_read_tokens": 20000}
+
+        outs = replay.run_sweep(
+            [("sw_v6", "v6"), ("sw_cal", "calibrated")],
+            passes_spec="all", workers=2, fast=True, root=self.rdir, runner=fake_runner,
+        )
+        self.assertEqual(len(outs), 2)
+        self.assertEqual(outs[0]["ok"], 1)
+        self.assertEqual(outs[1]["ok"], 1)
+        # Verify cache-friendly prefix: both arms share the exact same dossier prefix before "---\n\n## Judging Instructions"
+        self.assertEqual(len(seen_prompts), 2)
+        pref0 = seen_prompts[0].split("\n\n---\n\n## Judging Instructions")[0]
+        pref1 = seen_prompts[1].split("\n\n---\n\n## Judging Instructions")[0]
+        self.assertEqual(pref0, pref1)
+        self.assertTrue(pref0.startswith("# Frozen Pass Dossier"))
+        # Verify auto-repair ranked AAA (#1 take c4) above passes and clamped stop
+        aaa = next(p for p in outs[0]["results"][0]["proposals"] if p["name"] == "AAA")
+        self.assertEqual(aaa["rank"], 1)
+        self.assertLessEqual(aaa["plan"]["stop"]["spread_pct"], -1.0)
+        # Verify disk outcome cache is written and reused on second score call
+        sc1 = replay.score_experiment("sw_cal", compare="sw_v6", root=self.rdir, today=date(2026, 12, 2))
+        self.assertTrue((self.rdir / replay.OUTCOME_CACHE_FILE).exists())
+        with patch.object(bars, "load", side_effect=AssertionError("should not reload bars on warm cache")):
+            sc2 = replay.score_experiment("sw_cal", compare="sw_v6", root=self.rdir, today=date(2026, 12, 2))
+        self.assertEqual(sc1["overall"], sc2["overall"])
+
 
 if __name__ == "__main__":
     unittest.main()

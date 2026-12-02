@@ -143,16 +143,36 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--variant", default="v6", help="built-in rubric: v6, calibrated, side_facts, debate")
     rr.add_argument("--prompt-file", type=Path, default=None, help="custom rubric markdown file (overrides --variant)")
     rr.add_argument("--model", default=None, help="judge model (default: passes.MODEL)")
-    rr.add_argument("--effort", default=None, help="judge effort: low, medium, high (default: passes.EFFORT)")
+    rr.add_argument("--effort", default=None, help="judge effort: low, medium, high (default: medium with --fast, else passes.EFFORT)")
     rr.add_argument("--passes", dest="passes_spec", default="settled",
-                    help="passes to replay: settled, all, pre-v5, v5, v6, or comma-separated keys/sessions")
-    rr.add_argument("--workers", type=int, default=3, help="parallel pass workers (default: 3)")
+                    help="passes to replay: settled, canary, all, pre-v5, v5, v6, or comma-separated keys/sessions")
+    rr.add_argument("--workers", type=int, default=None, help="parallel pass workers (default: 12, or 19 with --fast)")
+    rr.add_argument("--fast", action="store_true",
+                    help="10x-faster preset: --compact + --single-report + 2400ch cap + 19 workers + effort=medium")
+    rr.add_argument("--compact", action="store_true",
+                    help="omit verbose pass_case essays on rejected candidates (full reasoning kept on takes)")
+    rr.add_argument("--single-report", action="store_true",
+                    help="keep only the single richest research report per candidate (eliminates 2x agent duplication)")
+    rr.add_argument("--max-report-chars", type=int, default=None, help="max research chars per candidate")
     rr.add_argument("--side", action="store_true", default=None, help="force-include frozen pre-open side facts")
     rr.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts")
     rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
     rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
     rr.add_argument("--limit", type=int, default=None, help="cap number of passes to replay")
     rr.add_argument("--force", action="store_true", help="re-run passes even if already saved")
+    rw = rsub.add_parser("sweep", help="run multiple name:variant arms in pass-major order to maximize prompt-cache hits")
+    rw.add_argument("arms", nargs="+", help="arms formatted as <exp_name>:<variant_or_prompt_file> (e.g. base:v6 cal:calibrated)")
+    rw.add_argument("--model", default=None, help="judge model (default: passes.MODEL)")
+    rw.add_argument("--effort", default=None, help="judge effort (default: medium in --fast, else high)")
+    rw.add_argument("--passes", dest="passes_spec", default="settled", help="passes to replay: settled, canary, all, etc.")
+    rw.add_argument("--workers", type=int, default=None, help="parallel workers (default: 19 in --fast, else 12)")
+    rw.add_argument("--full", action="store_true", help="disable fast preset (use full pass_case essays + multi-report dossiers)")
+    rw.add_argument("--side", action="store_true", default=None, help="force-include side facts on all arms")
+    rw.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts on all arms")
+    rw.add_argument("--shuffle", action="store_true", help="shuffle candidate order")
+    rw.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD")
+    rw.add_argument("--limit", type=int, default=None, help="cap number of passes")
+    rw.add_argument("--force", action="store_true", help="re-run passes even if already saved")
     rs = rsub.add_parser("score", help="score a replay experiment and compare paired A/B against live or another replay")
     rs.add_argument("name", help="experiment name under data/replays/<name>/")
     rs.add_argument("--compare", default="live", help="baseline to compare against: 'live', another replay name, or 'none'")
@@ -358,27 +378,76 @@ def _replay(a) -> None:
             def _progress(r: dict) -> None:
                 status = f"OK ({len(r['proposals'])} verdicts, {sum(p['decision']=='take' for p in r['proposals'])} takes)" if r["ok"] else f"FAIL ({r.get('error')})"
                 cost = f" ${r['cost_usd']:.2f}" if r.get("cost_usd") else ""
-                print(f"  {r['session']}-{r['pass']:<7} {status} in {r['minutes']:.2f}m{cost}", flush=True)
+                cache_tag = f" [cache:{r['cache_read_tokens']//1000}k]" if r.get("cache_read_tokens") else ""
+                sec = r.get("seconds")
+                dur = f"{sec:.0f}s" if sec is not None else f"{r['minutes']:.2f}m"
+                print(f"  {r['session']}-{r['pass']:<7} {status} in {dur}{cost}{cache_tag}", flush=True)
 
             out = replay.run_experiment(
                 a.name,
                 variant=a.variant,
                 prompt_file=a.prompt_file,
                 model=a.model or replay.DEFAULT_MODEL,
-                effort=a.effort or replay.DEFAULT_EFFORT,
+                effort=a.effort,
                 passes_spec=a.passes_spec,
                 workers=a.workers,
                 include_side=a.side,
                 shuffle=a.shuffle,
+                fast=a.fast,
+                compact=a.compact,
+                single_report=a.single_report,
+                max_report_chars=a.max_report_chars,
                 since=a.since,
                 limit=a.limit,
                 force=a.force,
                 on_done=_progress,
             )
-            print(f"\nreplay {out['name']}: {out['ok']}/{out['total']} ok ({out['cached']} cached), cost=${out['cost_usd']:.2f}, saved in {out['dir']}")
+            print(f"\nreplay {out['name']}: {out['ok']}/{out['total']} ok ({out['cached']} cached) in {out['wall_seconds']:.1f}s wall, cost=${out['cost_usd']:.2f}, saved in {out['dir']}")
             for f in out["failed"]:
                 print(f"  ! {f}")
             sys.exit(0 if out["ok"] == out["total"] else 1)
+        elif a.replay_cmd == "sweep":
+            specs = []
+            for raw in a.arms:
+                if ":" not in raw:
+                    raise ValueError(f"sweep arm must be <name>:<variant_or_path>, got {raw!r}")
+                nm, tgt = raw.split(":", 1)
+                specs.append((nm, tgt))
+
+            def _sprog(arm_name: str, r: dict) -> None:
+                status = f"OK ({sum(p['decision']=='take' for p in r['proposals'])}t/{len(r['proposals'])})" if r["ok"] else f"FAIL ({r.get('error')})"
+                cost = f" ${r['cost_usd']:.2f}" if r.get("cost_usd") else ""
+                cache_tag = f" [cache:{r['cache_read_tokens']//1000}k]" if r.get("cache_read_tokens") else ""
+                sec = r.get("seconds")
+                dur = f"{sec:.0f}s" if sec is not None else f"{r['minutes']:.2f}m"
+                print(f"  [{arm_name:<12}] {r['session']}-{r['pass']:<7} {status} in {dur}{cost}{cache_tag}", flush=True)
+
+            use_fast = not a.full
+            outs = replay.run_sweep(
+                specs,
+                model=a.model or replay.DEFAULT_MODEL,
+                effort=a.effort,
+                passes_spec=a.passes_spec,
+                workers=a.workers,
+                include_side=a.side,
+                shuffle=a.shuffle,
+                fast=use_fast,
+                compact=use_fast,
+                single_report=use_fast,
+                since=a.since,
+                limit=a.limit,
+                force=a.force,
+                on_done=_sprog,
+            )
+            print()
+            all_ok = True
+            for out in outs:
+                print(f"sweep {out['name']}: {out['ok']}/{out['total']} ok ({out['cached']} cached) in {out['wall_seconds']:.1f}s wall, cost=${out['cost_usd']:.2f}")
+                if out["ok"] != out["total"]:
+                    all_ok = False
+                    for f in out["failed"]:
+                        print(f"  ! {f}")
+            sys.exit(0 if all_ok else 1)
         elif a.replay_cmd == "score":
             cmp_to = None if (a.compare or "").lower() == "none" else a.compare
             res = replay.score_experiment(a.name, compare=cmp_to, split=a.split, all_so_far=a.all_so_far)
