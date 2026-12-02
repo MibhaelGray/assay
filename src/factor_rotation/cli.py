@@ -129,6 +129,37 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--pull", action="store_true", help="first pull today's prices and the paper account, as the local Refresh button does")
     c.add_argument("--force", action="store_true", help="push even if the page hasn't changed")
 
+    c = sub.add_parser("replay", help="offline judge replay & paired A/B harness on frozen pass dossiers (paper/replay.py)")
+    rsub = c.add_subparsers(dest="replay_cmd", required=True)
+    rsub.add_parser("list", help="list replayable frozen passes and saved replay experiments")
+    rd = rsub.add_parser("dossier", help="inspect the frozen point-in-time dossier for one pass")
+    rd.add_argument("session", help="session date YYYY-MM-DD")
+    rd.add_argument("slot", help="pass slot: night, morning, midday, late, late2")
+    rd.add_argument("--side", action="store_true", help="include frozen pre-open side facts")
+    rd.add_argument("--shuffle", action="store_true", help="shuffle candidate presentation order")
+    rd.add_argument("--meta-only", action="store_true", help="print dossier metadata only")
+    rr = rsub.add_parser("run", help="run (or resume) an offline judge replay experiment in parallel")
+    rr.add_argument("name", help="experiment name (saved under data/replays/<name>/)")
+    rr.add_argument("--variant", default="v6", help="built-in rubric: v6, calibrated, side_facts, debate")
+    rr.add_argument("--prompt-file", type=Path, default=None, help="custom rubric markdown file (overrides --variant)")
+    rr.add_argument("--model", default=None, help="judge model (default: passes.MODEL)")
+    rr.add_argument("--effort", default=None, help="judge effort: low, medium, high (default: passes.EFFORT)")
+    rr.add_argument("--passes", dest="passes_spec", default="settled",
+                    help="passes to replay: settled, all, pre-v5, v5, v6, or comma-separated keys/sessions")
+    rr.add_argument("--workers", type=int, default=3, help="parallel pass workers (default: 3)")
+    rr.add_argument("--side", action="store_true", default=None, help="force-include frozen pre-open side facts")
+    rr.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts")
+    rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
+    rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
+    rr.add_argument("--limit", type=int, default=None, help="cap number of passes to replay")
+    rr.add_argument("--force", action="store_true", help="re-run passes even if already saved")
+    rs = rsub.add_parser("score", help="score a replay experiment and compare paired A/B against live or another replay")
+    rs.add_argument("name", help="experiment name under data/replays/<name>/")
+    rs.add_argument("--compare", default="live", help="baseline to compare against: 'live', another replay name, or 'none'")
+    rs.add_argument("--split", default=None, help="optional train/holdout cutoff session YYYY-MM-DD")
+    rs.add_argument("--all-so-far", action="store_true", help="include open verdicts marked to latest prices")
+    rs.add_argument("--json", action="store_true", help="print machine-readable JSON")
+
     a = p.parse_args(argv)
     if a.cmd == "bars":
         from .market import basket_library
@@ -296,8 +327,64 @@ def main(argv: list[str] | None = None) -> None:
         what = "published" if info["pushed"] else "nothing changed, not pushed"
         extra = "".join(f"; {k}: {info[k]}" for k in ("paper", "failed") if info.get(k))
         print(f"{what} at {info['at']} ({info['market']}): {info['url']}{extra}")
+    elif a.cmd == "replay":
+        _replay(a)
     elif a.cmd == "paper":
         _paper(a)
+
+
+def _replay(a) -> None:
+    from .paper import replay
+
+    try:
+        if a.replay_cmd == "list":
+            ps = replay.list_passes()
+            exps = replay.list_experiments()
+            print(f"Replayable frozen passes ({len(ps)} total, {sum(p['settled_frac'] >= 0.8 and p['has_marks'] for p in ps)} settled >=80%):")
+            for p in ps:
+                print(f"  {p['key']:<20} {p['version']:<6} cands={p['candidates']:>2} covered={p['covered']:>2} "
+                      f"settled={p['settled']:>2} ({p['settled_frac']*100:>3.0f}%) live_takes={p['live_takes']:>2} marks={'yes' if p['has_marks'] else 'NO'}")
+            print(f"\nBuilt-in variants: {', '.join(replay.VARIANTS)}")
+            for k, v in replay.VARIANTS.items():
+                print(f"  {k:<12} {v['description']}")
+            print(f"\nSaved replay experiments ({len(exps)}):")
+            for e in exps:
+                print(f"  {e['name']:<24} {str(e['variant']):<14} {str(e['model']):<18} {e['passes_ok']}/{e['passes_total']} ok  "
+                      f"side={e['include_side']} shuffle={e['shuffle']}")
+        elif a.replay_cmd == "dossier":
+            text, meta = replay.build_dossier(a.session, a.slot, include_side=a.side, shuffle=a.shuffle)
+            print(json.dumps(meta, indent=1) if a.meta_only else text)
+        elif a.replay_cmd == "run":
+            def _progress(r: dict) -> None:
+                status = f"OK ({len(r['proposals'])} verdicts, {sum(p['decision']=='take' for p in r['proposals'])} takes)" if r["ok"] else f"FAIL ({r.get('error')})"
+                cost = f" ${r['cost_usd']:.2f}" if r.get("cost_usd") else ""
+                print(f"  {r['session']}-{r['pass']:<7} {status} in {r['minutes']:.2f}m{cost}", flush=True)
+
+            out = replay.run_experiment(
+                a.name,
+                variant=a.variant,
+                prompt_file=a.prompt_file,
+                model=a.model or replay.DEFAULT_MODEL,
+                effort=a.effort or replay.DEFAULT_EFFORT,
+                passes_spec=a.passes_spec,
+                workers=a.workers,
+                include_side=a.side,
+                shuffle=a.shuffle,
+                since=a.since,
+                limit=a.limit,
+                force=a.force,
+                on_done=_progress,
+            )
+            print(f"\nreplay {out['name']}: {out['ok']}/{out['total']} ok ({out['cached']} cached), cost=${out['cost_usd']:.2f}, saved in {out['dir']}")
+            for f in out["failed"]:
+                print(f"  ! {f}")
+            sys.exit(0 if out["ok"] == out["total"] else 1)
+        elif a.replay_cmd == "score":
+            cmp_to = None if (a.compare or "").lower() == "none" else a.compare
+            res = replay.score_experiment(a.name, compare=cmp_to, split=a.split, all_so_far=a.all_so_far)
+            print(json.dumps(res, indent=1, default=journal._json_default) if a.json else replay.format_report(res))
+    except (ValueError, FileNotFoundError, RuntimeError) as e:
+        sys.exit(f"fr replay {a.replay_cmd} refused: {e}")
 
 
 def _looking(a) -> bool:

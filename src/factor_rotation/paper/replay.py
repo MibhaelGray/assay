@@ -1,0 +1,1141 @@
+"""Offline judge replay & A/B harness on Assay's frozen point-in-time pass corpus: `fr replay`.
+
+Every live pass leaves behind its frozen inputs before outcomes occur:
+  - `journal/screens/live/<session>-<pass>.json`       what the screen showed
+  - `journal/research/agents/<session>-<pass>.json`    every research agent's report + market context
+  - `journal/paper/side/<session>.json`                optional side facts (short interest, borrow, revisions)
+  - `journal/paper/entries/<session>.json`             exact pass-time price marks for scoring
+
+Because these passes ran after frontier models' training cutoffs, replaying a new judge prompt, conviction
+rubric, model, or side-fact injection against these frozen dossiers is leak-free when executed with zero
+tools (`--tools ""`, `--no-session-persistence`, `--setting-sources ""`, empty temp cwd).
+
+Everything written by this module stays under `data/replays/<experiment>/` (gitignored); `journal/` is
+strictly read-only here. The same `judge_pass()` primitive can later power live parallel shadow judges.
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import hashlib
+import json
+import logging
+import math
+import os
+import random
+import re
+import subprocess
+import tempfile
+import time
+from datetime import date, datetime
+from pathlib import Path
+from statistics import mean, median
+
+import pandas as pd
+
+from .. import bars, journal, passes, storage
+from ..config import NY
+from . import entries, learn, proposals, rules, side, spreads, versions
+
+log = logging.getLogger(__name__)
+
+ROOT = Path("data/replays")
+DEFAULT_MODEL = passes.MODEL
+DEFAULT_EFFORT = passes.EFFORT
+DEFAULT_TIMEOUT = 15 * 60
+MAX_REPORT_CHARS = 10_000
+MAX_MARKET_CHARS = 14_000
+PASS_ORDER = {s: i for i, s in enumerate(proposals.NEW_PASSES)}
+
+# Known model pretraining knowledge cutoffs (ISO date YYYY-MM-DD). Replaying a model on a pass whose
+# session <= its cutoff risks pretraining memorization of future news/outcomes; `select_passes` enforces
+# `session > cutoff` whenever a cutoff is known (or passed via `--since`). Add new models here on release.
+MODEL_CUTOFFS: dict[str, str] = {
+    "claude-fable-5-2": "2026-08-31",
+    "claude-sonnet-5-5": "2026-08-31",
+    "claude-opus-4-6": "2026-03-31",
+    "claude-sonnet-4-6": "2026-03-31",
+    "claude-haiku-4-5": "2025-07-31",
+}
+
+_SYSTEM_PROMPT = (
+    "You are the investment judge for Assay, a US equity swing-trading research book (1 to 10 trading sessions, "
+    "benchmarked against the S&P 500). You are running in a strictly offline, point-in-time replay harness with "
+    "no tools, no web access, and no files. Base every judgment ONLY on the frozen screen data and research "
+    "dossiers provided in the user message. Return ONLY valid JSON matching the requested schema—no prose "
+    "before or after the JSON."
+)
+
+_SCHEMA_INSTRUCTIONS = """
+Output ONLY a single JSON object (no markdown fences or commentary outside JSON) with this exact shape:
+{
+  "summary": "one concise sentence on the tape and your read",
+  "proposals": [
+    {
+      "candidate": "<exact candidate name from the dossier>",
+      "rank": 1,
+      "decision": "take",
+      "conviction": 3,
+      "p_win": 56,
+      "reason": "one sentence giving your actual reason",
+      "reasoning": {
+        "what_changed": "what the screen/tape showed, with numbers",
+        "story": "why it moved, with sources/dates from the research",
+        "chart": "what the technicals say, for and against",
+        "coming": "dated catalysts/events inside the time limit",
+        "case_against": "strongest case against and why it did not win"
+      },
+      "wrong_if": "concrete falsifier inside the time limit (not a price level)",
+      "hedge": "<ETF ticker to swap hedge, omit to keep default, or null for outright>",
+      "hedge_why": "one sentence on why hedged vs outright beats the alternative",
+      "through_earnings": "<REQUIRED only if an earnings report falls inside horizon_days; omit otherwise>",
+      "plan": {"horizon_days": 4, "stop": {"spread_pct": -5.5}}
+    },
+    {
+      "candidate": "<exact candidate name from the dossier>",
+      "rank": 2,
+      "decision": "pass",
+      "conviction": 2,
+      "p_win": 46,
+      "reason": "one sentence giving your actual reason",
+      "pass_case": {
+        "case_for": "best case for taking it (1-2 sentences)",
+        "case_against": "case against (1-2 sentences)",
+        "why_not": "why it did not clear the bar (1-2 sentences)"
+      }
+    }
+  ]
+}
+
+Hard validation rules (any violation rejects the output):
+1. Include EVERY candidate listed in the dossier—exact `candidate` string, no duplicates, no omissions, no invented own ideas.
+2. `rank` must be every integer from 1 (best idea) to N (worst idea), with no ties and no gaps.
+3. Conviction monotonicity: if candidate A has a better (smaller) `rank` than candidate B, then `conviction(A) >= conviction(B)`.
+4. `decision` is `"take"` iff `conviction >= 3`, and `"pass"` iff `conviction` is 1 or 2.
+5. `p_win` is an integer from 5 to 95 (percent chance the plan finishes above 0 before costs, stop-outs included).
+6. For takes: `plan.horizon_days` is an integer 1..10; `plan.stop.spread_pct` is a negative number between -1 and each candidate's ATR-scaled stop ceiling shown in the dossier (`max_stop_pct`).
+7. For takes: include non-empty `reasoning` (all 5 keys), `wrong_if`, and `hedge_why`. If a candidate's `next_earnings` falls inside `horizon_days`, either shorten `horizon_days` or include non-empty `through_earnings`.
+8. For passes: include non-empty `pass_case` (`case_for`, `case_against`, `why_not`).
+""".strip()
+
+VARIANTS: dict[str, dict] = {
+    "v6": {
+        "description": "Baseline v6 judging rules mirroring SKILL.md step 8 (conviction 1-5, p_win 5-95, rank 1..N).",
+        "include_side": False,
+        "rubric": """
+Judge every candidate in the dossier for a 1-to-10-session swing trade (S&P 500 benchmark).
+
+- **Verdict & conviction (1–5):**
+  - 1 = no case
+  - 2 = a case that doesn't clear the bar
+  - 3 = a real but modest edge (standard 1x take: valid trade, meaningful counter-risks still open)
+  - 4 = a clearly stronger take sized 1.5x (clear catalyst/driver, clean setup, evidence decisively outweighs the case against)
+  - 5 = a rare A+ take sized 2x where the main case against has already been tested and held (or cannot hit before exit); most weeks have none.
+  - Take every idea that reaches 3+. Don't inflate a 2 to add a trade, and don't hold a real 3 back.
+- **p_win (5–95):** Whole number percent chance the idea finishes positive before costs (takes on your plan; passes on default legs/plan).
+- **Hedge:** Default hedge is a starting point, not a recommendation. Choose hedged or outright (`"hedge": null`) and explain why in `hedge_why`.
+- **Plan:** Pick `horizon_days` (1–10) and `stop.spread_pct` (-1 to each candidate's `max_stop_pct`). Size shrinks automatically with stop width so planned dollar risk stays constant.
+""".strip(),
+    },
+    "calibrated": {
+        "description": "Challenger fixing conviction 4/5 & p_win compression: forces calibrated spread across 3/4/5 and wider p_win.",
+        "include_side": False,
+        "rubric": """
+Judge every candidate in the dossier for a 1-to-10-session swing trade (S&P 500 benchmark).
+
+Pay special attention to **calibrated conviction and probability spread** (past judges compressed every take into conviction 3 and p_win 53-55%, making risk-scaling useless):
+- **Conviction (1–5):**
+  - 1 = clearly unattractive / negative expected value (e.g., stretched with no catalyst, broken thesis, or noisy basket move).
+  - 2 = plausible story but insufficient edge or uncompensated risk (pass).
+  - 3 = valid take (1.0x risk): real catalyst or mispricing, but meaningful counter-risk or weaker hedge fit (`corr < 0.60`).
+  - 4 = high-conviction take (1.5x risk): USE THIS actively (expect ~25-40% of takes to be 4s) whenever a concrete, company-specific disclosure/earnings/news catalyst has clear follow-through mechanics AND either a tight hedge (`corr >= 0.60`) or an aligned directional thesis without an imminent binary counter-event.
+  - 5 = standout A+ take (2.0x risk): USE THIS (~5-10% of takes) when primary-source evidence is unambiguous, the market is clearly still digesting/repricing, the main bear/bull counter-case is structurally neutralized inside the window, and liquidity/hedge fit are clean.
+- **p_win (5–95):** Use the FULL calibrated range—do NOT cluster around 46–54%. Weak passes with negative skew belong in 25–42%; coin-flip passes in 43–52%; standard takes in 52–60%; strong conviction-4/5 takes with clean catalysts in 60–75%.
+- **Hedge & Plan:** Prefer high-correlation sector/industry hedges (`corr >= 0.60`) when isolating company-specific news; go outright (`"hedge": null`) when no ETF moves with the stock (`weak`) or the macro/sector trend itself is the trade. Set stops wide enough to sit outside normal daily noise (typically ~1.5x ATR) rather than getting chopped out early.
+""".strip(),
+    },
+    "side_facts": {
+        "description": "Controlled A/B: exact v6 baseline rubric, plus frozen pre-open side facts (short interest, borrow, revisions, ratings, insiders).",
+        "include_side": True,
+        "rubric": """
+Judge every candidate in the dossier for a 1-to-10-session swing trade (S&P 500 benchmark).
+
+In addition to the screen and web research, each stock dossier includes frozen pre-open positioning & analyst side facts (short interest, days to cover, IBKR borrow fee/shares, 7d/30d estimate revisions, analyst ratings/targets, and 6-month insider dealing). Weigh them alongside the primary story using your own judgment.
+
+- **Verdict & conviction (1–5):**
+  - 1 = no case, 2 = doesn't clear the bar, 3 = real modest edge (1x), 4 = clearly stronger take (1.5x), 5 = rare A+ take (2x).
+  - Take every idea that reaches 3+.
+- **p_win (5–95):** Whole number percent chance the idea finishes positive before costs.
+- **Hedge & Plan:** Choose hedged or outright (`"hedge": null`) with `hedge_why`, `horizon_days` (1–10), and `stop.spread_pct` (-1 to `max_stop_pct`).
+""".strip(),
+    },
+    "debate": {
+        "description": "Adversarial bull/bear steelman rubric: rejects crowded/unexplained chart moves and demands explicit pre-mortem survival.",
+        "include_side": False,
+        "rubric": """
+Judge every candidate in the dossier for a 1-to-10-session swing trade (S&P 500 benchmark) using a strict adversarial process:
+
+For EVERY candidate, mentally run a two-sided debate before deciding:
+1. **Catalyst & mechanism test:** Is there a concrete, verifiable company-specific change (earnings, guidance, filing, contract, product, regulatory/legal event, M&A math) whose repricing is NOT already finished? If it's a pure chart move or basket move with no clear driver, or a takeover rumor already trading near the deal price, default to PASS unless the evidence is overwhelming.
+2. **Adversarial pre-mortem:** Assume the trade hits its stop in 2 days. What is the single most likely reason? (e.g., high-beta tape snapback against a weak hedge, imminent macro/retail read inside the window, or a gap-fade that already reversed.) If that failure mode is live inside the horizon and unprotected by the hedge, PASS.
+3. **Conviction (1–5) & p_win (5–95):**
+   - 1 = clear trap / negative EV; 2 = fails pre-mortem or lacks edge; 3 = passes pre-mortem with modest edge (1x); 4 = passes pre-mortem cleanly with strong catalyst + strong hedge or clear directional alignment (1.5x); 5 = rare A+ asymmetric setup (2x).
+   - Calibrate `p_win` honestly across 25–75% rather than clustering at 50%.
+4. **Hedge & Plan:** Require a genuinely correlated hedge (`corr >= 0.60`) for pairs; otherwise justify outright (`"hedge": null`) or pass. Give stops enough room (~1.5x ATR up to `max_stop_pct`) so normal volatility doesn't trip them.
+""".strip(),
+    },
+}
+
+
+def _repo_journal() -> Path:
+    return journal.JOURNAL
+
+
+def _replay_root(root: Path | None = None) -> Path:
+    return root or ROOT
+
+
+def _pass_key(session: str, slot: str) -> tuple[str, int, str]:
+    return (session, PASS_ORDER.get(slot, 99), slot)
+
+
+def list_passes() -> list[dict]:
+    """Every pass in the journal that has a live screen, saved agent reports, and entry marks."""
+    j = _repo_journal()
+    agents_dir = j / "research" / "agents"
+    screens_dir = j / "screens" / "live"
+    if not agents_dir.exists() or not screens_dir.exists():
+        return []
+
+    # Pull settled counts from proposals/entries quickly using learn.outcomes() if proposals exist.
+    by_pass_live: dict[tuple[str, str], dict] = {}
+    if (j / "paper" / "proposals").exists():
+        for p in proposals.every():
+            key = (p["session"], p.get("pass") or "")
+            rec = by_pass_live.setdefault(key, {"verdicts": 0, "takes": 0, "version": p.get("version")})
+            rec["verdicts"] += 1
+            if p["decision"] == "take":
+                rec["takes"] += 1
+
+    # Check settled counts per pass from dataset/verdicts.csv if present (fast), else None.
+    settled_map: dict[tuple[str, str], tuple[int, int]] = {}
+    vcsv = j / "dataset" / "verdicts.csv"
+    if vcsv.exists():
+        try:
+            df = pd.read_csv(vcsv, usecols=["session", "pass", "settled"])
+            df["settled"] = df["settled"].map({True: True, False: False, "True": True, "False": False})
+            for (sess, slot), g in df.groupby(["session", "pass"]):
+                settled_map[(str(sess), str(slot))] = (int((g["settled"] == True).sum()), len(g))
+        except Exception:  # noqa: BLE001
+            pass
+
+    out = []
+    for ag_path in sorted(agents_dir.glob("*.json")):
+        stem = ag_path.stem
+        if "-" not in stem:
+            continue
+        session, _, slot = stem.rpartition("-")
+        sc_path = screens_dir / f"{stem}.json"
+        if not sc_path.exists():
+            continue
+        m = entries.marks(session, slot)
+        has_marks = bool(m and m.get("prices"))
+        try:
+            sc = json.loads(sc_path.read_text())
+            ag = json.loads(ag_path.read_text())
+        except (OSError, ValueError):
+            continue
+        cands = [c["name"] for c in sc.get("candidates") or []]
+        agents = [a for run in ag.get("runs") or [] for a in run.get("agents") or []]
+        covered = len({n for a in agents for n in (a.get("names") or [])} & set(cands))
+        live_info = by_pass_live.get((session, slot), {})
+        set_n, tot_n = settled_map.get((session, slot), (0, len(cands)))
+        out.append({
+            "session": session,
+            "pass": slot,
+            "key": f"{session}-{slot}",
+            "version": live_info.get("version") or versions.label(session),
+            "candidates": len(cands),
+            "covered": covered,
+            "agents": len(agents),
+            "has_marks": has_marks,
+            "live_takes": live_info.get("takes", 0),
+            "settled": set_n,
+            "settled_frac": round(set_n / tot_n, 2) if tot_n else 0.0,
+        })
+    return sorted(out, key=lambda r: _pass_key(r["session"], r["pass"]))
+
+
+def list_experiments(root: Path | None = None) -> list[dict]:
+    """Saved replay experiments under data/replays/."""
+    r = _replay_root(root)
+    if not r.exists():
+        return []
+    out = []
+    for d in sorted(p for p in r.iterdir() if p.is_dir()):
+        meta_p = d / "meta.json"
+        meta = json.loads(meta_p.read_text()) if meta_p.exists() else {}
+        done = sorted((d / "passes").glob("*.json")) if (d / "passes").exists() else []
+        ok = 0
+        for p in done:
+            try:
+                if json.loads(p.read_text()).get("ok"):
+                    ok += 1
+            except (OSError, ValueError):
+                pass
+        out.append({
+            "name": d.name,
+            "variant": meta.get("variant"),
+            "model": meta.get("model"),
+            "effort": meta.get("effort"),
+            "include_side": bool(meta.get("include_side")),
+            "shuffle": bool(meta.get("shuffle")),
+            "passes_ok": ok,
+            "passes_total": len(done),
+            "created_at": meta.get("created_at"),
+        })
+    return out
+
+
+def _trim(text: str, limit: int) -> str:
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + f"\n\n[... trimmed at {limit:,} chars for replay context ...]"
+
+
+def _format_side_facts(facts: dict) -> str:
+    if not facts:
+        return ""
+    bits = []
+    fmt_map = [
+        ("short_pct_float", "short % float", lambda x: f"{x * 100:.1f}%"),
+        ("short_days_to_cover", "days to cover", lambda x: f"{x:.1f}d"),
+        ("short_change", "short chg", lambda x: f"{x * 100:+.1f}%"),
+        ("borrow_fee", "IBKR borrow fee", lambda x: f"{x:.2f}%"),
+        ("borrow_shares", "IBKR lendable", lambda x: f"{x:,.0f}"),
+        ("est_change_30d", "30d EPS rev", lambda x: f"{x * 100:+.1f}%"),
+        ("est_change_7d", "7d EPS rev", lambda x: f"{x * 100:+.1f}%"),
+        ("est_net_up_30d", "30d net up/down", lambda x: f"{x:+.0f}"),
+        ("rating_mean", "rating (1=SB..5=S)", lambda x: f"{x:.2f}"),
+        ("target_gap", "target gap", lambda x: f"{x * 100:+.1f}%"),
+        ("insider_net_pct_6m", "6m insider net", lambda x: f"{x * 100:+.2f}%"),
+        ("insider_buys_6m", "6m insider buys", lambda x: f"{x:.0f}"),
+        ("insider_sales_6m", "6m insider sales", lambda x: f"{x:.0f}"),
+    ]
+    for k, lbl, fn in fmt_map:
+        if k in facts and facts[k] is not None:
+            try:
+                bits.append(f"{lbl}: {fn(facts[k])}")
+            except (TypeError, ValueError):
+                pass
+    return "; ".join(bits)
+
+
+def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffle: bool = False,
+                  max_report_chars: int = MAX_REPORT_CHARS) -> tuple[str, dict]:
+    """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
+    j = _repo_journal()
+    sc_path = j / "screens" / "live" / f"{session}-{slot}.json"
+    ag_path = j / "research" / "agents" / f"{session}-{slot}.json"
+    if not sc_path.exists():
+        raise FileNotFoundError(f"missing frozen live screen: {sc_path}")
+    if not ag_path.exists():
+        raise FileNotFoundError(f"missing frozen agent reports: {ag_path}")
+
+    screen = json.loads(sc_path.read_text())
+    ag_doc = json.loads(ag_path.read_text())
+    all_agents = [a for run in ag_doc.get("runs") or [] for a in run.get("agents") or []]
+    market_reports = [a.get("report", "") for a in all_agents if not (a.get("names") or []) and a.get("report")]
+    by_name: dict[str, list[dict]] = {}
+    for a in all_agents:
+        for nm in a.get("names") or []:
+            by_name.setdefault(nm, []).append(a)
+
+    side_syms: dict[str, dict] = {}
+    if include_side:
+        sdoc = side.load(date.fromisoformat(session))
+        side_syms = (sdoc or {}).get("symbols") or {}
+
+    cands = list(screen.get("candidates") or [])
+    if shuffle and len(cands) > 1:
+        random.Random(f"replay|{session}|{slot}").shuffle(cands)
+
+    lines = [
+        f"# Frozen Pass Dossier — Session {session} ({slot} pass)",
+        "",
+        f"- **Phase:** {screen.get('phase') or 'unknown'} | **Prices at:** {screen.get('prices_at') or screen.get('built_at')}",
+        f"- **SPY 1d return:** {screen['spy_ret_1d'] * 100:+.2f}%" if screen.get("spy_ret_1d") is not None else "- **SPY 1d return:** n/a",
+        f"- **Candidates to judge:** {len(cands)}",
+    ]
+    if regime := screen.get("regime"):
+        lines.append(f"- **Market regime:** {' | '.join(regime) if isinstance(regime, list) else regime}")
+    if cal := screen.get("calendar_ahead"):
+        cal_txt = ", ".join(f"{e.get('event')} ({e.get('sessions_away')}d)" for e in cal[:6])
+        lines.append(f"- **Calendar ahead:** {cal_txt}")
+    if ovn := screen.get("overnight_sweep"):
+        if ovn.get("swept") and ovn.get("hedges"):
+            lines.append(f"- **Overnight-trading hedge ETFs:** {', '.join(ovn['hedges'][:20])}")
+
+    if market_reports:
+        lines += ["", "## Market Context (Frozen Research Agent)"]
+        # Prefer the longest/most complete market writeup, cap total market text.
+        budget = MAX_MARKET_CHARS
+        for idx, rep in enumerate(market_reports[:2], 1):
+            chunk = _trim(rep, budget // max(min(len(market_reports), 2), 1))
+            if len(market_reports) > 1:
+                lines.append(f"\n### Market Report {idx}")
+            lines.append(chunk)
+
+    lines += ["", "## Candidates"]
+    covered = 0
+    for idx, c in enumerate(cands, 1):
+        name = c["name"]
+        nums = c.get("numbers") or {}
+        daily_move = nums.get("atr_pct") if c.get("kind") in ("stock", "etf") else nums.get("sd_20d")
+        max_stop = rules.max_stop_pct(daily_move)
+        def_plan = rules.default_plan(c)
+        sides = rules._sides(c)
+        legs_txt = (f"long {', '.join(sides[0]) or 'none'} / short {', '.join(sides[1]) or 'none'}"
+                    if sides else "none")
+        fit = c.get("hedge_fit") or {}
+        hedge_txt = c.get("hedge") or "none"
+        if fit.get("corr_60d") is not None:
+            hedge_txt += f" (corr {fit['corr_60d']:+.2f}, beta {fit.get('beta_60d', 0):.2f}{', WEAK' if fit.get('weak') else ''})"
+        nxt = c.get("next_earnings")
+        earn_txt = (f"{nxt['date']} {nxt['when']} ({nxt['sessions_away']} sessions away)"
+                    if isinstance(nxt, dict) and nxt.get("date") else "none within window")
+
+        lines += [
+            "",
+            f"### {idx}. `{name}` ({c.get('kind', 'stock')} | {c.get('setup')} | direction: {c.get('direction')})",
+            f"- **Default legs:** {legs_txt} | **Default hedge:** {hedge_txt}",
+            f"- **Default plan:** {def_plan['horizon_days']}d, stop {def_plan['stop']['spread_pct']:g}% | **Allowed stop range:** -1% to -{max_stop:g}%",
+            f"- **Screen trigger:** {c.get('why') or ''}",
+            f"- **Chart:** {c.get('chart') or ''}",
+            f"- **Next earnings:** {earn_txt}",
+        ]
+        if c.get("overnight_note"):
+            lines.append(f"- **Overnight quote:** {c['overnight_note']}")
+        if c.get("members"):
+            lines.append(f"- **Basket members:** {', '.join(c['members'])}")
+        if c.get("also"):
+            lines.append(f"- **Also triggered:** {', '.join(c['also'])}")
+
+        if include_side:
+            # Attach side facts for single stock or average/list for basket members
+            s_names = c.get("members") if c.get("kind") == "basket" else ([name] if c.get("kind") == "stock" else [])
+            s_bits = []
+            for sn in s_names or []:
+                f = (side_syms.get(sn) or {}).get("facts")
+                if f and (txt := _format_side_facts(f)):
+                    s_bits.append(f"{sn}: {txt}" if len(s_names) > 1 else txt)
+            if s_bits:
+                lines.append(f"- **Pre-open side facts:** {' | '.join(s_bits)}")
+
+        reps = by_name.get(name) or []
+        if reps:
+            covered += 1
+            per_cap = max(2500, max_report_chars // len(reps))
+            for r_i, a in enumerate(reps, 1):
+                tag = f"Research Agent {r_i}" if len(reps) > 1 else "Research Agent Report"
+                lines.append(f"\n#### {tag} (`{a.get('model') or 'sonnet'}`)")
+                lines.append(_trim(a.get("report") or "", per_cap))
+        else:
+            lines.append("\n#### Research Agent Report\n_No saved agent report for this candidate._")
+
+    dossier = "\n".join(lines) + "\n"
+    meta = {
+        "session": session,
+        "pass": slot,
+        "candidates": [c["name"] for c in cands],
+        "count": len(cands),
+        "covered": covered,
+        "market_reports": len(market_reports),
+        "include_side": include_side,
+        "shuffle": shuffle,
+        "chars": len(dossier),
+    }
+    return dossier, meta
+
+
+def _extract_json(text: str) -> dict:
+    """Parse JSON from model output, tolerating fenced ```json ... ``` blocks or leading/trailing whitespace."""
+    raw = (text or "").strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^```(?:json)?\s*", "", raw)
+        raw = re.sub(r"\s*```$", "", raw).strip()
+    try:
+        obj = json.loads(raw)
+        if isinstance(obj, dict):
+            return obj
+    except ValueError:
+        pass
+    # Fallback: find outermost {...}
+    start, end = raw.find("{"), raw.rfind("}")
+    if start != -1 and end > start:
+        obj = json.loads(raw[start:end + 1])
+        if isinstance(obj, dict):
+            return obj
+    raise ValueError(f"could not parse JSON object from judge reply ({raw[:160]!r})")
+
+
+def _validate_draft(raw_draft: dict, session_str: str, slot: str, screen: dict) -> list[dict]:
+    """Validate a replayed judge draft with the exact same proposals._proposal() + rank rules as live passes."""
+    session = date.fromisoformat(session_str)
+    cands = {c["name"]: (i, c) for i, c in enumerate(screen.get("candidates") or [], 1)}
+    raws = raw_draft.get("proposals")
+    if not isinstance(raws, list) or not raws:
+        raise ValueError("draft must contain a non-empty 'proposals' list")
+    ranks = proposals._ranks(raws)
+    out = []
+    seen = set()
+    for raw, rank in zip(raws, ranks):
+        if not raw.get("candidate"):
+            raise ValueError("replay drafts must judge only screen candidates (each item needs 'candidate')")
+        p = {**proposals._proposal(raw, session, screen, cands, kind=slot),
+             "session": session_str, "pass": slot, "rank": rank, "ranked": len(raws)}
+        if p["name"] in seen:
+            raise ValueError(f"{p['name']} appears twice in replay draft")
+        seen.add(p["name"])
+        out.append(p)
+    order = sorted(out, key=lambda p: p["rank"])
+    for a, b in zip(order, order[1:]):
+        if b["conviction"] > a["conviction"]:
+            raise ValueError(
+                f"{b['name']} is ranked {b['rank']} with conviction {b['conviction']}, below {a['name']} "
+                f"at rank {a['rank']} with conviction {a['conviction']}: higher conviction must rank higher"
+            )
+    if missing := [nm for nm in cands if nm not in seen]:
+        raise ValueError(f"missing {len(missing)} candidate(s): {', '.join(missing)}")
+    for k, p in enumerate(out, 1):
+        p["id"] = f"{session_str}-{slot}-R{k:02d}"
+    return out
+
+
+def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int) -> dict:
+    """Run Claude Code headless with zero tools, zero disk access, and zero session persistence."""
+    exe = passes.binary()
+    token = os.environ.get("FR_CLAUDE_TOKEN")
+    if not exe or not token:
+        raise RuntimeError("Claude Code binary not found" if not exe else "FR_CLAUDE_TOKEN is not set in .env")
+    env = {
+        **os.environ,
+        "CLAUDE_CODE_OAUTH_TOKEN": token,
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    }
+    cmd = [
+        exe, "-p",
+        "--model", model,
+        "--effort", effort,
+        "--output-format", "json",
+        "--tools", "",
+        "--setting-sources", "",
+        "--no-session-persistence",
+        "--permission-mode", "dontAsk",
+        "--system-prompt", _SYSTEM_PROMPT,
+    ]
+    with tempfile.TemporaryDirectory(prefix="fr-replay-") as empty_dir:
+        done = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, cwd=empty_dir)
+    if done.returncode != 0 and not done.stdout.strip():
+        raise RuntimeError(f"claude exited {done.returncode}: {done.stderr[-300:].strip()}")
+    reply = json.loads(done.stdout)
+    if reply.get("is_error"):
+        raise RuntimeError(f"claude returned error: {str(reply.get('result'))[:250]}")
+    return {
+        "text": reply.get("result") or "",
+        "cost_usd": reply.get("total_cost_usd"),
+        "usage": reply.get("usage"),
+        "duration_ms": reply.get("duration_api_ms") or reply.get("duration_ms"),
+    }
+
+
+def resolve_variant(variant: str = "v6", prompt_file: Path | None = None,
+                    include_side: bool | None = None) -> tuple[str, bool, str]:
+    """Return (rubric_text, include_side_bool, label)."""
+    if prompt_file is not None:
+        text = Path(prompt_file).read_text().strip()
+        if not text:
+            raise ValueError(f"prompt file is empty: {prompt_file}")
+        return text, bool(include_side), f"file:{Path(prompt_file).name}"
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown variant {variant!r}; choose one of {', '.join(VARIANTS)}")
+    spec = VARIANTS[variant]
+    use_side = spec["include_side"] if include_side is None else bool(include_side)
+    return spec["rubric"], use_side, variant
+
+
+def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
+               include_side: bool = False, shuffle: bool = False, timeout: int = DEFAULT_TIMEOUT,
+               runner=None) -> dict:
+    """Judge one frozen pass completely offline, with 1 automatic validation-fix retry."""
+    t0 = time.monotonic()
+    j = _repo_journal()
+    screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
+    dossier, dmeta = build_dossier(session, slot, include_side=include_side, shuffle=shuffle)
+    base_prompt = f"{rubric}\n\n{_SCHEMA_INSTRUCTIONS}\n\n---\n\n{dossier}"
+    call = runner or _claude_runner
+
+    last_err = None
+    total_cost = 0.0
+    prompt = base_prompt
+    for attempt in (1, 2):
+        try:
+            resp = call(prompt, model=model, effort=effort, timeout=timeout)
+            if resp.get("cost_usd"):
+                total_cost += float(resp["cost_usd"])
+            raw = _extract_json(resp.get("text") or "")
+            validated = _validate_draft(raw, session, slot, screen)
+            return {
+                "ok": True,
+                "session": session,
+                "pass": slot,
+                "model": model,
+                "effort": effort,
+                "attempts": attempt,
+                "minutes": round((time.monotonic() - t0) / 60, 2),
+                "cost_usd": round(total_cost, 4) if total_cost else None,
+                "dossier": dmeta,
+                "summary": str(raw.get("summary") or ""),
+                "proposals": validated,
+                "at": datetime.now(NY).isoformat(timespec="seconds"),
+            }
+        except Exception as e:  # noqa: BLE001
+            last_err = f"{type(e).__name__}: {e}"
+            if attempt == 1:
+                prompt = (
+                    f"{base_prompt}\n\n"
+                    f"IMPORTANT: Your previous attempt failed validation with this exact error:\n"
+                    f"{last_err}\n\n"
+                    f"Return a corrected complete JSON object fixing this error."
+                )
+    return {
+        "ok": False,
+        "session": session,
+        "pass": slot,
+        "model": model,
+        "effort": effort,
+        "attempts": 2,
+        "minutes": round((time.monotonic() - t0) / 60, 2),
+        "cost_usd": round(total_cost, 4) if total_cost else None,
+        "dossier": dmeta,
+        "error": last_err,
+        "proposals": [],
+        "at": datetime.now(NY).isoformat(timespec="seconds"),
+    }
+
+
+def select_passes(spec: str = "settled", limit: int | None = None, *, since: str | None = None,
+                  model: str | None = None) -> list[dict]:
+    """Filter replayable passes by `spec`:
+      - 'settled': passes with marks and >= 80% settled verdicts
+      - 'all': all passes with marks
+      - 'pre-v5' / 'v5' / 'v6': passes in that version with marks
+      - comma-separated keys ('2026-11-18-night,2026-11-23-morning') or session dates ('2026-11-18')
+
+    When `model` has a known knowledge cutoff in `MODEL_CUTOFFS` (or `since` is given), passes on or before
+    that cutoff are automatically excluded so a newer model can never judge passes inside its training window.
+    """
+    avail = [p for p in list_passes() if p["has_marks"] and p["candidates"] > 0]
+    cutoff = MODEL_CUTOFFS.get(model or "")
+    floor = max(x for x in (cutoff, since) if x) if (cutoff or since) else None
+    if floor:
+        avail = [p for p in avail if p["session"] > floor]
+    if spec == "settled":
+        chosen = [p for p in avail if p["settled_frac"] >= 0.8]
+    elif spec == "all":
+        chosen = avail
+    elif spec in ("pre-v5", "v5", "v6"):
+        chosen = [p for p in avail if p["version"] == spec]
+    else:
+        wanted = {tok.strip() for tok in spec.split(",") if tok.strip()}
+        chosen = [p for p in avail if p["key"] in wanted or p["session"] in wanted]
+    if limit is not None and limit > 0:
+        chosen = chosen[:limit]
+    return chosen
+
+
+def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None = None,
+                   model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
+                   passes_spec: str = "settled", workers: int = 3,
+                   include_side: bool | None = None, shuffle: bool = False,
+                   since: str | None = None, limit: int | None = None, force: bool = False,
+                   root: Path | None = None, runner=None, on_done=None) -> dict:
+    """Run (or resume) an offline replay experiment across selected passes in parallel."""
+    if not re.match(r"^[A-Za-z0-9._-]+$", name):
+        raise ValueError("experiment name must contain only letters, digits, '.', '_' or '-'")
+    rubric, use_side, vlabel = resolve_variant(variant, prompt_file, include_side)
+    selected = select_passes(passes_spec, limit=limit, since=since, model=model)
+    if not selected:
+        cutoff = MODEL_CUTOFFS.get(model)
+        extra = f" after cutoff {max(x for x in (cutoff, since) if x)}" if (cutoff or since) else ""
+        raise ValueError(f"no replayable passes matched {passes_spec!r}{extra}")
+
+    exp_dir = _replay_root(root) / name
+    pass_dir = exp_dir / "passes"
+    pass_dir.mkdir(parents=True, exist_ok=True)
+
+    meta = {
+        "name": name,
+        "variant": vlabel,
+        "model": model,
+        "effort": effort,
+        "include_side": use_side,
+        "shuffle": shuffle,
+        "passes_spec": passes_spec,
+        "prompt_sha": hashlib.sha256(rubric.encode()).hexdigest()[:12],
+        "rubric": rubric,
+        "created_at": datetime.now(NY).isoformat(timespec="seconds"),
+    }
+    storage.atomic_write_text(exp_dir / "meta.json", json.dumps(meta, indent=1) + "\n")
+
+    todo = []
+    cached = []
+    for p in selected:
+        out_p = pass_dir / f"{p['key']}.json"
+        if not force and out_p.exists():
+            try:
+                old = json.loads(out_p.read_text())
+                if old.get("ok"):
+                    cached.append(old)
+                    continue
+            except (OSError, ValueError):
+                pass
+        todo.append(p)
+
+    results = list(cached)
+    if todo:
+        def _one(p_info: dict) -> dict:
+            res = judge_pass(
+                p_info["session"], p_info["pass"],
+                rubric=rubric, model=model, effort=effort,
+                include_side=use_side, shuffle=shuffle, runner=runner,
+            )
+            storage.atomic_write_text(pass_dir / f"{p_info['key']}.json",
+                                      json.dumps(res, indent=1, default=journal._json_default) + "\n")
+            return res
+
+        max_w = max(1, min(workers, len(todo)))
+        if max_w == 1:
+            for p_info in todo:
+                res = _one(p_info)
+                results.append(res)
+                if on_done:
+                    on_done(res)
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_w) as pool:
+                futs = {pool.submit(_one, p_info): p_info for p_info in todo}
+                for fut in concurrent.futures.as_completed(futs):
+                    res = fut.result()
+                    results.append(res)
+                    if on_done:
+                        on_done(res)
+
+    results.sort(key=lambda r: _pass_key(r["session"], r["pass"]))
+    return {
+        "name": name,
+        "dir": str(exp_dir),
+        "variant": vlabel,
+        "model": model,
+        "effort": effort,
+        "total": len(results),
+        "cached": len(cached),
+        "ok": sum(bool(r.get("ok")) for r in results),
+        "failed": [f"{r['session']}-{r['pass']}: {r.get('error')}" for r in results if not r.get("ok")],
+        "cost_usd": round(sum(float(r.get("cost_usd") or 0) for r in results), 4),
+        "results": results,
+    }
+
+
+# ---- Scoring & Paired A/B Comparison ------------------------------------------------------------------------
+
+def _load_experiment_proposals(name: str, root: Path | None = None) -> tuple[dict, list[dict]]:
+    exp_dir = _replay_root(root) / name
+    if not exp_dir.exists():
+        raise FileNotFoundError(f"replay experiment not found: {exp_dir}")
+    meta = json.loads((exp_dir / "meta.json").read_text()) if (exp_dir / "meta.json").exists() else {"name": name}
+    props = []
+    for p in sorted((exp_dir / "passes").glob("*.json")):
+        doc = json.loads(p.read_text())
+        if doc.get("ok"):
+            props.extend(doc.get("proposals") or [])
+    return meta, props
+
+
+def _price_fallback(sym: str, at_iso: str | None, session: str, close_map: dict, raw_map: dict, ix: dict) -> float | None:
+    """Fallback pass-time price if a replay judge swapped to a hedge ETF absent from entries/<session>.json marks."""
+    d = date.fromisoformat(session)
+    if at_iso and sym in ix and not ix[sym].empty:
+        at = datetime.fromisoformat(at_iso).astimezone(NY)
+        s = ix[sym]
+        before = s[s.index <= at]
+        if not before.empty and (at - before.index[-1]).total_seconds() <= 6 * 3600:
+            return float(before.iloc[-1])
+    prev = journal.previous_trading_day(d)
+    rs = raw_map.get(sym)
+    if rs is not None and not rs.empty:
+        le = rs[rs.index <= prev]
+        if not le.empty:
+            return float(le.iloc[-1])
+    cs = close_map.get(sym)
+    if cs is not None and not cs.empty:
+        le = cs[cs.index <= prev]
+        if not le.empty:
+            return float(le.iloc[-1])
+    return None
+
+
+def score_proposals(props: list[dict], *, today: date | None = None) -> list[dict]:
+    """Score any list of proposals (replayed or live) using learn._mark_outcome's exact 5-minute-bar stop replay."""
+    if not props:
+        return []
+    default_hedges = {h for p in props if (h := (p.get("signal") or {}).get("hedge"))}
+    symbols = sorted({s for p in props for s in [*p["long"], *p["short"]]} | default_hedges | {"SPY"})
+    px = bars.load(symbols)
+    indexed = learn._index_bars(px)
+    close_map, raw_map = indexed
+    ix = bars.load_intraday(symbols)
+    again = learn.repeats(props)
+    spread_cache: dict[str, dict | None] = {}
+    out = []
+    for p in props:
+        sess = p["session"]
+        slot = p.get("pass") or ""
+        m = entries.marks(sess, slot)
+        marks_use = None
+        if m and m.get("prices"):
+            prices = dict(m["prices"])
+            for sym in [*p["long"], *p["short"], *((p.get("signal") or {}).get("hedge") and [(p.get("signal") or {}).get("hedge")] or [])]:
+                if sym not in prices:
+                    fb = _price_fallback(sym, m.get("at"), sess, close_map, raw_map, ix)
+                    if fb is not None:
+                        prices[sym] = round(fb, 4)
+            marks_use = {**m, "prices": prices}
+
+        plan = def_plan_res = None
+        if p.get("plan") and (p["long"] or p["short"]) and not px.empty and marks_use:
+            plan = learn._mark_outcome(p, px, ix, today=today, marks=marks_use, _indexed=indexed)
+            def_legs, def_plan = learn._default_legs_and_plan(p)
+            own_legs = (list(p["long"]), list(p["short"]))
+            if def_legs == own_legs and def_plan == p["plan"]:
+                def_plan_res = plan
+            else:
+                def_plan_res = learn._mark_outcome(p, px, ix, today=today, override_legs=def_legs,
+                                                   override_plan=def_plan, marks=marks_use, _indexed=indexed)
+
+        done = bool(plan) and plan["status"] in ("time", "stopped")
+        def_done = bool(def_plan_res) and def_plan_res["status"] in ("time", "stopped")
+        if sess not in spread_cache:
+            spread_cache[sess] = spreads.load(sess)
+        tr = spreads.verdict(p, spread_cache[sess], None, None)
+        stop_pct = ((p.get("plan") or {}).get("stop") or {}).get("spread_pct")
+        plan_bps = plan["bps"] if done else None
+        plan_so_far = plan["bps"] if plan and not done and "bps" in plan else None
+        def_bps = def_plan_res["bps"] if def_done else None
+        def_so_far = def_plan_res["bps"] if def_plan_res and not def_done and "bps" in def_plan_res else None
+        out.append({
+            "id": p["id"],
+            "session": sess,
+            "pass": slot,
+            "pass_key": f"{sess}-{slot}",
+            "name": p["name"],
+            "kind": p["kind"],
+            "setup": p["setup"],
+            "door": p.get("door"),
+            "route": p.get("route"),
+            "direction": p["direction"],
+            "decision": p["decision"],
+            "verdict": p["decision"],
+            "conviction": p["conviction"],
+            "p_win": p.get("p_win"),
+            "rank": p.get("rank"),
+            "ranked": p.get("ranked"),
+            "stop_pct": stop_pct,
+            "horizon_days": (p.get("plan") or {}).get("horizon_days"),
+            "repeat_of": again.get(p["id"]),
+            "tradeable": tr["tradeable"],
+            "plan_status": plan["status"] if plan else None,
+            "plan_bps": plan_bps,
+            "plan_mature": bool(plan and plan.get("mature")),
+            "plan_so_far_bps": plan_so_far,
+            "plan_r": rules.r_multiple(plan_bps, stop_pct),
+            "eff_bps": plan_bps if plan_bps is not None else plan_so_far,
+            "eff_r": rules.r_multiple(plan_bps if plan_bps is not None else plan_so_far, stop_pct),
+            "default_plan_bps": def_bps,
+            "default_plan_mature": bool(def_plan_res and def_plan_res.get("mature")),
+            "default_eff_bps": def_bps if def_bps is not None else def_so_far,
+            "spy_bps": plan.get("spy_bps") if done else None,
+        })
+    return out
+
+
+def _summarize_arm(rows: list[dict], *, settled_only: bool = True, cost_bps: float = learn.EST_COST_BPS) -> dict:
+    """Compute core metrics for one arm (replay variant or live baseline)."""
+    if settled_only:
+        usable = [r for r in rows if r["plan_bps"] is not None and r.get("plan_mature")]
+        bp_key, def_key, r_key = "plan_bps", "default_plan_bps", "plan_r"
+    else:
+        usable = [r for r in rows if r["eff_bps"] is not None]
+        bp_key, def_key, r_key = "eff_bps", "default_eff_bps", "eff_r"
+
+    takes = [r for r in usable if r["decision"] == "take"]
+    passes_ = [r for r in usable if r["decision"] == "pass"]
+    t_bp = [float(r[bp_key]) for r in takes]
+    p_bp = [float(r[bp_key]) for r in passes_]
+    t_def = [float(r[def_key]) for r in takes if r.get(def_key) is not None]
+    p_def = [float(r[def_key]) for r in passes_ if r.get(def_key) is not None]
+    t_r = [float(r[r_key]) for r in takes if r.get(r_key) is not None]
+
+    # Session-clustered take-minus-pass gap (default plan after costs)
+    by_sess: dict[str, list[dict]] = {}
+    for r in usable:
+        by_sess.setdefault(r["session"], []).append(r)
+    sess_gaps = []
+    for _, g in sorted(by_sess.items()):
+        ts = [float(r[def_key]) for r in g if r["decision"] == "take" and r.get(def_key) is not None]
+        ps = [float(r[def_key]) for r in g if r["decision"] == "pass" and r.get(def_key) is not None]
+        if ts and ps:
+            sess_gaps.append(mean(ts) - mean(ps) - cost_bps)
+
+    # Pass-level rank IC
+    pass_ics: dict[str, float] = {}
+    pass_only_ics: dict[str, float] = {}
+    by_pass: dict[str, list[dict]] = {}
+    for r in usable:
+        by_pass.setdefault(r["pass_key"], []).append(r)
+    for pk, g in sorted(by_pass.items()):
+        ranked = [r for r in g if r.get("rank")]
+        if len(ranked) >= learn.MIN_RANKED:
+            ic = learn._spearman([-r["rank"] for r in ranked], [float(r[bp_key]) for r in ranked])
+            if ic is not None:
+                pass_ics[pk] = ic
+        rp = [r for r in ranked if r["decision"] == "pass"]
+        if len(rp) >= learn.MIN_RANKED:
+            icp = learn._spearman([-r["rank"] for r in rp], [float(r[bp_key]) for r in rp])
+            if icp is not None:
+                pass_only_ics[pk] = icp
+
+    ic_vals = list(pass_ics.values())
+    ic_sd = learn._sample_sd(ic_vals) if len(ic_vals) >= 3 else None
+    ic_t = round(mean(ic_vals) / (ic_sd / math.sqrt(len(ic_vals))), 2) if ic_sd and ic_sd > 0 else None
+
+    conv_counts = {str(c): sum(r["conviction"] == c for r in rows) for c in range(1, 6)}
+    pw_t = [r["p_win"] for r in rows if r["decision"] == "take" and r.get("p_win") is not None]
+    pw_p = [r["p_win"] for r in rows if r["decision"] == "pass" and r.get("p_win") is not None]
+
+    return {
+        "n": len(usable),
+        "n_all": len(rows),
+        "passes": len(by_pass),
+        "takes": len(takes),
+        "take_rate": round(len(takes) / len(usable), 3) if usable else 0.0,
+        "take_mean_bp": round(mean(t_bp), 1) if t_bp else None,
+        "take_med_bp": round(median(t_bp), 1) if t_bp else None,
+        "take_win": round(sum(x > 0 for x in t_bp) / len(t_bp), 3) if t_bp else None,
+        "take_mean_r": round(mean(t_r), 3) if t_r else None,
+        "pass_mean_bp": round(mean(p_bp), 1) if p_bp else None,
+        "raw_gap_bp": round(mean(t_bp) - mean(p_bp) - cost_bps, 1) if t_bp and p_bp else None,
+        "default_gap_bp": round(mean(t_def) - mean(p_def) - cost_bps, 1) if t_def and p_def else None,
+        "session_clustered": learn._session_stat(sess_gaps),
+        "rank_ic": round(mean(ic_vals), 3) if ic_vals else None,
+        "rank_ic_t": ic_t,
+        "rank_ic_pos": f"{sum(x > 0 for x in ic_vals)}/{len(ic_vals)}" if ic_vals else "0/0",
+        "pass_only_ic": round(mean(pass_only_ics.values()), 3) if pass_only_ics else None,
+        "conviction_counts": conv_counts,
+        "p_win_take": {"min": min(pw_t), "med": round(median(pw_t), 1), "max": max(pw_t)} if pw_t else None,
+        "p_win_pass": {"min": min(pw_p), "med": round(median(pw_p), 1), "max": max(pw_p)} if pw_p else None,
+        "_pass_ics": pass_ics,
+    }
+
+
+def _paired_diff(var_rows: list[dict], base_rows: list[dict], *, settled_only: bool = True) -> dict:
+    """Paired A/B comparison on the exact same (pass_key, name) candidates."""
+    bp_key = "plan_bps" if settled_only else "eff_bps"
+    def_key = "default_plan_bps" if settled_only else "default_eff_bps"
+    r_key = "plan_r" if settled_only else "eff_r"
+
+    def filt(rs: list[dict]) -> dict[tuple[str, str], dict]:
+        out = {}
+        for r in rs:
+            ok = (r["plan_bps"] is not None and r.get("plan_mature")) if settled_only else (r["eff_bps"] is not None)
+            if ok:
+                out[(r["pass_key"], r["name"])] = r
+        return out
+
+    vm, bm = filt(var_rows), filt(base_rows)
+    common_keys = sorted(set(vm) & set(bm))
+    agreed, added, dropped = [], [], []
+    for k in common_keys:
+        vr, br = vm[k], bm[k]
+        vt, bt = vr["decision"] == "take", br["decision"] == "take"
+        if vt and bt:
+            agreed.append((vr, br))
+        elif vt and not bt:
+            added.append((vr, br))
+        elif bt and not vt:
+            dropped.append((vr, br))
+
+    def _bucket(pairs: list[tuple[dict, dict]], use_var: bool = True) -> dict:
+        if not pairs:
+            return {"n": 0}
+        rs = [a if use_var else b for a, b in pairs]
+        bps = [float(r[bp_key]) for r in rs]
+        defs = [float(r[def_key]) for r in rs if r.get(def_key) is not None]
+        rm = [float(r[r_key]) for r in rs if r.get(r_key) is not None]
+        return {
+            "n": len(rs),
+            "mean_bp": round(mean(bps), 1),
+            "med_bp": round(median(bps), 1),
+            "default_bp": round(mean(defs), 1) if defs else None,
+            "mean_r": round(mean(rm), 3) if rm else None,
+            "win": round(sum(x > 0 for x in bps) / len(bps), 3),
+        }
+
+    # Paired pass-by-pass delta in take-minus-pass and rank IC
+    common_passes = sorted({k[0] for k in common_keys})
+    ic_deltas, gap_deltas = [], []
+    for pk in common_passes:
+        vg = [vm[k] for k in common_keys if k[0] == pk]
+        bg = [bm[k] for k in common_keys if k[0] == pk]
+        if len(vg) >= learn.MIN_RANKED:
+            iv = learn._spearman([-r["rank"] for r in vg if r.get("rank")], [float(r[bp_key]) for r in vg if r.get("rank")])
+            ib = learn._spearman([-r["rank"] for r in bg if r.get("rank")], [float(r[bp_key]) for r in bg if r.get("rank")])
+            if iv is not None and ib is not None:
+                ic_deltas.append(iv - ib)
+        vt_bp = [float(r[def_key]) for r in vg if r["decision"] == "take" and r.get(def_key) is not None]
+        vp_bp = [float(r[def_key]) for r in vg if r["decision"] == "pass" and r.get(def_key) is not None]
+        bt_bp = [float(r[def_key]) for r in bg if r["decision"] == "take" and r.get(def_key) is not None]
+        bp_bp = [float(r[def_key]) for r in bg if r["decision"] == "pass" and r.get(def_key) is not None]
+        if vt_bp and vp_bp and bt_bp and bp_bp:
+            gap_deltas.append((mean(vt_bp) - mean(vp_bp)) - (mean(bt_bp) - mean(bp_bp)))
+
+    def _paired_stat(vals: list[float], dec: int = 1) -> dict:
+        if not vals:
+            return {"n": 0, "mean": None, "t": None}
+        sd = learn._sample_sd(vals) if len(vals) >= 3 else None
+        t = round(mean(vals) / (sd / math.sqrt(len(vals))), 2) if sd and sd > 0 else None
+        return {"n": len(vals), "mean": round(mean(vals), dec), "pos": f"{sum(x > 0 for x in vals)}/{len(vals)}", "t": t}
+
+    union_takes = len(agreed) + len(added) + len(dropped)
+    return {
+        "common_candidates": len(common_keys),
+        "common_passes": len(common_passes),
+        "take_jaccard": round(len(agreed) / union_takes, 3) if union_takes else None,
+        "agreed_takes": _bucket(agreed, use_var=True),
+        "added_takes": _bucket(added, use_var=True),
+        "dropped_takes": _bucket(dropped, use_var=False),
+        "paired_ic_delta": _paired_stat(ic_deltas, dec=3),
+        "paired_gap_delta_bp": _paired_stat(gap_deltas, dec=1),
+    }
+
+
+def score_experiment(name: str, *, compare: str | None = "live", split: str | None = None,
+                     all_so_far: bool = False, root: Path | None = None, today: date | None = None) -> dict:
+    """Score a saved replay experiment and optionally run a paired A/B comparison against 'live' or another replay."""
+    meta, var_props = _load_experiment_proposals(name, root=root)
+    if not var_props:
+        raise ValueError(f"experiment {name!r} has no successful replayed passes to score")
+    var_rows = score_proposals(var_props, today=today)
+    replayed_passes = {r["pass_key"] for r in var_rows}
+    settled_only = not all_so_far
+
+    base_rows = None
+    base_label = None
+    if compare:
+        if compare == "live":
+            base_label = "live"
+            live_props = [p for p in proposals.every() if f"{p['session']}-{p.get('pass') or ''}" in replayed_passes and p.get("kind") != "own"]
+            base_rows = score_proposals(live_props, today=today)
+        else:
+            base_label = compare
+            _, b_props = _load_experiment_proposals(compare, root=root)
+            b_props = [p for p in b_props if f"{p['session']}-{p.get('pass') or ''}" in replayed_passes]
+            base_rows = score_proposals(b_props, today=today)
+
+    def _pack(vr: list[dict], br: list[dict] | None) -> dict:
+        v_sum = _summarize_arm(vr, settled_only=settled_only)
+        v_sum.pop("_pass_ics", None)
+        out = {"variant": v_sum}
+        if br is not None:
+            b_sum = _summarize_arm(br, settled_only=settled_only)
+            b_sum.pop("_pass_ics", None)
+            out["baseline"] = b_sum
+            out["paired"] = _paired_diff(vr, br, settled_only=settled_only)
+        return out
+
+    result = {
+        "name": name,
+        "meta": {k: v for k, v in meta.items() if k != "rubric"},
+        "compare": base_label,
+        "settled_only": settled_only,
+        "passes": sorted(replayed_passes),
+        "overall": _pack(var_rows, base_rows),
+    }
+    if split:
+        v_tr = [r for r in var_rows if r["session"] <= split]
+        v_ho = [r for r in var_rows if r["session"] > split]
+        b_tr = [r for r in base_rows if r["session"] <= split] if base_rows is not None else None
+        b_ho = [r for r in base_rows if r["session"] > split] if base_rows is not None else None
+        result["split"] = {
+            "cutoff": split,
+            "train": _pack(v_tr, b_tr),
+            "holdout": _pack(v_ho, b_ho),
+        }
+    return result
+
+
+def format_report(res: dict) -> str:
+    """Human-readable terminal scorecard for `fr replay score`."""
+    m = res["meta"]
+    mode = "settled only" if res["settled_only"] else "all priced so far"
+    lines = [
+        f"Replay scorecard: {res['name']}  ({m.get('variant')}, {m.get('model')} / {m.get('effort')}, "
+        f"{len(res['passes'])} passes, {mode})",
+        f"  side_facts={bool(m.get('include_side'))}  shuffle={bool(m.get('shuffle'))}  prompt_sha={m.get('prompt_sha')}",
+    ]
+
+    def _fmt_arm(label: str, a: dict) -> list[str]:
+        sc = a["session_clustered"]
+        conv = " ".join(f"c{k}:{v}" for k, v in a["conviction_counts"].items() if v)
+        pw = ""
+        if a.get("p_win_take"):
+            pt = a["p_win_take"]
+            pw = f"  p_win(take) {pt['min']}-{pt['max']} (med {pt['med']})"
+        return [
+            f"  [{label}] n={a['n']} ({a['passes']} passes), takes={a['takes']} ({a['take_rate']*100:.1f}%)",
+            f"    takes:   mean {a['take_mean_bp']:+.1f} bp  med {a['take_med_bp']:+.1f}  win {a['take_win']*100:.0f}%  mean_r {a['take_mean_r']:+.2f}R"
+            if a["take_mean_bp"] is not None else "    takes:   none",
+            f"    passes:  mean {a['pass_mean_bp']:+.1f} bp | gap (default-plan, net 25bp): {a['default_gap_bp']:+.1f} bp  "
+            f"(sess t={sc['t']}, p={sc['p_value']})"
+            if a["default_gap_bp"] is not None else f"    passes:  mean {a['pass_mean_bp']} bp",
+            f"    rank IC: {a['rank_ic']:+.3f} (t={a['rank_ic_t']}, pos {a['rank_ic_pos']}) | pass-only IC: {a['pass_only_ic']}"
+            if a["rank_ic"] is not None else "    rank IC: n/a",
+            f"    conv:    {conv}{pw}",
+        ]
+
+    def _fmt_block(title: str, blk: dict) -> None:
+        lines.append(f"\n{title}")
+        lines.extend(_fmt_arm(res["name"], blk["variant"]))
+        if "baseline" in blk:
+            lines.extend(_fmt_arm(res["compare"], blk["baseline"]))
+            pd_ = blk["paired"]
+            ic_d = pd_["paired_ic_delta"]
+            gp_d = pd_["paired_gap_delta_bp"]
+            lines.append(f"  [Paired A/B vs {res['compare']}] common={pd_['common_candidates']} across {pd_['common_passes']} passes, take overlap (Jaccard)={pd_['take_jaccard']}")
+            if gp_d["n"]:
+                lines.append(f"    paired gap delta (var - base): {gp_d['mean']:+.1f} bp (pos {gp_d['pos']}, t={gp_d['t']})")
+            if ic_d["n"]:
+                lines.append(f"    paired IC delta  (var - base): {ic_d['mean']:+.3f} (pos {ic_d['pos']}, t={ic_d['t']})")
+            for lbl, key in (("Agreed takes", "agreed_takes"), ("Added takes (var only)", "added_takes"), ("Dropped takes (base only)", "dropped_takes")):
+                b = pd_[key]
+                if b["n"]:
+                    lines.append(f"    {lbl:<26s}: n={b['n']:2d}  mean {b['mean_bp']:+6.1f} bp (def {b['default_bp']:+6.1f})  med {b['med_bp']:+6.1f}  win {b['win']*100:4.0f}%  R {b['mean_r']:+.2f}")
+                else:
+                    lines.append(f"    {lbl:<26s}: n= 0")
+
+    _fmt_block("Overall", res["overall"])
+    if "split" in res:
+        cut = res["split"]["cutoff"]
+        _fmt_block(f"Train (session <= {cut})", res["split"]["train"])
+        _fmt_block(f"Holdout (session > {cut})", res["split"]["holdout"])
+    return "\n".join(lines)
