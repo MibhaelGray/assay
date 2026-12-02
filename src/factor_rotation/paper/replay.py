@@ -375,7 +375,15 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffl
         lines.append(f"- **Calendar ahead:** {cal_txt}")
     if ovn := screen.get("overnight_sweep"):
         if ovn.get("swept") and ovn.get("hedges"):
-            lines.append(f"- **Overnight-trading hedge ETFs:** {', '.join(ovn['hedges'][:20])}")
+            hedge_parts: list[str] = []
+            for h in ovn["hedges"][:20]:
+                if isinstance(h, dict):
+                    sym = h.get("symbol") or h.get("name") or "?"
+                    spr = h.get("spread")
+                    hedge_parts.append(f"{sym} ({spr * 10000:.0f}bp)" if isinstance(spr, (int, float)) else str(sym))
+                else:
+                    hedge_parts.append(str(h))
+            lines.append(f"- **Overnight-trading hedge ETFs:** {', '.join(hedge_parts)}")
 
     if market_reports:
         lines += ["", "## Market Context (Frozen Research Agent)"]

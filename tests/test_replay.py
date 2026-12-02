@@ -44,6 +44,13 @@ def _seed_frozen_pass(jdir: Path, session: str, slot: str) -> dict:
         "live": True,
         "spy_ret_1d": -0.01,
         "regime": ["risk-off"],
+        "overnight_sweep": {
+            "swept": True,
+            "hedges": [
+                {"symbol": "QQQ", "spread": 0.00014, "dollars": 64_000_000},
+                {"symbol": "SPY", "spread": 0.00015, "dollars": 9_600_000},
+            ],
+        },
         "candidates": [
             {
                 "name": "AAA", "kind": "stock", "setup": "earnings_gap_held", "direction": "long",
