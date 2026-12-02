@@ -1,11 +1,11 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-11-30T19:10-05:00, 744 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-12-01T19:03-05:00, 814 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
 - `columns.csv`: every column with its role and meaning, for scripts.
-- `hits.csv` (206 rows; columns in `hits_columns.csv`): every name that hit a setup on a pass's screen from 2026-11-29, on the judge's list or not, scored on the default trade and plan from the screen's live price. It answers what the list left out. Its replay is not a verdict's: the entry is the screen's price, the stop is checked at closes only, and nothing says a hit could have been entered (src/factor_rotation/paper/hits.py). Keep `run` = 1 to count a name that hits pass after pass once.
+- `hits.csv` (499 rows; columns in `hits_columns.csv`): every name that hit a setup on a pass's screen from 2026-11-29, on the judge's list or not, scored on the default trade and plan from the screen's live price. It answers what the list left out. Its replay is not a verdict's: the entry is the screen's price, the stop is checked at closes only, and nothing says a hit could have been entered (src/factor_rotation/paper/hits.py). Keep `run` = 1 to count a name that hits pass after pass once.
 
 Every column has a role, which says when its value became known:
 
@@ -129,6 +129,11 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `exit_date` | outcome | session it exited |
 | `notional_usd` | outcome | dollars on, as filled |
 | `book_share` | outcome | notional as a share of the book's capital |
+| `notional_planned` | outcome | dollars a side the order job sized the take at, filled or not (none when a cap dropped it first) |
+| `as_planned` | outcome | in the as-planned book: it filled, or only a gateway fault kept it out (a take the spread limit, the chase limit or a cap kept out is not) |
+| `as_planned_entry` | outcome | the planned entry: `pass` (the pass's marks) or `spread` (the quotes of its first orders, after waiting on the spread rule) |
+| `as_planned_bps` | outcome | plan result from the planned entry so far, basis points, before costs |
+| `as_planned_usd` | outcome | as_planned_bps on notional_planned, dollars, before costs |
 | `pnl_usd` | outcome | profit or loss after commissions, dollars |
 | `commission_usd` | outcome | commissions, dollars |
 | `paper_bps` | outcome | real result after commissions, basis points of notional (closed trades) |

@@ -107,6 +107,11 @@ entry_date,outcome,session it entered
 exit_date,outcome,session it exited
 notional_usd,outcome,"dollars on, as filled"
 book_share,outcome,notional as a share of the book's capital
+notional_planned,outcome,"dollars a side the order job sized the take at, filled or not (none when a cap dropped it first)"
+as_planned,outcome,"in the as-planned book: it filled, or only a gateway fault kept it out (a take the spread limit, the chase limit or a cap kept out is not)"
+as_planned_entry,outcome,"the planned entry: `pass` (the pass's marks) or `spread` (the quotes of its first orders, after waiting on the spread rule)"
+as_planned_bps,outcome,"plan result from the planned entry so far, basis points, before costs"
+as_planned_usd,outcome,"as_planned_bps on notional_planned, dollars, before costs"
 pnl_usd,outcome,"profit or loss after commissions, dollars"
 commission_usd,outcome,"commissions, dollars"
 paper_bps,outcome,"real result after commissions, basis points of notional (closed trades)"
