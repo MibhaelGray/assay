@@ -17,6 +17,7 @@ strictly read-only here. The same `judge_pass()` primitive can later power live 
 from __future__ import annotations
 
 import concurrent.futures
+import csv
 import hashlib
 import json
 import logging
@@ -872,7 +873,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
                    passes_spec: str = "settled", workers: int | None = None,
                    include_side: bool | None = None, shuffle: bool = False,
                    fast: bool = False, compact: bool = False, single_report: bool = False,
-                   max_report_chars: int | None = None,
+                   max_report_chars: int | None = None, hypothesis: str = "",
                    since: str | None = None, limit: int | None = None, force: bool = False,
                    root: Path | None = None, runner=None, on_done=None) -> dict:
     """Run (or resume) an offline replay experiment across selected passes in parallel.
@@ -904,6 +905,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
     meta = {
         "name": name,
         "variant": vlabel,
+        "hypothesis": hypothesis.strip() if hypothesis else "",
         "model": model,
         "effort": use_effort,
         "include_side": use_side,
@@ -1565,3 +1567,303 @@ def format_report(res: dict) -> str:
         _fmt_block(f"Train (session <= {cut})", res["split"]["train"])
         _fmt_block(f"Holdout (session > {cut})", res["split"]["holdout"])
     return "\n".join(lines)
+
+
+# ---- Structured Experiment Registry & Leaderboard -----------------------------------------------------------
+
+def conviction_breakdown(rows: list[dict], *, settled_only: bool = True) -> dict[str, dict]:
+    """Per-conviction-tier (c1..c5) settled performance summary."""
+    bp_key = "plan_bps" if settled_only else "eff_bps"
+    r_key = "plan_r" if settled_only else "eff_r"
+    out: dict[str, dict] = {}
+    for c in range(1, 6):
+        g = [
+            r for r in rows
+            if r["conviction"] == c
+            and ((r["plan_bps"] is not None and r.get("plan_mature")) if settled_only else r["eff_bps"] is not None)
+        ]
+        if not g:
+            continue
+        bps = [float(r[bp_key]) for r in g]
+        rs = [float(r[r_key]) for r in g if r.get(r_key) is not None]
+        out[f"c{c}"] = {
+            "n": len(g),
+            "mean_bp": round(mean(bps), 1),
+            "med_bp": round(median(bps), 1),
+            "win": round(sum(x > 0 for x in bps) / len(bps), 3),
+            "mean_r": round(mean(rs), 3) if rs else None,
+        }
+    return out
+
+
+def _experiment_runtime_stats(exp_dir: Path) -> dict:
+    docs = []
+    for p in sorted((exp_dir / "passes").glob("*.json")) if (exp_dir / "passes").exists() else []:
+        try:
+            d = json.loads(p.read_text())
+            if d.get("ok"):
+                docs.append(d)
+        except (OSError, ValueError):
+            pass
+    if not docs:
+        return {"passes_ok": 0, "cost_usd": 0.0, "avg_sec": None, "max_sec": None, "retries": 0, "avg_dossier_chars": None}
+    secs = [float(d["seconds"]) if d.get("seconds") is not None else float(d.get("minutes") or 0) * 60.0 for d in docs]
+    costs = [float(d.get("cost_usd") or 0.0) for d in docs]
+    dchars = [int((d.get("dossier") or {}).get("chars") or 0) for d in docs if (d.get("dossier") or {}).get("chars")]
+    return {
+        "passes_ok": len(docs),
+        "cost_usd": round(sum(costs), 2),
+        "avg_sec": round(mean(secs), 1) if secs else None,
+        "max_sec": round(max(secs), 1) if secs else None,
+        "retries": sum(int(d.get("attempts") or 1) > 1 for d in docs),
+        "avg_dossier_chars": int(mean(dchars)) if dchars else None,
+    }
+
+
+def build_registry(*, baseline: str = "fast_v6", split: str = "2026-11-20",
+                   min_passes: int = 5, root: Path | None = None, today: date | None = None) -> dict:
+    """Score all saved experiments and write structured registry.json, registry.csv, LEADERBOARD.md, and per-exp scorecards."""
+    r = _replay_root(root)
+    r.mkdir(parents=True, exist_ok=True)
+    exp_dirs = sorted(
+        d for d in r.iterdir()
+        if d.is_dir() and not d.name.startswith("_") and d.name != "prompts" and (d / "passes").exists()
+    )
+
+    entries_list: list[dict] = []
+    ref_passes: set[str] | None = None
+    have_baseline = (r / baseline / "passes").exists()
+
+    for d in exp_dirs:
+        rt = _experiment_runtime_stats(d)
+        if rt["passes_ok"] < min_passes:
+            continue
+        meta = json.loads((d / "meta.json").read_text()) if (d / "meta.json").exists() else {"name": d.name}
+        cmp_base = baseline if (have_baseline and d.name != baseline) else None
+        sc_live = score_experiment(d.name, compare="live", split=split, root=root, today=today)
+        sc_base = score_experiment(d.name, compare=cmp_base, split=split, root=root, today=today) if cmp_base else None
+        _, props = _load_experiment_proposals(d.name, root=root)
+        rows = score_proposals(props, today=today, cache_root=root)
+        conv = conviction_breakdown(rows, settled_only=True)
+
+        if ref_passes is None or len(sc_live["passes"]) > len(ref_passes):
+            ref_passes = set(sc_live["passes"])
+
+        scorecard_doc = {
+            "name": d.name,
+            "generated_at": datetime.now(NY).isoformat(timespec="seconds"),
+            "config": {k: v for k, v in meta.items() if k != "rubric"},
+            "runtime": rt,
+            "conviction_breakdown": conv,
+            "vs_live": sc_live,
+            "vs_baseline": sc_base,
+        }
+        storage.atomic_write_text(d / "scorecard.json", json.dumps(scorecard_doc, indent=1, default=journal._json_default) + "\n")
+
+        ov = sc_live["overall"]["variant"]
+        tr = sc_live["split"]["train"]["variant"] if "split" in sc_live else {}
+        ho = sc_live["split"]["holdout"]["variant"] if "split" in sc_live else {}
+        p_live = sc_live["overall"].get("paired") or {}
+        p_base = (sc_base["overall"].get("paired") or {}) if sc_base else {}
+        entries_list.append({
+            "name": d.name,
+            "variant": meta.get("variant"),
+            "hypothesis": meta.get("hypothesis") or "",
+            "model": meta.get("model"),
+            "effort": meta.get("effort"),
+            "fast": bool(meta.get("fast")),
+            "compact": bool(meta.get("compact")),
+            "single_report": bool(meta.get("single_report")),
+            "include_side": bool(meta.get("include_side")),
+            "prompt_sha": meta.get("prompt_sha"),
+            "created_at": meta.get("created_at"),
+            "runtime": rt,
+            "overall": ov,
+            "train": tr,
+            "holdout": ho,
+            "conviction_breakdown": conv,
+            "paired_vs_live": p_live,
+            "paired_vs_baseline": p_base,
+            "baseline_name": cmp_base,
+        })
+
+    # Include live reference arm scored on the exact same reference passes
+    live_ref = None
+    if ref_passes:
+        live_props = [p for p in proposals.every() if f"{p['session']}-{p.get('pass') or ''}" in ref_passes and p.get("kind") != "own"]
+        live_rows = score_proposals(live_props, today=today, cache_root=root)
+        lv_ov = _summarize_arm(live_rows, settled_only=True)
+        lv_ov.pop("_pass_ics", None)
+        lv_tr = _summarize_arm([x for x in live_rows if x["session"] <= split], settled_only=True)
+        lv_tr.pop("_pass_ics", None)
+        lv_ho = _summarize_arm([x for x in live_rows if x["session"] > split], settled_only=True)
+        lv_ho.pop("_pass_ics", None)
+        live_ref = {
+            "name": "live",
+            "passes": len(ref_passes),
+            "overall": lv_ov,
+            "train": lv_tr,
+            "holdout": lv_ho,
+            "conviction_breakdown": conviction_breakdown(live_rows, settled_only=True),
+        }
+
+    # Sort leaderboard by (default_gap_bp, rank_ic) descending
+    entries_list.sort(
+        key=lambda e: (
+            e["overall"].get("default_gap_bp") if e["overall"].get("default_gap_bp") is not None else -9999.0,
+            e["overall"].get("rank_ic") if e["overall"].get("rank_ic") is not None else -9.0,
+        ),
+        reverse=True,
+    )
+
+    registry = {
+        "generated_at": datetime.now(NY).isoformat(timespec="seconds"),
+        "baseline": baseline if have_baseline else None,
+        "split_cutoff": split,
+        "min_passes": min_passes,
+        "live": live_ref,
+        "experiments": entries_list,
+    }
+    storage.atomic_write_text(r / "registry.json", json.dumps(registry, indent=1, default=journal._json_default) + "\n")
+
+    # Flat CSV for spreadsheet / pandas analysis
+    csv_cols = [
+        "name", "variant", "model", "effort", "fast", "include_side", "passes", "n", "takes", "take_rate",
+        "take_mean_bp", "take_med_bp", "take_win", "take_mean_r", "pass_mean_bp", "default_gap_bp",
+        "sess_t", "sess_p", "rank_ic", "rank_ic_t", "pass_only_ic",
+        "train_gap_bp", "train_ic", "holdout_gap_bp", "holdout_ic",
+        "vs_base_gap_delta_bp", "vs_base_ic_delta", "vs_base_added_bp", "vs_base_dropped_bp",
+        "c1_bp", "c2_bp", "c3_bp", "c4_bp", "cost_usd", "avg_sec", "avg_dossier_chars", "prompt_sha", "hypothesis",
+    ]
+    csv_path = r / "registry.csv"
+    with tempfile.NamedTemporaryFile("w", dir=r, suffix=".csv", delete=False, newline="") as tf:
+        w = csv.DictWriter(tf, fieldnames=csv_cols)
+        w.writeheader()
+        if live_ref:
+            o, tr, ho, cb = live_ref["overall"], live_ref["train"], live_ref["holdout"], live_ref["conviction_breakdown"]
+            sc = o.get("session_clustered") or {}
+            w.writerow({
+                "name": "live", "variant": "live", "model": "live", "effort": "live", "fast": False, "include_side": False,
+                "passes": o.get("passes"), "n": o.get("n"), "takes": o.get("takes"), "take_rate": o.get("take_rate"),
+                "take_mean_bp": o.get("take_mean_bp"), "take_med_bp": o.get("take_med_bp"),
+                "take_win": o.get("take_win"), "take_mean_r": o.get("take_mean_r"),
+                "pass_mean_bp": o.get("pass_mean_bp"), "default_gap_bp": o.get("default_gap_bp"),
+                "sess_t": sc.get("t"), "sess_p": sc.get("p_value"),
+                "rank_ic": o.get("rank_ic"), "rank_ic_t": o.get("rank_ic_t"), "pass_only_ic": o.get("pass_only_ic"),
+                "train_gap_bp": tr.get("default_gap_bp"), "train_ic": tr.get("rank_ic"),
+                "holdout_gap_bp": ho.get("default_gap_bp"), "holdout_ic": ho.get("rank_ic"),
+                "c1_bp": (cb.get("c1") or {}).get("mean_bp"), "c2_bp": (cb.get("c2") or {}).get("mean_bp"),
+                "c3_bp": (cb.get("c3") or {}).get("mean_bp"), "c4_bp": (cb.get("c4") or {}).get("mean_bp"),
+                "hypothesis": "Actual live Assay book on matched passes",
+            })
+        for e in entries_list:
+            o, tr, ho, cb = e["overall"], e["train"], e["holdout"], e["conviction_breakdown"]
+            sc = o.get("session_clustered") or {}
+            pb = e.get("paired_vs_baseline") or {}
+            rt = e["runtime"]
+            w.writerow({
+                "name": e["name"], "variant": e["variant"], "model": e["model"], "effort": e["effort"],
+                "fast": e["fast"], "include_side": e["include_side"],
+                "passes": o.get("passes"), "n": o.get("n"), "takes": o.get("takes"), "take_rate": o.get("take_rate"),
+                "take_mean_bp": o.get("take_mean_bp"), "take_med_bp": o.get("take_med_bp"),
+                "take_win": o.get("take_win"), "take_mean_r": o.get("take_mean_r"),
+                "pass_mean_bp": o.get("pass_mean_bp"), "default_gap_bp": o.get("default_gap_bp"),
+                "sess_t": sc.get("t"), "sess_p": sc.get("p_value"),
+                "rank_ic": o.get("rank_ic"), "rank_ic_t": o.get("rank_ic_t"), "pass_only_ic": o.get("pass_only_ic"),
+                "train_gap_bp": tr.get("default_gap_bp"), "train_ic": tr.get("rank_ic"),
+                "holdout_gap_bp": ho.get("default_gap_bp"), "holdout_ic": ho.get("rank_ic"),
+                "vs_base_gap_delta_bp": (pb.get("paired_gap_delta_bp") or {}).get("mean"),
+                "vs_base_ic_delta": (pb.get("paired_ic_delta") or {}).get("mean"),
+                "vs_base_added_bp": (pb.get("added_takes") or {}).get("mean_bp"),
+                "vs_base_dropped_bp": (pb.get("dropped_takes") or {}).get("mean_bp"),
+                "c1_bp": (cb.get("c1") or {}).get("mean_bp"), "c2_bp": (cb.get("c2") or {}).get("mean_bp"),
+                "c3_bp": (cb.get("c3") or {}).get("mean_bp"), "c4_bp": (cb.get("c4") or {}).get("mean_bp"),
+                "cost_usd": rt.get("cost_usd"), "avg_sec": rt.get("avg_sec"),
+                "avg_dossier_chars": rt.get("avg_dossier_chars"),
+                "prompt_sha": e.get("prompt_sha"), "hypothesis": e.get("hypothesis"),
+            })
+        tmp_csv = Path(tf.name)
+    tmp_csv.replace(csv_path)
+
+    # Human-readable LEADERBOARD.md
+    md = format_leaderboard_md(registry)
+    storage.atomic_write_text(r / "LEADERBOARD.md", md)
+    return registry
+
+
+def format_leaderboard_md(reg: dict) -> str:
+    """Render a clean Markdown leaderboard from `build_registry()` output."""
+    def _bp(v) -> str:
+        return f"{v:+.1f}" if isinstance(v, (int, float)) else "—"
+
+    def _ic(v) -> str:
+        return f"{v:+.3f}" if isinstance(v, (int, float)) else "—"
+
+    def _r(v) -> str:
+        return f"{v:+.2f}R" if isinstance(v, (int, float)) else "—"
+
+    lines = [
+        "# Assay Judge Replay Leaderboard",
+        "",
+        f"- **Updated:** `{reg['generated_at']}` | **Baseline:** `{reg.get('baseline') or 'none'}` | **Train/Holdout Split:** `{reg['split_cutoff']}`",
+        f"- **Structured files:** `data/replays/registry.json`, `data/replays/registry.csv`, per-experiment `data/replays/<name>/scorecard.json`",
+        "",
+        "## Overall Scorecard (Settled Verdicts, Exact 5m-Bar Stop Replay)",
+        "",
+        "| Experiment | Model / Effort | Takes | Take Mean | Mean R | Def Gap (net 25bp) | Sess p | Rank IC (t) | Δ vs Base (bp / IC) | Cost / Avg s |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    if lv := reg.get("live"):
+        o = lv["overall"]
+        sc = o.get("session_clustered") or {}
+        lines.append(
+            f"| **live** *(actual)* | live | {o['takes']} ({o['take_rate']*100:.1f}%) | {_bp(o['take_mean_bp'])} | "
+            f"{_r(o['take_mean_r'])} | {_bp(o['default_gap_bp'])} | {sc.get('p_value') or '—'} | "
+            f"{_ic(o['rank_ic'])} ({o.get('rank_ic_t') or '—'}) | — | — |"
+        )
+    for e in reg["experiments"]:
+        o = e["overall"]
+        sc = o.get("session_clustered") or {}
+        pb = e.get("paired_vs_baseline") or {}
+        rt = e["runtime"]
+        gp_d = (pb.get("paired_gap_delta_bp") or {}).get("mean")
+        ic_d = (pb.get("paired_ic_delta") or {}).get("mean")
+        delta_s = f"{_bp(gp_d)} / {_ic(ic_d)}" if e.get("baseline_name") else "baseline"
+        cost_s = f"${rt['cost_usd']:.2f} / {rt['avg_sec']:.0f}s" if rt.get("avg_sec") else f"${rt['cost_usd']:.2f}"
+        m_short = str(e.get("model") or "").replace("claude-", "")
+        lines.append(
+            f"| **{e['name']}** (`{e['variant']}`) | {m_short} / {e.get('effort')} | "
+            f"{o['takes']} ({o['take_rate']*100:.1f}%) | {_bp(o['take_mean_bp'])} | {_r(o['take_mean_r'])} | "
+            f"{_bp(o['default_gap_bp'])} | {sc.get('p_value') if sc.get('p_value') is not None else '—'} | "
+            f"{_ic(o['rank_ic'])} ({o.get('rank_ic_t') or '—'}) | {delta_s} | {cost_s} |"
+        )
+
+    lines += [
+        "",
+        "## Conviction Curve & Train / Holdout Breakdown",
+        "",
+        "| Experiment | c1 | c2 | c3 | c4 | Train Gap / IC | Holdout Gap / IC | Added / Dropped vs Base |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for e in reg["experiments"]:
+        cb = e["conviction_breakdown"]
+        tr, ho = e["train"], e["holdout"]
+        pb = e.get("paired_vs_baseline") or {}
+        def _cb(k):
+            b = cb.get(k)
+            return f"{b['mean_bp']:+.0f} ({b['n']})" if b else "—"
+        add_b = pb.get("added_takes") or {}
+        drp_b = pb.get("dropped_takes") or {}
+        ad_s = (f"+{add_b['n']}:{_bp(add_b.get('mean_bp'))} / -{drp_b.get('n', 0)}:{_bp(drp_b.get('mean_bp'))}"
+                if e.get("baseline_name") else "—")
+        lines.append(
+            f"| **{e['name']}** | {_cb('c1')} | {_cb('c2')} | {_cb('c3')} | {_cb('c4')} | "
+            f"{_bp(tr.get('default_gap_bp'))} / {_ic(tr.get('rank_ic'))} | "
+            f"{_bp(ho.get('default_gap_bp'))} / {_ic(ho.get('rank_ic'))} | {ad_s} |"
+        )
+
+    lines += ["", "## Experiment Notes & Hypotheses", ""]
+    for e in reg["experiments"]:
+        hyp = e.get("hypothesis") or f"Variant `{e['variant']}`"
+        lines.append(f"- **`{e['name']}`** (`{e['prompt_sha']}`, side={e['include_side']}, fast={e['fast']}): {hyp}")
+    return "\n".join(lines) + "\n"

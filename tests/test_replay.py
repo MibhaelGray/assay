@@ -344,6 +344,15 @@ class ReplayTests(unittest.TestCase):
             sc2 = replay.score_experiment("sw_cal", compare="sw_v6", root=self.rdir, today=date(2026, 12, 2))
         self.assertEqual(sc1["overall"], sc2["overall"])
 
+        # Verify structured registry & leaderboard artifacts
+        reg = replay.build_registry(baseline="sw_v6", split="2026-11-17", min_passes=1, root=self.rdir, today=date(2026, 12, 2))
+        self.assertEqual(len(reg["experiments"]), 2)
+        self.assertTrue((self.rdir / "registry.json").exists())
+        self.assertTrue((self.rdir / "registry.csv").exists())
+        self.assertTrue((self.rdir / "LEADERBOARD.md").exists())
+        self.assertTrue((self.rdir / "sw_cal" / "scorecard.json").exists())
+        self.assertIn("# Assay Judge Replay Leaderboard", (self.rdir / "LEADERBOARD.md").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

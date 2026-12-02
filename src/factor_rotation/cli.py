@@ -158,6 +158,7 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts")
     rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
     rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
+    rr.add_argument("--hypothesis", default="", help="short note recording what this experiment tests (saved in meta.json & registry)")
     rr.add_argument("--limit", type=int, default=None, help="cap number of passes to replay")
     rr.add_argument("--force", action="store_true", help="re-run passes even if already saved")
     rw = rsub.add_parser("sweep", help="run multiple name:variant arms in pass-major order to maximize prompt-cache hits")
@@ -179,6 +180,11 @@ def main(argv: list[str] | None = None) -> None:
     rs.add_argument("--split", default=None, help="optional train/holdout cutoff session YYYY-MM-DD")
     rs.add_argument("--all-so-far", action="store_true", help="include open verdicts marked to latest prices")
     rs.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    rb = rsub.add_parser("board", help="rebuild structured registry.json, registry.csv, LEADERBOARD.md, and per-exp scorecards")
+    rb.add_argument("--baseline", default="fast_v6", help="reference replay experiment for paired A/B deltas (default: fast_v6)")
+    rb.add_argument("--split", default="2026-11-20", help="train/holdout cutoff session YYYY-MM-DD (default: 2026-11-20)")
+    rb.add_argument("--min-passes", type=int, default=5, help="minimum completed passes to include on leaderboard (default: 5)")
+    rb.add_argument("--json", action="store_true", help="print registry JSON instead of markdown leaderboard")
 
     a = p.parse_args(argv)
     if a.cmd == "bars":
@@ -397,6 +403,7 @@ def _replay(a) -> None:
                 compact=a.compact,
                 single_report=a.single_report,
                 max_report_chars=a.max_report_chars,
+                hypothesis=a.hypothesis,
                 since=a.since,
                 limit=a.limit,
                 force=a.force,
@@ -452,6 +459,9 @@ def _replay(a) -> None:
             cmp_to = None if (a.compare or "").lower() == "none" else a.compare
             res = replay.score_experiment(a.name, compare=cmp_to, split=a.split, all_so_far=a.all_so_far)
             print(json.dumps(res, indent=1, default=journal._json_default) if a.json else replay.format_report(res))
+        elif a.replay_cmd == "board":
+            reg = replay.build_registry(baseline=a.baseline, split=a.split, min_passes=a.min_passes)
+            print(json.dumps(reg, indent=1, default=journal._json_default) if a.json else replay.format_leaderboard_md(reg))
     except (ValueError, FileNotFoundError, RuntimeError) as e:
         sys.exit(f"fr replay {a.replay_cmd} refused: {e}")
 
