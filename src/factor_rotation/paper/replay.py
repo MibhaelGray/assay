@@ -1917,7 +1917,7 @@ def score_experiment(name: str, *, compare: str | None = "live", split: str | No
 
     base_rows = None
     base_label = None
-    if compare:
+    if compare and str(compare).lower() != "none":
         if compare == "live":
             base_label = "live"
             live_props = [p for p in proposals.every() if f"{p['session']}-{p.get('pass') or ''}" in replayed_passes and p.get("kind") != "own"]
@@ -2123,6 +2123,10 @@ def build_registry(*, baseline: str = "fast_v6", split: str = "2026-11-20",
             "compact": bool(meta.get("compact")),
             "single_report": bool(meta.get("single_report")),
             "include_side": bool(meta.get("include_side")),
+            "include_micro": bool(meta.get("include_micro")),
+            "include_regime": bool(meta.get("include_regime")),
+            "shuffle": bool(meta.get("shuffle")),
+            "chunk_size": meta.get("chunk_size"),
             "prompt_sha": meta.get("prompt_sha"),
             "created_at": meta.get("created_at"),
             "runtime": rt,
@@ -2313,5 +2317,15 @@ def format_leaderboard_md(reg: dict) -> str:
     lines += ["", "## Experiment Notes & Hypotheses", ""]
     for e in reg["experiments"]:
         hyp = e.get("hypothesis") or f"Variant `{e['variant']}`"
-        lines.append(f"- **`{e['name']}`** (`{e['prompt_sha']}`, side={e['include_side']}, fast={e['fast']}): {hyp}")
+        flags = [f"side={e['include_side']}"]
+        if e.get("include_micro"):
+            flags.append("micro=True")
+        if e.get("include_regime"):
+            flags.append("regime=True")
+        if e.get("chunk_size"):
+            flags.append(f"chunk={e['chunk_size']}")
+        if e.get("shuffle"):
+            flags.append("shuffle=True")
+        flags.append(f"fast={e['fast']}")
+        lines.append(f"- **`{e['name']}`** (`{e['prompt_sha']}`, {', '.join(flags)}): {hyp}")
     return "\n".join(lines) + "\n"

@@ -221,6 +221,7 @@ def main(argv: list[str] | None = None) -> None:
     rla.add_argument("--micro", action="store_true", help="include 1-line intraday microstructure")
     rla.add_argument("--regime", action="store_true", help="include 1-line 5y-validated technical regime")
     rla.add_argument("--side", action="store_true", help="include frozen pre-open side facts")
+    rla.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates")
     rla.add_argument("--effort", default="medium", help="Sonnet reasoning effort (default: medium)")
     rla.add_argument("--hypothesis", default="", help="short hypothesis note")
     rlc = rlsub.add_parser("cycle", help="run a budget-capped Canary -> Full Sandbox -> Auto-Shuffle cycle (Sonnet 5.5 only)")
@@ -564,9 +565,10 @@ def _replay(a) -> None:
                 it = lab.enqueue(
                     a.name, variant=a.variant, prompt_file=a.prompt_file,
                     micro=a.micro, regime=a.regime, side=a.side,
-                    effort=a.effort, hypothesis=a.hypothesis,
+                    chunk_size=a.chunk_size, effort=a.effort, hypothesis=a.hypothesis,
                 )
-                print(f"queued {it['name']} ({it['variant']}, micro={it['micro']}, regime={it['regime']}, side={it['side']})")
+                ck = f", chunk_size={it['chunk_size']}" if it.get("chunk_size") else ""
+                print(f"queued {it['name']} ({it['variant']}, micro={it['micro']}, regime={it['regime']}, side={it['side']}{ck})")
             elif a.lab_cmd == "cycle":
                 res = lab.run_cycle(budget_usd=a.budget, max_items=a.max_items, on_status=lambda m: print(m, flush=True))
                 print("\n" + res["digest"].strip())
@@ -582,8 +584,8 @@ def _replay(a) -> None:
                 res = lab.run_vault_exam(a.name, baseline=a.baseline, force=a.force)
                 ov, bo = res["challenger_overall"], res["baseline_overall"]
                 print(f"VAULT EXAM ({res['vault_passes']} untouched passes): {res['challenger']} vs {res['baseline']}")
-                print(f"  Challenger: {ov.get('takes')} takes | gap {ov.get('def_gap_bp')}bp | {ov.get('mean_r')}R | IC {ov.get('rank_ic')}")
-                print(f"  Baseline:   {bo.get('takes')} takes | gap {bo.get('def_gap_bp')}bp | {bo.get('mean_r')}R | IC {bo.get('rank_ic')}")
+                print(f"  Challenger: {ov.get('takes')} takes | gap {ov.get('default_gap_bp')}bp | {ov.get('take_mean_r')}R | IC {ov.get('rank_ic')}")
+                print(f"  Baseline:   {bo.get('takes')} takes | gap {bo.get('default_gap_bp')}bp | {bo.get('take_mean_r')}R | IC {bo.get('rank_ic')}")
                 print(f"  Verdict:    {'PASS — Ready for live promotion' if res['promoted'] else 'FAIL — Keep exploring'}")
     except (ValueError, FileNotFoundError, RuntimeError) as e:
         sys.exit(f"fr replay {a.replay_cmd} refused: {e}")

@@ -103,6 +103,7 @@ def enqueue(
     micro: bool = False,
     regime: bool = False,
     side: bool = False,
+    chunk_size: int | None = None,
     effort: str = "medium",
     hypothesis: str = "",
     root: Path | None = None,
@@ -117,6 +118,7 @@ def enqueue(
         "micro": bool(micro),
         "regime": bool(regime),
         "side": bool(side),
+        "chunk_size": int(chunk_size) if chunk_size else None,
         "effort": effort,
         "hypothesis": hypothesis.strip(),
         "status": "pending",
@@ -186,93 +188,77 @@ def current_champion(root: Path | None = None, *, model: str = LAB_MODEL) -> dic
     return best
 
 
+def _arm_metrics(sc: dict[str, Any], arm: str = "variant") -> dict[str, Any]:
+    """Unwrap `replay.score_experiment()`'s `overall.{variant,baseline}` dict cleanly."""
+    ov = sc.get("overall") or {}
+    if isinstance(ov.get(arm), dict):
+        return ov[arm]
+    if arm == "variant":
+        return ov
+    return (sc.get("comparison") or {}).get("baseline_overall") or {}
+
+
+def _metric_float(d: dict[str, Any], *keys: str, default: float) -> float:
+    for k in keys:
+        v = d.get(k)
+        if v is not None:
+            return float(v)
+    return default
+
+
 def _score_subset(exp_name: str, pass_keys: set[str] | None, *, root: Path | None = None) -> dict[str, Any]:
-    sc = replay.score_experiment(exp_name, compare="none", root=root)
     if not pass_keys:
-        return sc["overall"]
-    # Filter verdicts to pass_keys if subset requested (canary evaluation)
-    rows = [r for r in sc.get("_rows") or [] if f"{r['session']}-{r['pass']}" in pass_keys]
-    if not rows:
-        return sc["overall"]
-    takes = [r for r in rows if r["decision"] == "take" and r.get("ret_bp") is not None]
-    passes_r = [r for r in rows if r["decision"] == "pass" and r.get("ret_bp") is not None]
-    t_mean = sum(r["ret_bp"] for r in takes) / len(takes) if takes else 0.0
-    p_mean = sum(r["ret_bp"] for r in passes_r) / len(passes_r) if passes_r else 0.0
-    r_vals = [r["r_mult"] for r in takes if r.get("r_mult") is not None]
-    mean_r = sum(r_vals) / len(r_vals) if r_vals else 0.0
-    return {
-        "takes": len(takes),
-        "take_mean_bp": round(t_mean, 1),
-        "mean_r": round(mean_r, 3),
-        "def_gap_bp": round(t_mean - p_mean - 25.0, 1),
-    }
+        sc = replay.score_experiment(exp_name, compare=None, root=root)
+        return _arm_metrics(sc, "variant")
+    _, props = replay._load_experiment_proposals(exp_name, root=root)
+    sub_props = [p for p in props if f"{p['session']}-{p.get('pass') or ''}" in pass_keys]
+    if not sub_props:
+        sc = replay.score_experiment(exp_name, compare=None, root=root)
+        return _arm_metrics(sc, "variant")
+    rows = replay.score_proposals(sub_props, cache_root=root)
+    summary = replay._summarize_arm(rows, settled_only=True)
+    summary.pop("_pass_ics", None)
+    return summary
 
 
 def error_postmortem(exp_name: str, *, top_k: int = 8, root: Path | None = None) -> dict[str, Any]:
     """Extract worst losing takes and biggest missed winners from a replay experiment for targeted mutations."""
-    rroot = _root(root)
-    exp_dir = rroot / exp_name
-    if not exp_dir.exists():
-        raise FileNotFoundError(f"experiment not found: {exp_dir}")
-    sc = replay.score_experiment(exp_name, compare="none", root=root)
-    # Build detailed per-verdict lookup from pass JSONs + outcome cache
-    cache = replay._load_outcome_cache(rroot)
+    _, props = replay._load_experiment_proposals(exp_name, root=root)
+    if not props:
+        raise ValueError(f"experiment {exp_name!r} has no successful replayed passes to inspect")
+    scored = replay.score_proposals(props, cache_root=root)
+    overall = replay._summarize_arm(scored, settled_only=True)
+    overall.pop("_pass_ics", None)
+
     takes_list: list[dict[str, Any]] = []
     misses_list: list[dict[str, Any]] = []
-    for pf in sorted((exp_dir / "passes").glob("*.json")):
-        try:
-            doc = json.loads(pf.read_text())
-        except (OSError, ValueError):
+    for p, r in zip(props, scored):
+        if r.get("plan_bps") is None or not r.get("plan_mature"):
             continue
-        if not doc.get("ok"):
-            continue
-        sess, slot = doc["session"], doc["pass"]
-        sc_path = replay._repo_journal() / "screens" / "live" / f"{sess}-{slot}.json"
-        setup_map = {}
-        dir_map = {}
-        if sc_path.exists():
-            try:
-                sdoc = json.loads(sc_path.read_text())
-                for c in sdoc.get("candidates") or []:
-                    setup_map[c["name"]] = c.get("setup")
-                    dir_map[c["name"]] = c.get("direction")
-            except (OSError, ValueError):
-                pass
-        for p in doc.get("proposals") or []:
-            cand = p["candidate"]
-            key = f"{sess}|{slot}|{cand}"
-            # Lookup cached outcome across standard plan keys if available
-            ck_match = None
-            for k, v in cache.items():
-                if k.startswith(key + "|") and isinstance(v, dict) and v.get("settled"):
-                    ck_match = v
-                    break
-            if not ck_match or ck_match.get("spread_ret") is None:
-                continue
-            ret_bp = round(float(ck_match["spread_ret"]) * 10_000.0, 1)
-            stop_pct = abs(float(((p.get("plan") or {}).get("stop") or {}).get("spread_pct") or 5.0))
-            r_mult = round((float(ck_match["spread_ret"]) * 100.0) / stop_pct, 2) if stop_pct > 0 else 0.0
-            rec = {
-                "pass": f"{sess}-{slot}",
-                "candidate": cand,
-                "setup": setup_map.get(cand) or "?",
-                "direction": dir_map.get(cand) or "?",
-                "conviction": p.get("conviction"),
-                "p_win": p.get("p_win"),
-                "ret_bp": ret_bp,
-                "r_mult": r_mult,
-                "reason": (p.get("reason") or "")[:140],
-            }
-            if p.get("decision") == "take":
-                takes_list.append(rec)
-            else:
-                misses_list.append(rec)
+        ret_bp = round(float(r["plan_bps"]), 1)
+        r_mult = round(float(r["plan_r"]), 2) if r.get("plan_r") is not None else 0.0
+        rec = {
+            "pass": r["pass_key"],
+            "candidate": r["name"],
+            "setup": r.get("setup") or "?",
+            "direction": r.get("direction") or "?",
+            "conviction": r.get("conviction"),
+            "p_win": r.get("p_win"),
+            "rank": r.get("rank"),
+            "ret_bp": ret_bp,
+            "r_mult": r_mult,
+            "reason": (p.get("reason") or "")[:140],
+        }
+        if r.get("decision") == "take":
+            takes_list.append(rec)
+        else:
+            misses_list.append(rec)
 
     takes_list.sort(key=lambda x: x["ret_bp"])
     misses_list.sort(key=lambda x: x["ret_bp"], reverse=True)
     return {
         "experiment": exp_name,
-        "overall": sc.get("overall") or {},
+        "overall": overall,
         "worst_takes": takes_list[:top_k],
         "biggest_missed_winners": misses_list[:top_k],
     }
@@ -316,10 +302,12 @@ def run_cycle(
         pf = Path(it["prompt_file"]) if it.get("prompt_file") else None
         variant = it.get("variant") or "calibrated"
         effort = it.get("effort") or "medium"
+        chunk_size = it.get("chunk_size")
         hyp = it.get("hypothesis") or ""
 
         # Stage 1: Canary filter (8 passes, strictly <= sandbox_until)
-        _emit(f"[Stage 1 Canary] {name} ({variant}, micro={it.get('micro')}, regime={it.get('regime')}, side={it.get('side')})")
+        chunk_tag = f", chunk_size={chunk_size}" if chunk_size else ""
+        _emit(f"[Stage 1 Canary] {name} ({variant}, micro={it.get('micro')}, regime={it.get('regime')}, side={it.get('side')}{chunk_tag})")
         r1 = replay.run_experiment(
             name,
             variant=variant,
@@ -330,6 +318,7 @@ def run_cycle(
             include_side=bool(it.get("side")),
             include_micro=bool(it.get("micro")),
             include_regime=bool(it.get("regime")),
+            chunk_size=chunk_size,
             fast=True,
             hypothesis=hyp,
             until=sandbox_until,
@@ -337,9 +326,9 @@ def run_cycle(
             runner=runner,
         )
         spent += float(r1.get("cost_usd") or 0.0)
-        sc1 = replay.score_experiment(name, compare="none", root=root)["overall"]
-        c_gap = float(sc1.get("default_gap_bp") if sc1.get("default_gap_bp") is not None else sc1.get("def_gap_bp", -999.0))
-        c_r = float(sc1.get("take_mean_r") if sc1.get("take_mean_r") is not None else sc1.get("mean_r", -9.0))
+        sc1 = _arm_metrics(replay.score_experiment(name, compare=None, root=root), "variant")
+        c_gap = _metric_float(sc1, "default_gap_bp", "def_gap_bp", default=-999.0)
+        c_r = _metric_float(sc1, "take_mean_r", "mean_r", default=-9.0)
 
         gap_floor = champ_gap - float(cfg.get("canary_gap_slack_bp", 35.0))
         r_floor = champ_r - float(cfg.get("canary_r_slack", 0.04))
@@ -371,6 +360,7 @@ def run_cycle(
             include_side=bool(it.get("side")),
             include_micro=bool(it.get("micro")),
             include_regime=bool(it.get("regime")),
+            chunk_size=chunk_size,
             fast=True,
             hypothesis=hyp,
             until=sandbox_until,
@@ -380,9 +370,9 @@ def run_cycle(
         # Only incremental passes add cost beyond r1
         inc_cost = max(0.0, float(r2.get("cost_usd") or 0.0) - float(r1.get("cost_usd") or 0.0))
         spent += inc_cost
-        sc2 = replay.score_experiment(name, compare="none", root=root)["overall"]
-        f_gap = float(sc2.get("default_gap_bp") if sc2.get("default_gap_bp") is not None else sc2.get("def_gap_bp", -999.0))
-        f_r = float(sc2.get("take_mean_r") if sc2.get("take_mean_r") is not None else sc2.get("mean_r", -9.0))
+        sc2 = _arm_metrics(replay.score_experiment(name, compare=None, root=root), "variant")
+        f_gap = _metric_float(sc2, "default_gap_bp", "def_gap_bp", default=-999.0)
+        f_r = _metric_float(sc2, "take_mean_r", "mean_r", default=-9.0)
 
         beats_champ = (f_gap > champ_gap) or (f_gap >= champ_gap - 10.0 and f_r > champ_r + 0.02)
         if not beats_champ:
@@ -408,6 +398,7 @@ def run_cycle(
             include_side=bool(it.get("side")),
             include_micro=bool(it.get("micro")),
             include_regime=bool(it.get("regime")),
+            chunk_size=chunk_size,
             shuffle=True,
             fast=True,
             hypothesis=f"Auto-shuffle gate for {name}",
@@ -416,9 +407,9 @@ def run_cycle(
             runner=runner,
         )
         spent += float(r3.get("cost_usd") or 0.0)
-        sc3 = replay.score_experiment(shuf_name, compare="none", root=root)["overall"]
-        s_gap = float(sc3.get("default_gap_bp") if sc3.get("default_gap_bp") is not None else sc3.get("def_gap_bp", -999.0))
-        s_r = float(sc3.get("take_mean_r") if sc3.get("take_mean_r") is not None else sc3.get("mean_r", -9.0))
+        sc3 = _arm_metrics(replay.score_experiment(shuf_name, compare=None, root=root), "variant")
+        s_gap = _metric_float(sc3, "default_gap_bp", "def_gap_bp", default=-999.0)
+        s_r = _metric_float(sc3, "take_mean_r", "mean_r", default=-9.0)
 
         passed_shuf = s_gap >= max(100.0, f_gap * 0.65)
         it["status"] = "champion_verified" if passed_shuf else "shuffle_failed"
@@ -532,6 +523,7 @@ def run_vault_exam(
             include_side=bool(m.get("include_side")),
             include_micro=bool(m.get("include_micro")),
             include_regime=bool(m.get("include_regime")),
+            chunk_size=m.get("chunk_size"),
             fast=True,
             hypothesis=f"ONE-SHOT LOCKED VAULT EXAM (> {vs['sandbox_until']}) for {out_name}",
             root=root,
@@ -541,12 +533,12 @@ def run_vault_exam(
     _run_meta(v_exp, meta)
     _run_meta(v_base, base_meta)
     sc = replay.score_experiment(v_exp, compare=v_base, root=root)
-    ov = sc["overall"]
-    bo = (sc.get("comparison") or {}).get("baseline_overall") or {}
-    c_gap = float(ov.get("default_gap_bp") if ov.get("default_gap_bp") is not None else ov.get("def_gap_bp", -999))
-    b_gap = float(bo.get("default_gap_bp") if bo.get("default_gap_bp") is not None else bo.get("def_gap_bp", -999))
-    c_r = float(ov.get("take_mean_r") if ov.get("take_mean_r") is not None else ov.get("mean_r", -9))
-    b_r = float(bo.get("take_mean_r") if bo.get("take_mean_r") is not None else bo.get("mean_r", -9))
+    ov = _arm_metrics(sc, "variant")
+    bo = _arm_metrics(sc, "baseline")
+    c_gap = _metric_float(ov, "default_gap_bp", "def_gap_bp", default=-999.0)
+    b_gap = _metric_float(bo, "default_gap_bp", "def_gap_bp", default=-999.0)
+    c_r = _metric_float(ov, "take_mean_r", "mean_r", default=-9.0)
+    b_r = _metric_float(bo, "take_mean_r", "mean_r", default=-9.0)
     promoted = c_gap > b_gap and c_r >= b_r
 
     vp = vault_log_path(root)
