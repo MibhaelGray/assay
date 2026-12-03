@@ -294,6 +294,82 @@ class TestAsymmetricTwoStageDesk(unittest.TestCase):
             self.assertEqual(model_calls.count(("claude-sonnet-5-5", "medium")), 2)
             self.assertEqual(model_calls[-1], ("claude-fable-5-2", "high"))
 
+    def test_judge_live_pass_produces_valid_propose_draft(self):
+        """End-to-end check: `replay.judge_live_pass` writes a draft that `proposals._proposal` accepts cleanly."""
+        from factor_rotation.paper import proposals
+
+        with tempfile.TemporaryDirectory() as tmp:
+            jdir = Path(tmp) / "journal"
+            (jdir / "screens" / "live").mkdir(parents=True)
+            (jdir / "research" / "agents").mkdir(parents=True)
+            out_draft = Path(tmp) / "morning-judged.json"
+            sc = {
+                "session": "2026-12-03", "slot": "morning", "as_of": "2026-12-02", "phase": "regular",
+                "prices_at": "2026-12-03T09:50:00-05:00", "spy_ret_1d": 0.001,
+                "candidates": [
+                    {"name": "AAA", "kind": "stock", "setup": "edgar_8k_catalyst", "direction": "long", "hedge": "XLK",
+                     "why": "8-K 1.01 deal", "chart": "tight", "numbers": {"atr_pct": 0.03}},
+                    {"name": "BBB", "kind": "stock", "setup": "breakdown", "direction": "short", "hedge": "SPY",
+                     "why": "weak", "chart": "down", "numbers": {"atr_pct": 0.03}},
+                ],
+            }
+            (jdir / "screens" / "live" / "2026-12-03-morning.json").write_text(json.dumps(sc))
+            (jdir / "research" / "agents" / "2026-12-03-morning.json").write_text(json.dumps({
+                "runs": [{"agents": [
+                    {"names": [], "model": "sonnet", "report": "Market narrative: tech leading, rates steady."},
+                    {"names": ["AAA"], "model": "sonnet", "report": "AAA signed a major 5-year supply agreement."},
+                    {"names": ["BBB"], "model": "sonnet", "report": "BBB drifted lower with no catalyst."},
+                ]}]
+            }))
+
+            def fake_runner(prompt, *, model, effort, timeout):
+                if "Stage 1: Independent Batch" in prompt:
+                    cand = "AAA" if "`AAA`" in prompt else "BBB"
+                    return {
+                        "text": json.dumps({
+                            "evaluations": [{
+                                "candidate": cand, "decision": "take" if cand == "AAA" else "pass",
+                                "conviction": 4 if cand == "AAA" else 2, "p_win": 64 if cand == "AAA" else 43,
+                                "reason": f"{cand} verdict reason.", "card": f"{cand} concise card.",
+                                "reasoning": {"what_changed": "deal", "story": "5y contract", "chart": "coiled", "coming": "none", "case_against": "execution"},
+                                "wrong_if": "contract cancelled", "hedge": None, "hedge_why": "Outright captures full idiosyncratic repricing.",
+                                "plan": {"horizon_days": 5, "stop": {"spread_pct": -4.5}},
+                            }]
+                        }),
+                        "cost_usd": 0.02,
+                    }
+                return {
+                    "text": json.dumps({
+                        "summary": "Constructive tape; AAA stands out.",
+                        "proposals": [
+                            {"candidate": "AAA", "rank": 1, "decision": "take", "conviction": 4, "p_win": 64, "reason": "Strong contract catalyst."},
+                            {"candidate": "BBB", "rank": 2, "decision": "pass", "conviction": 2, "p_win": 43, "reason": "No catalyst."},
+                        ],
+                    }),
+                    "cost_usd": 0.03,
+                }
+
+            with patch.object(replay, "_repo_journal", return_value=jdir):
+                res = replay.judge_live_pass("morning", session=date(2026, 12, 3), out_path=out_draft, runner=fake_runner)
+
+            self.assertTrue(res["ok"])
+            self.assertTrue(out_draft.exists())
+            draft = json.loads(out_draft.read_text())
+            self.assertEqual(draft["session"], "2026-12-03")
+            self.assertEqual(draft["pass"], "morning")
+            self.assertEqual(len(draft["proposals"]), 2)
+            # Validate every draft item directly against live proposals._proposal()!
+            cands = {c["name"]: (i, c) for i, c in enumerate(sc["candidates"], 1)}
+            for raw in draft["proposals"]:
+                p = proposals._proposal(raw, date(2026, 12, 3), sc, cands, kind="morning")
+                if raw["candidate"] == "AAA":
+                    self.assertEqual(p["decision"], "take")
+                    self.assertEqual(p["long"], ["AAA"])
+                    self.assertEqual(p["short"], [])  # outright hedge=None preserved!
+                else:
+                    self.assertEqual(p["decision"], "pass")
+                    self.assertTrue(p["pass_case"]["why_not"])
+
 
 if __name__ == "__main__":
     unittest.main()

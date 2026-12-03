@@ -86,7 +86,13 @@ $1,000,000 on the IBKR paper account, trades held 1 to 10 sessions. It is the cl
   beta-adjusted relative strength, and 60-day ATR are logged in `hits.csv` for ~20 sessions before any trigger swap.
   Every candidate gets a verdict and a rank.
 - **One judge, the same every time.** The passes run as background jobs outside the Claude app, so the models are
-  pinned: the judge is Fable 5.2 at high effort, and each research agent is Sonnet 5.5 at medium effort.
+  pinned: Fable 5.2 at high effort orchestrates the pass (open-trade reviews, post-mortems, recording), and each
+  research agent is Sonnet 5.5 at medium effort. From **v7 (2026-12-03 morning)**, screen candidate judging moves to
+  `fr paper judge <slot>` (`sonnet_cal_both_chunk1`: hermetic 2-stage Map-Reduce on Sonnet 5.5 medium—Stage 1 judges
+  one candidate per call with zero context rot or list-order bias using the `calibrated` rubric, the Market Context
+  essay, point-in-time 5-minute intraday microstructure (`--micro`), 5-year technical regime (`--regime`), and a single
+  2,400-char lean research report; Stage 2 deterministically ranks all Stage-1 cards `1..N` and deduplicates
+  overlapping theme bets). Live `edgar_8k_catalyst` is restricted to proven continuation items `1.01` and `2.01`.
 - **Research stays focused, and is left to its own judgment.** One agent a name with the same bare brief every
   time, about 8 searches and 5 pages read each, checked by `fr paper depth` before the pass judges; a thin name
   gets one more agent, once (2026-11-22, now that a pass has 25 names; from 11-19 a thin name was only noted). Nobody tells an agent what to read or the judge how to weigh it. What is

@@ -44,11 +44,21 @@ VERSIONS = (
              "midpoint + $25k `_trading` overnight pricing, reaction-day `earnings_report` direction, and 3-session rejudge window. "
              "Stop ceiling scales ATR-relatively `max(8%, min(2*ATR, 15%))` with `STOP_RANGE=(2, 15)` and R-multiples (`plan_r`, `paper_r`) in the dataset. "
              "Shadow-logs beta-adjusted overnight gap-z, beta-adjusted relative strength, and 60-day ATR in hits.csv."},
+    {"label": "v7", "from": "2026-12-03",
+     "note": "2-Stage Map-Reduce chunk1 live judge (`sonnet_cal_both_chunk1`, from 2026-12-03 morning; 2026-12-03 night stays stamped v6). "
+             "After research agents finish and pass `fr paper depth`, `fr paper judge <slot>` freezes the agent reports, extracts point-in-time "
+             "5m microstructure features (`--micro`), and runs hermetic 2-stage judging on Sonnet 5.5 (medium): Stage 1 evaluates each candidate "
+             "independently (`chunk_size=1`, zero context rot or list-order bias) with the `calibrated` rubric, Market Context essay (5,000ch), "
+             "1-line point-in-time 5m microstructure (`open->close`, `first-30m`, `final-hr vol`, `pm drift`), 1-line 5y technical regime "
+             "(`60d ATR pctl`, `ATR%/d`, `% from 52w high`, `% vs 200d MA`, `20d extremes`), and single lean research report (2,400ch); Stage 2 "
+             "deterministically ranks all Stage-1 cards `1..N` and deduplicates overlapping theme bets. Orchestrator (Fable 5.2 high) still handles "
+             "open-trade reviews (`fr paper desk`), post-mortems, and recording via `fr paper propose`. Live `edgar_8k_catalyst` restricted to proven "
+             "continuation tags 1.01 and 2.01."},
 )
 
 # What each part of the fingerprint hashes, relative to the repository.
 PARTS = {
-    "skill": [".claude/skills/swing-pass"],            # the judge's instructions and the research agents' brief
+    "skill": [".claude/skills/swing-pass", "src/factor_rotation/paper/replay.py"],  # judge instructions & v7 chunk1 engine
     "prompts": ["deploy/passes"],                      # what each headless pass is started with
     "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/universe.py",
                "src/factor_rotation/index_stocks.json", "src/factor_rotation/foreign_stocks.json",

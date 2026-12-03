@@ -1063,10 +1063,11 @@ def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int) -> dic
     if not exe or not token:
         raise RuntimeError("Claude Code binary not found" if not exe else "FR_CLAUDE_TOKEN is not set in .env")
     env = {
-        **os.environ,
-        "CLAUDE_CODE_OAUTH_TOKEN": token,
-        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+        k: v for k, v in os.environ.items()
+        if k not in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT")
     }
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
     cmd = [
         exe, "-p",
         "--model", model,
@@ -1337,9 +1338,9 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
                     m["conviction"] = conv
                     m["decision"] = "take" if conv >= 3 else "pass"
                     if m["decision"] == "take":
-                        # Merge Stage-1 detailed plan/reasoning/hedge/wrong_if safely
+                        # Merge Stage-1 detailed plan/reasoning/hedge/wrong_if safely (preserve explicit hedge=None for outright!)
                         for fld in ("reasoning", "wrong_if", "hedge", "hedge_why", "plan", "through_earnings"):
-                            if fld not in m and fld in ev1 and ev1[fld] is not None:
+                            if fld not in m and fld in ev1 and (fld == "hedge" or ev1[fld] is not None):
                                 m[fld] = ev1[fld]
                         card_fallback = str(ev1.get("card") or m.get("reason") or "Stage-1 thesis")
                         if not isinstance(m.get("reasoning"), dict):
@@ -2630,6 +2631,141 @@ def format_leaderboard_md(reg: dict) -> str:
         flags.append(f"fast={e['fast']}")
         lines.append(f"- **`{e['name']}`** (`{e['prompt_sha']}`, {', '.join(flags)}): {hyp}")
     return "\n".join(lines) + "\n"
+
+
+def _proposal_to_draft_item(p: dict, cand: dict | None) -> dict:
+    """Convert a validated proposal dict back into the exact raw draft JSON schema accepted by `fr paper propose`."""
+    item: dict = {
+        "candidate": p["name"],
+        "rank": int(p["rank"]),
+        "decision": p["decision"],
+        "conviction": int(p["conviction"]),
+        "p_win": int(p["p_win"]),
+        "reason": str(p.get("reason") or "").strip(),
+    }
+    if p["decision"] == "take":
+        item["reasoning"] = dict(p["reasoning"])
+        item["wrong_if"] = str(p["wrong_if"]).strip()
+        item["hedge_why"] = str(p["hedge_why"]).strip()
+        item["plan"] = dict(p["plan"])
+        if p.get("through_earnings"):
+            item["through_earnings"] = str(p["through_earnings"]).strip()
+        kind = (cand or {}).get("kind") or p.get("kind")
+        if kind in ("stock", "etf"):
+            longs, shorts = list(p.get("long") or []), list(p.get("short") or [])
+            if longs and shorts:
+                hedge_sym = shorts[0] if p["direction"] == "long" else longs[0]
+                item["hedge"] = hedge_sym
+            else:
+                item["hedge"] = None
+    else:
+        pc = p.get("pass_case") if isinstance(p.get("pass_case"), dict) else {}
+        why = item["reason"] or "below bar"
+        item["pass_case"] = {
+            "case_for": str(pc.get("case_for") or "compact").strip() or "compact",
+            "case_against": str(pc.get("case_against") or why).strip() or why,
+            "why_not": str(pc.get("why_not") or why).strip() or why,
+        }
+    return item
+
+
+def judge_live_pass(slot: str, *, session: date | None = None, out_path: Path | None = None,
+                    runner=None) -> dict:
+    """v7 live production judge (`fr paper judge <slot>`): exact #1 champion `sonnet_cal_both_chunk1`.
+
+    1. Snapshots this pass's completed subagent reports into `journal/research/agents/<session>-<slot>.json`.
+    2. Extracts point-in-time 5m microstructure features into `data/features/<session>-<slot>.json`.
+    3. Runs hermetic 2-stage Map-Reduce (`chunk_size=1`, Sonnet 5.5 medium, `calibrated` rubric, Market Context
+       essay, `--micro`, `--regime`, lean 2,400-char single report per stock).
+    4. Writes a ready-to-submit draft JSON (`data/pass-drafts/<slot>-judged.json`) compatible with `fr paper propose`.
+    """
+    from . import depth, features
+
+    now = datetime.now(NY)
+    sess = session or proposals.pass_session(slot, now)
+    sess_str = sess.isoformat()
+    j = _repo_journal()
+    sc_path = j / "screens" / "live" / f"{sess_str}-{slot}.json"
+    if not sc_path.exists():
+        raise FileNotFoundError(f"missing live screen for {sess_str}-{slot}: {sc_path} (run `fr screen --live {slot}` first)")
+    screen = json.loads(sc_path.read_text())
+    if not (screen.get("candidates") or []):
+        dest = out_path or (passes.DRAFTS / f"{slot}-judged.json")
+        draft_doc = {"session": sess_str, "pass": slot, "summary": "No screen candidates to judge.", "proposals": [], "reviews": []}
+        storage.atomic_write_text(dest, json.dumps(draft_doc, indent=1, ensure_ascii=False) + "\n")
+        return {"ok": True, "session": sess_str, "pass": slot, "path": str(dest), "verdicts": 0,
+                "takes": [], "cost_usd": 0.0, "seconds": 0.0, "summary": draft_doc["summary"], "draft": draft_doc}
+
+    # 1. Snapshot live subagent reports from the active Claude Code session if running inside a pass
+    try:
+        depth.keep_reports(sess, slot)
+    except Exception as e:  # noqa: BLE001
+        log.warning("live_judge_keep_reports_failed session=%s slot=%s error=%r", sess_str, slot, e)
+    ag_path = j / "research" / "agents" / f"{sess_str}-{slot}.json"
+    if not ag_path.exists():
+        raise FileNotFoundError(
+            f"no saved research agent reports for {sess_str}-{slot} ({ag_path}); "
+            "wait for research agents to finish before running `fr paper judge`"
+        )
+
+    # 2. Ensure point-in-time 5m microstructure features exist for this pass
+    try:
+        features.extract_pass_features(sess_str, slot)
+    except Exception as e:  # noqa: BLE001
+        log.warning("live_judge_features_failed session=%s slot=%s error=%r", sess_str, slot, e)
+
+    # 3. Run exact #1 champion `sonnet_cal_both_chunk1` offline hermetic judge
+    res = judge_pass(
+        sess_str,
+        slot,
+        rubric=VARIANTS["calibrated"]["rubric"],
+        model="claude-sonnet-5-5",
+        effort="medium",
+        include_side=False,
+        include_micro=True,
+        include_regime=True,
+        include_market=True,
+        include_market_tape=False,
+        include_peer=False,
+        include_edgar=False,
+        include_options=False,
+        shuffle=False,
+        compact=True,
+        single_report=True,
+        max_report_chars=FAST_REPORT_CHARS,
+        max_market_chars=FAST_MARKET_CHARS,
+        chunk_size=1,
+        auto_repair=True,
+        runner=runner,
+    )
+    if not res.get("ok"):
+        raise RuntimeError(res.get("error") or "v7 live judge failed")
+
+    # 4. Write ready-to-submit draft JSON under data/pass-drafts/<slot>-judged.json
+    screen = json.loads(sc_path.read_text())
+    cand_map = {c["name"]: c for c in screen.get("candidates") or []}
+    draft_props = [_proposal_to_draft_item(p, cand_map.get(p["name"])) for p in sorted(res["proposals"], key=lambda x: x["rank"])]
+    draft_doc = {
+        "session": sess_str,
+        "pass": slot,
+        "summary": res.get("summary") or "",
+        "proposals": draft_props,
+        "reviews": [],
+    }
+    dest = out_path or (passes.DRAFTS / f"{slot}-judged.json")
+    storage.atomic_write_text(dest, json.dumps(draft_doc, indent=1, ensure_ascii=False) + "\n")
+    return {
+        "ok": True,
+        "session": sess_str,
+        "pass": slot,
+        "path": str(dest),
+        "verdicts": len(draft_props),
+        "takes": [p for p in draft_props if p["decision"] == "take"],
+        "cost_usd": res.get("cost_usd"),
+        "seconds": res.get("seconds"),
+        "summary": draft_doc["summary"],
+        "draft": draft_doc,
+    }
 
 
 def run_shadow(session: str, slot: str, *, name: str = "shadow_v7_desk",

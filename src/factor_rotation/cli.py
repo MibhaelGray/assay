@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
                         "and sends nothing. This makes it count, as the scheduled job does")
     c.add_argument("job", choices=["enter", "close", "sync", "status", "report", "halt", "resume", "preflight",
                                    "propose", "postmortem", "desk", "learn", "hedges", "side", "options", "holds", "depth", "packet",
-                                   "dataset"])
+                                   "judge", "dataset"])
     c.add_argument("args", nargs="*", help="propose, postmortem: the draft JSON file; hedges: the symbols on one side; "
                                            "side: `report` to score the side facts instead of pulling them; "
                                            "preflight: optional label (e.g. 'Night pass'); packet: pass slot (night/morning/midday)")
@@ -405,12 +405,17 @@ def main(argv: list[str] | None = None) -> None:
         print(path)
         print(screen.summary(payload))
         if a.live:
-            from .paper import packets
+            from .paper import features, packets
             try:
                 pk = packets.build(a.live, payload)
                 print(f"packets: {pk['index']} ({pk['count']} candidate SEC packets + MARKET.md)")
             except Exception as e:  # noqa: BLE001 - packets must never break a live screen
                 logging.warning("packet_build_failed slot=%s error=%r", a.live, e)
+            try:
+                ft = features.extract_pass_features(payload["session"], a.live)
+                print(f"features: {ft['path']} ({ft['intraday_covered']}/{ft['candidates']} 5m intraday, {ft['daily_covered']} daily)")
+            except Exception as e:  # noqa: BLE001 - features must never break a live screen
+                logging.warning("feature_extract_failed slot=%s error=%r", a.live, e)
         if a.v7:
             from . import storage
             from .paper import screen_v7
@@ -831,6 +836,28 @@ def _paper(a) -> None:
         syms = [s.strip().upper() for s in a.args[1].split(",") if s.strip()] if len(a.args) > 1 else None
         r = options.record(sess, symbols=syms)
         print(f"paper options {r['session']}: pulled {r['pulled']}/{r['requested']} ({r['failed']} failed), total archived {r['total_archived']} -> {r['path']}")
+        return
+    if a.job == "judge":
+        from .paper import replay
+        if not a.args:
+            sys.exit("usage: fr paper judge <slot> [YYYY-MM-DD]")
+        slot = a.args[0]
+        sess = date.fromisoformat(a.args[1]) if len(a.args) > 1 else None
+        try:
+            res = replay.judge_live_pass(slot, session=sess)
+        except (ValueError, FileNotFoundError, RuntimeError) as e:
+            sys.exit(f"fr paper judge refused: {e}")
+        cost_s = f" ${res['cost_usd']:.2f}" if res.get("cost_usd") else ""
+        sec_s = f" in {res['seconds']:.0f}s" if res.get("seconds") is not None else ""
+        print(f"v7 chunk1 judge ({res['session']}-{res['pass']}): {res['verdicts']} verdicts, "
+              f"{len(res['takes'])} takes{sec_s}{cost_s} -> {res['path']}")
+        print(f"  summary: {res['summary']}")
+        for t in res["takes"]:
+            pl = t.get("plan") or {}
+            st = (pl.get("stop") or {}).get("spread_pct")
+            hdg = t.get("hedge") if "hedge" in t else "default"
+            print(f"  #{t['rank']:<2} TAKE {t['candidate']:<14} c{t['conviction']} p_win={t['p_win']}% "
+                  f"hedge={hdg} {pl.get('horizon_days')}d stop={st}% | {t['reason']}")
         return
     if a.job == "preflight":
         # Deterministic gateway check before a pass or close job: auto-restarts a hung gateway silently, pings Telegram

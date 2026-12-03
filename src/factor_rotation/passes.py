@@ -71,15 +71,17 @@ DISALLOWED = [
 # (paper/daily.py). Headless since 2026-11-16 so the judge is always Fable 5.2 at high effort: a pass scheduled in
 # the Claude app runs on whatever model the app is set to. "late" is a second night pass, by hand (`fr pass late`).
 PASSES = {slot: {"prompt": f"swing-{'late' if slot.startswith('late') else slot}.md", "allow": [
-    f"Bash(uv run fr screen --live {slot})", f"Bash(uv run fr paper propose {DRAFTS}/{slot}.json)",
+    f"Bash(uv run fr screen --live {slot})", f"Bash(uv run fr paper judge {slot})",
+    f"Bash(uv run fr paper propose {DRAFTS}/{slot}.json)",
     f"Bash(uv run fr paper postmortem {DRAFTS}/postmortem.json)", "Bash(uv run fr paper depth)",
     "Bash(uv run fr paper hedges:*)", "Bash(uv run fr paper status)"]}
           for slot in ("night", "late", "late2", "late3", "late4", "morning", "midday")}
 HEADLESS = f"""
 
-Running as a background job, not in the Claude app (the owner's setup, 2026-11-16):
-- You are the judge, on Fable 5.2 at high effort. Start every research agent with the Agent tool's `model: "sonnet"`
+Running as a background job, not in the Claude app (the owner's setup, 2026-11-16; v7 chunk1 live judging 2026-12-03):
+- You orchestrate the pass on Fable 5.2 at high effort (open-trade reviews, post-mortems, depth check, recording). Start every research agent with the Agent tool's `model: "sonnet"`
   and `effort: "medium"`, one name to an agent, as the skill says.
+- After `uv run fr paper depth` (and any thin-name second round), run `uv run fr paper judge <pass>` (v7 2-stage chunk1 judge: Sonnet 5.5 medium, 1 stock per call + deterministic Stage-2 rank/dedupe, calibrated rubric, Market Context essay, 5m microstructure + 5y regime, 2,400-char lean reports). It writes `{DRAFTS}/<pass>-judged.json`. Merge its `proposals` intact with your `market` quotes and `reviews` into `{DRAFTS}/<pass>.json`, then record with `uv run fr paper propose {DRAFTS}/<pass>.json`.
 - The working directory is already the repository root. Run every `uv run fr ...` command directly without prefixing
   `cd ... &&` (chained `cd` commands are refused by the tool allowlist).
 - There is no IBKR connector here. Take market numbers from `uv run fr quotes` (for example
