@@ -683,7 +683,7 @@
           </label>
         </div>
       </div>
-      <div style="overflow-x:auto">
+      <div class="fr-tablewrap">
         <table class="fr-table" data-rl-table>
           <thead>
             <tr>
@@ -2950,8 +2950,9 @@ dash.draw('movers', (el) => {
         tdName.append(h('div', 'fr-sub', String(e.variant).replace(/^file:/, '')));
       }
 
-      const shortModel = e._isLive ? 'live' : `${(e.model || '').replace(/^claude-/, '')}${e.effort ? ` / ${e.effort}` : ''}`;
+      const shortModel = e._isLive ? 'live' : `${(e.model || '').replace(/^claude-/, '')}${e.effort && e.effort !== 'medium' ? ` (${e.effort})` : ''}`;
       const tdModel = h('td', 'fr-sub', shortModel);
+      tdModel.style.whiteSpace = 'nowrap';
 
       const takesTxt = ov.takes != null ? `${ov.takes} (${Math.round((ov.take_rate || 0) * 100)}%)` : '—';
       const tdTakes = h('td', 'num', takesTxt);
