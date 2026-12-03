@@ -356,6 +356,38 @@ class ReplayTests(unittest.TestCase):
         self.assertTrue((self.rdir / "sw_cal" / "scorecard.json").exists())
         self.assertIn("# Assay Judge Replay Leaderboard", (self.rdir / "LEADERBOARD.md").read_text())
 
+    def test_structural_dossier_feeds_no_market_tape_peer_edgar(self):
+        # Mock daily bars & EDGAR backfill strictly point-in-time (< session)
+        dates = pd.bdate_range("2026-09-01", "2026-11-25")
+        df_sym = pd.DataFrame({
+            "open": [100.0 + i * 0.5 for i in range(len(dates))],
+            "high": [101.0 + i * 0.5 for i in range(len(dates))],
+            "low": [99.0 + i * 0.5 for i in range(len(dates))],
+            "close": [100.0 + i * 0.5 for i in range(len(dates))],
+        }, index=dates)
+        fake_edgar = {
+            "AAA": [
+                {"symbol": "AAA", "setup": "edgar_8k_catalyst", "filed": "2026-11-18", "items": ["1.01"]},  # future -> excluded!
+                {"symbol": "AAA", "setup": "edgar_insider_buy", "filed": "2026-11-15", "value": 420000, "insiders": 2, "c_suite": True, "stake_increase_pct": 0.15},
+            ],
+        }
+        with patch.object(replay, "_load_daily_cached", return_value=df_sym), \
+             patch.object(replay, "_load_edgar_backfill", return_value=fake_edgar):
+            txt, meta = replay.build_dossier(
+                self.session, self.slot,
+                include_market=False, include_market_tape=True, include_peer=True, include_edgar=True,
+            )
+        self.assertNotIn("## Market Context (Frozen Research Agent)", txt)
+        self.assertIn("## Quantitative Market & Sector Tape", txt)
+        self.assertIn("Peer/hedge relative run (point-in-time):", txt)
+        self.assertIn("Form 4 disc BUY $420k (C-suite, 2-insider cluster, +15% stake) on 2026-11-15", txt)
+        # Strictly point-in-time: filing on session date 2026-11-18 must NOT leak into 2026-11-18 dossier
+        self.assertNotIn("8-K 1.01 on 2026-11-18", txt)
+        self.assertFalse(meta["include_market"])
+        self.assertTrue(meta["include_market_tape"])
+        self.assertTrue(meta["include_peer"])
+        self.assertTrue(meta["include_edgar"])
+
 
 if __name__ == "__main__":
     unittest.main()

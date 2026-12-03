@@ -473,9 +473,185 @@ def _format_micro_facts(f: dict) -> str:
     return ", ".join(bits)
 
 
+_MARKET_MACRO_SYMS = ("SPY", "QQQ", "IWM", "TLT", "GLD", "USO")
+_MARKET_SECTOR_SYMS = ("XLK", "XLF", "XLE", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC")
+_MARKET_THEME_SYMS = ("SMH", "XBI", "IGV")
+
+
+def _ret_n(closes, n: int) -> float | None:
+    if len(closes) <= n or closes[-1 - n] <= 0:
+        return None
+    return (float(closes[-1]) / float(closes[-1 - n]) - 1.0) * 100.0
+
+
+def _format_market_tape(session: str) -> str:
+    """Compact strictly point-in-time (< session) macro & 11-sector ETF scorecard from daily bars."""
+    cutoff = pd.Timestamp(session).normalize()
+
+    def _stats(sym: str) -> dict | None:
+        df = _load_daily_cached(sym)
+        if df is None:
+            return None
+        sub = df[df.index < cutoff]
+        if len(sub) < 22:
+            return None
+        c = sub["close"].to_numpy(float)
+        if c[-1] <= 0:
+            return None
+        above50 = (c[-1] > float(c[-50:].mean())) if len(c) >= 50 else None
+        return {
+            "sym": sym,
+            "last": float(c[-1]),
+            "r1": _ret_n(c, 1),
+            "r5": _ret_n(c, 5),
+            "r20": _ret_n(c, 20),
+            "above50": above50,
+        }
+
+    macro_parts = []
+    for sym in _MARKET_MACRO_SYMS:
+        st = _stats(sym)
+        if st and st["r1"] is not None and st["r5"] is not None and st["r20"] is not None:
+            macro_parts.append(f"{sym} {st['r1']:+.1f}%/1d {st['r5']:+.1f}%/5d {st['r20']:+.1f}%/20d")
+    vix = _stats("VIX")
+    if vix and vix["r5"] is not None:
+        macro_parts.append(f"VIX {vix['last']:.1f} ({vix['r5']:+.0f}%/5d)")
+
+    spy = _stats("SPY")
+    spy5 = spy["r5"] if spy and spy["r5"] is not None else 0.0
+    secs = [st for sym in _MARKET_SECTOR_SYMS if (st := _stats(sym)) and st["r5"] is not None]
+    secs.sort(key=lambda s: s["r5"], reverse=True)
+    if not macro_parts and not secs:
+        return ""
+
+    lines = ["## Quantitative Market & Sector Tape (Point-in-Time, Strictly < Session)"]
+    if macro_parts:
+        lines.append(f"- **Macro:** {' | '.join(macro_parts)}")
+    if secs:
+        green5 = sum(s["r5"] > 0 for s in secs)
+        abv50 = sum(bool(s["above50"]) for s in secs if s["above50"] is not None)
+        n50 = sum(s["above50"] is not None for s in secs)
+        lead = ", ".join(f"{s['sym']} ({s['r5'] - spy5:+.1f}% vs SPY, {s['r5']:+.1f}%/5d)" for s in secs[:4])
+        lag = ", ".join(f"{s['sym']} ({s['r5'] - spy5:+.1f}% vs SPY, {s['r5']:+.1f}%/5d)" for s in secs[-4:][::-1])
+        lines.append(f"- **Sector breadth (11 SPDRs):** {green5}/{len(secs)} up 5d, {abv50}/{n50} above 50d MA")
+        lines.append(f"- **5d Leaders:** {lead}")
+        lines.append(f"- **5d Laggards:** {lag}")
+    themes = [st for sym in _MARKET_THEME_SYMS if (st := _stats(sym)) and st["r5"] is not None and st["r1"] is not None]
+    if themes:
+        lines.append(
+            "- **Key themes:** "
+            + " | ".join(f"{t['sym']} {t['r1']:+.1f}%/1d {t['r5']:+.1f}%/5d" for t in themes)
+        )
+    return "\n".join(lines)
+
+
+def _format_peer_facts(sym: str, hedge: str | None, session: str) -> str:
+    """1-line strictly point-in-time (< session) stock vs hedge ETF relative-return decomposition."""
+    df_s = _load_daily_cached(sym)
+    if df_s is None:
+        return ""
+    cutoff = pd.Timestamp(session).normalize()
+    sub_s = df_s[df_s.index < cutoff]
+    if len(sub_s) < 22:
+        return ""
+    cs = sub_s["close"].to_numpy(float)
+    r5_s, r20_s = _ret_n(cs, 5), _ret_n(cs, 20)
+    if r5_s is None or r20_s is None:
+        return ""
+
+    h_sym = hedge or "SPY"
+    df_h = _load_daily_cached(h_sym)
+    r5_h = r20_h = None
+    if df_h is not None:
+        sub_h = df_h[df_h.index < cutoff]
+        if len(sub_h) >= 22:
+            ch = sub_h["close"].to_numpy(float)
+            r5_h, r20_h = _ret_n(ch, 5), _ret_n(ch, 20)
+
+    bits = [f"pre-run 5d {r5_s:+.1f}% / 20d {r20_s:+.1f}%"]
+    if r5_h is not None and r20_h is not None:
+        bits.append(f"vs {h_sym}: {r5_s - r5_h:+.1f}% (5d) / {r20_s - r20_h:+.1f}% (20d)")
+        bits.append(f"{h_sym} 5d {r5_h:+.1f}%")
+    return ", ".join(bits)
+
+
+_EDGAR_BACKFILL_CACHE: dict[str, list[dict]] | None = None
+
+
+def _load_edgar_backfill() -> dict[str, list[dict]]:
+    """Load the broadest local EDGAR backfill archive once per process (read-only)."""
+    global _EDGAR_BACKFILL_CACHE
+    if _EDGAR_BACKFILL_CACHE is not None:
+        return _EDGAR_BACKFILL_CACHE
+    bdir = Path("data/edgar/backfill")
+    by_sym: dict[str, list[dict]] = {}
+    if bdir.exists():
+        files = sorted(bdir.glob("*.json"), key=lambda p: p.stat().st_size, reverse=True)
+        if files:
+            try:
+                doc = json.loads(files[0].read_text())
+                evs = doc.get("events") if isinstance(doc, dict) else doc
+                for e in evs or []:
+                    sym = e.get("symbol")
+                    if sym and e.get("filed"):
+                        by_sym.setdefault(sym, []).append(e)
+                for ev_list in by_sym.values():
+                    ev_list.sort(key=lambda x: x.get("filed") or "", reverse=True)
+            except (OSError, ValueError):
+                pass
+    _EDGAR_BACKFILL_CACHE = by_sym
+    return by_sym
+
+
+def _format_edgar_facts(sym: str, session: str, *, lookback_days: int = 14) -> str:
+    """1-line strictly point-in-time (filed < session) structured SEC filing summary."""
+    evs = _load_edgar_backfill().get(sym)
+    if not evs:
+        return ""
+    sd = date.fromisoformat(session)
+    lo = (sd - pd.Timedelta(days=lookback_days)).isoformat()
+    recent = [e for e in evs if lo <= str(e.get("filed") or "") < session]
+    if not recent:
+        return ""
+    bits = []
+    for e in recent[:3]:
+        setup = e.get("setup") or ""
+        filed = e.get("filed") or ""
+        items = e.get("items") or []
+        if setup == "edgar_insider_buy":
+            val = float(e.get("value") or 0)
+            ins = int(e.get("insiders") or 1)
+            tags = []
+            if e.get("c_suite"):
+                tags.append("C-suite")
+            if ins >= 2:
+                tags.append(f"{ins}-insider cluster")
+            if e.get("new_position"):
+                tags.append("new stake")
+            elif e.get("stake_increase_pct") is not None:
+                tags.append(f"+{float(e['stake_increase_pct']) * 100:.0f}% stake")
+            t_s = f" ({', '.join(tags)})" if tags else ""
+            bits.append(f"Form 4 disc BUY ${val/1000:.0f}k{t_s} on {filed}")
+        elif setup == "edgar_insider_sale":
+            val = float(e.get("value") or 0)
+            tag = " C-suite" if e.get("c_suite") else ""
+            bits.append(f"Form 4 disc SALE{tag} ${val/1000:.0f}k on {filed}")
+        elif setup in ("edgar_8k", "edgar_8k_catalyst", "edgar_earnings"):
+            bits.append(f"8-K {','.join(items)} on {filed}")
+        elif setup == "edgar_13d":
+            bits.append(f"Schedule 13D activist on {filed}")
+        elif setup == "edgar_late_filing":
+            bits.append(f"Late filing ({','.join(items)}) on {filed}")
+        elif setup == "edgar_6k":
+            bits.append(f"Form 6-K on {filed}")
+    return "; ".join(bits)
+
+
 def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
-                        include_regime: bool = False, shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
-                        max_market_chars: int = MAX_MARKET_CHARS,
+                        include_regime: bool = False, include_market: bool = True,
+                        include_market_tape: bool = False, include_peer: bool = False,
+                        include_edgar: bool = False, shuffle: bool = False,
+                        max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
                         single_report: bool = False) -> tuple[str, list[tuple[str, str]], dict]:
     """Build `(shared_header_and_market_md, [(cand_name, cand_block_md), ...], meta)` strictly point-in-time."""
     j = _repo_journal()
@@ -539,7 +715,11 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
                     hedge_parts.append(str(h))
             head_lines.append(f"- **Overnight-trading hedge ETFs:** {', '.join(hedge_parts)}")
 
-    if market_reports:
+    if include_market_tape:
+        if tape_md := _format_market_tape(session):
+            head_lines += ["", tape_md]
+
+    if include_market and market_reports:
         head_lines += ["", "## Market Context (Frozen Research Agent)"]
         m_reps = sorted(market_reports, key=len, reverse=True)[: (1 if single_report else 2)]
         budget = max_market_chars
@@ -602,6 +782,14 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
             if rtxt := _format_regime_facts(name, session):
                 clines.append(f"- **5y-validated regime (point-in-time):** {rtxt}")
 
+        if include_peer and c.get("kind") in ("stock", "etf", None):
+            if ptxt := _format_peer_facts(name, c.get("hedge"), session):
+                clines.append(f"- **Peer/hedge relative run (point-in-time):** {ptxt}")
+
+        if include_edgar and c.get("kind") in ("stock", None):
+            if etxt := _format_edgar_facts(name, session):
+                clines.append(f"- **Structured SEC filings (last 14d, point-in-time):** {etxt}")
+
         reps = by_name.get(name) or []
         if reps:
             covered += 1
@@ -630,6 +818,10 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
         "include_side": include_side,
         "include_micro": include_micro,
         "include_regime": include_regime,
+        "include_market": include_market,
+        "include_market_tape": include_market_tape,
+        "include_peer": include_peer,
+        "include_edgar": include_edgar,
         "shuffle": shuffle,
         "single_report": single_report,
         "max_report_chars": max_report_chars,
@@ -639,12 +831,17 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
 
 
 def build_dossier(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
-                  include_regime: bool = False, shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
-                  max_market_chars: int = MAX_MARKET_CHARS, single_report: bool = False) -> tuple[str, dict]:
+                  include_regime: bool = False, include_market: bool = True,
+                  include_market_tape: bool = False, include_peer: bool = False,
+                  include_edgar: bool = False, shuffle: bool = False,
+                  max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
+                  single_report: bool = False) -> tuple[str, dict]:
     """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
     header_md, cand_blocks, meta = build_dossier_parts(
         session, slot,
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
+        include_market=include_market, include_market_tape=include_market_tape,
+        include_peer=include_peer, include_edgar=include_edgar,
         shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -692,7 +889,8 @@ def _extract_json(text: str) -> dict:
     raise ValueError(f"could not parse JSON object from judge reply ({raw[:160]!r})")
 
 
-def _normalize_raw_item(raw: dict, cands: dict, *, compact: bool = False, auto_repair: bool = True) -> dict:
+def _normalize_raw_item(raw: dict, cands: dict, *, compact: bool = False, auto_repair: bool = True,
+                        session: date | None = None, slot: str | None = None) -> dict:
     """Clean harmless formatting glitches (float p_win, stop clamping, compact pass_case) before strict validation."""
     item = dict(raw)
     if auto_repair and item.get("p_win") is not None:
@@ -743,14 +941,26 @@ def _normalize_raw_item(raw: dict, cands: dict, *, compact: bool = False, auto_r
                     except (TypeError, ValueError):
                         pass
                 item["plan"] = plan
-                nxt = c.get("next_earnings")
-                if isinstance(nxt, dict) and nxt.get("sessions_away") is not None and not item.get("through_earnings"):
-                    try:
-                        hor = int(plan.get("horizon_days") or 0)
-                        if hor > 0 and int(nxt["sessions_away"]) <= hor:
-                            item["through_earnings"] = "replay: auto-noted (horizon spans earnings)"
-                    except (TypeError, ValueError):
-                        pass
+                hor = 0
+                try:
+                    hor = int(plan.get("horizon_days") or 0)
+                except (TypeError, ValueError):
+                    hor = 0
+                if hor > 0 and not item.get("through_earnings"):
+                    nxt = c.get("next_earnings")
+                    spans = False
+                    if isinstance(nxt, dict) and nxt.get("sessions_away") is not None:
+                        try:
+                            spans = int(nxt["sessions_away"]) <= hor
+                        except (TypeError, ValueError):
+                            pass
+                    if not spans and session is not None:
+                        sides = rules._sides(c)
+                        legs = list(sides[0]) + list(sides[1]) if sides else ([nm] if c.get("kind") == "stock" else [])
+                        if proposals.reports_inside(legs, session, hor, kind=slot):
+                            spans = True
+                    if spans:
+                        item["through_earnings"] = "replay: auto-noted (horizon spans earnings)"
     return item
 
 
@@ -764,7 +974,10 @@ def _validate_draft(raw_draft: dict, session_str: str, slot: str, screen: dict, 
         raise ValueError("draft must contain a non-empty 'proposals' list")
     if auto_repair:
         raws = [r for r in raws if isinstance(r, dict) and r.get("candidate") in cands]
-    cleaned = [_normalize_raw_item(r, cands, compact=compact, auto_repair=auto_repair) for r in raws]
+    cleaned = [
+        _normalize_raw_item(r, cands, compact=compact, auto_repair=auto_repair, session=session, slot=slot)
+        for r in raws
+    ]
     if auto_repair:
         # Preserve model's within-tier ordering while preventing trivial rank ties/gaps or monotonicity rejections.
         orig_ranks = []
@@ -949,6 +1162,8 @@ def _renumber_chunk_blocks(blocks: list[tuple[str, str]]) -> str:
 def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int,
                         model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
                         include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
+                        include_market: bool = True, include_market_tape: bool = False,
+                        include_peer: bool = False, include_edgar: bool = False,
                         shuffle: bool = False, compact: bool = True,
                         single_report: bool = True, max_report_chars: int = MAX_REPORT_CHARS,
                         max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
@@ -964,6 +1179,8 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
     header_md, cand_blocks, dmeta = build_dossier_parts(
         session, slot,
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
+        include_market=include_market, include_market_tape=include_market_tape,
+        include_peer=include_peer, include_edgar=include_edgar,
         shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -1154,6 +1371,8 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
 
 def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
                include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
+               include_market: bool = True, include_market_tape: bool = False,
+               include_peer: bool = False, include_edgar: bool = False,
                shuffle: bool = False, compact: bool = False,
                single_report: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
                max_market_chars: int = MAX_MARKET_CHARS, chunk_size: int | None = None,
@@ -1168,6 +1387,8 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
         return _judge_pass_chunked(
             session, slot, rubric=rubric, chunk_size=chunk_size, model=model, effort=effort,
             include_side=include_side, include_micro=include_micro, include_regime=include_regime,
+            include_market=include_market, include_market_tape=include_market_tape,
+            include_peer=include_peer, include_edgar=include_edgar,
             shuffle=shuffle, compact=compact, single_report=single_report,
             max_report_chars=max_report_chars, max_market_chars=max_market_chars,
             auto_repair=auto_repair, timeout=timeout, runner=runner,
@@ -1177,7 +1398,9 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
     screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
     dossier, dmeta = build_dossier(
         session, slot,
-        include_side=include_side, include_micro=include_micro, include_regime=include_regime, shuffle=shuffle,
+        include_side=include_side, include_micro=include_micro, include_regime=include_regime,
+        include_market=include_market, include_market_tape=include_market_tape,
+        include_peer=include_peer, include_edgar=include_edgar, shuffle=shuffle,
         max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -1312,6 +1535,8 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
                    model: str = DEFAULT_MODEL, effort: str | None = None,
                    passes_spec: str = "settled", workers: int | None = None,
                    include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
+                   include_market: bool = True, include_market_tape: bool = False,
+                   include_peer: bool = False, include_edgar: bool = False,
                    shuffle: bool = False, chunk_size: int | None = None,
                    fast: bool = False, compact: bool = False, single_report: bool = False,
                    max_report_chars: int | None = None, hypothesis: str = "",
@@ -1352,6 +1577,10 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "include_side": use_side,
         "include_micro": include_micro,
         "include_regime": include_regime,
+        "include_market": include_market,
+        "include_market_tape": include_market_tape,
+        "include_peer": include_peer,
+        "include_edgar": include_edgar,
         "shuffle": shuffle,
         "chunk_size": chunk_size,
         "fast": fast,
@@ -1388,7 +1617,9 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
             res = judge_pass(
                 p_info["session"], p_info["pass"],
                 rubric=rubric, model=model, effort=use_effort,
-                include_side=use_side, include_micro=include_micro, include_regime=include_regime, shuffle=shuffle,
+                include_side=use_side, include_micro=include_micro, include_regime=include_regime,
+                include_market=include_market, include_market_tape=include_market_tape,
+                include_peer=include_peer, include_edgar=include_edgar, shuffle=shuffle,
                 compact=use_compact, single_report=use_single,
                 max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
                 chunk_size=chunk_size,
@@ -1438,6 +1669,8 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
 def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effort: str | None = None,
               passes_spec: str = "settled", workers: int | None = None,
               include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
+              include_market: bool = True, include_market_tape: bool = False,
+              include_peer: bool = False, include_edgar: bool = False,
               shuffle: bool = False,
               fast: bool = True, compact: bool = True, single_report: bool = True,
               max_report_chars: int | None = None, since: str | None = None, until: str | None = None,
@@ -1474,7 +1707,10 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
         pass_dir.mkdir(parents=True, exist_ok=True)
         meta = {
             "name": name, "variant": vlabel, "model": model, "effort": use_effort,
-            "include_side": use_side, "include_micro": include_micro, "include_regime": include_regime, "shuffle": shuffle, "fast": fast,
+            "include_side": use_side, "include_micro": include_micro, "include_regime": include_regime,
+            "include_market": include_market, "include_market_tape": include_market_tape,
+            "include_peer": include_peer, "include_edgar": include_edgar,
+            "shuffle": shuffle, "fast": fast,
             "compact": use_compact, "single_report": use_single, "max_report_chars": use_rep_chars,
             "passes_spec": passes_spec, "prompt_sha": hashlib.sha256(rubric.encode()).hexdigest()[:12],
             "rubric": rubric, "created_at": datetime.now(NY).isoformat(timespec="seconds"),
@@ -1498,7 +1734,9 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
         res = judge_pass(
             p_info["session"], p_info["pass"],
             rubric=arm["rubric"], model=model, effort=use_effort,
-            include_side=arm["include_side"], include_micro=include_micro, include_regime=include_regime, shuffle=shuffle,
+            include_side=arm["include_side"], include_micro=include_micro, include_regime=include_regime,
+            include_market=include_market, include_market_tape=include_market_tape,
+            include_peer=include_peer, include_edgar=include_edgar, shuffle=shuffle,
             compact=use_compact, single_report=use_single,
             max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
             runner=runner,
@@ -2125,6 +2363,10 @@ def build_registry(*, baseline: str = "fast_v6", split: str = "2026-11-20",
             "include_side": bool(meta.get("include_side")),
             "include_micro": bool(meta.get("include_micro")),
             "include_regime": bool(meta.get("include_regime")),
+            "include_market": bool(meta.get("include_market", True)),
+            "include_market_tape": bool(meta.get("include_market_tape")),
+            "include_peer": bool(meta.get("include_peer")),
+            "include_edgar": bool(meta.get("include_edgar")),
             "shuffle": bool(meta.get("shuffle")),
             "chunk_size": meta.get("chunk_size"),
             "prompt_sha": meta.get("prompt_sha"),
@@ -2322,6 +2564,14 @@ def format_leaderboard_md(reg: dict) -> str:
             flags.append("micro=True")
         if e.get("include_regime"):
             flags.append("regime=True")
+        if e.get("include_market") is False:
+            flags.append("no_market=True")
+        if e.get("include_market_tape"):
+            flags.append("tape=True")
+        if e.get("include_peer"):
+            flags.append("peer=True")
+        if e.get("include_edgar"):
+            flags.append("edgar=True")
         if e.get("chunk_size"):
             flags.append(f"chunk={e['chunk_size']}")
         if e.get("shuffle"):

@@ -157,6 +157,10 @@ def main(argv: list[str] | None = None) -> None:
     rd.add_argument("--side", action="store_true", help="include frozen pre-open side facts")
     rd.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary")
     rd.add_argument("--regime", action="store_true", help="include 1-line point-in-time 5y-validated technical regime summary")
+    rd.add_argument("--no-market", dest="market", action="store_false", default=True, help="strip the frozen market research agent essay")
+    rd.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard")
+    rd.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
+    rd.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
     rd.add_argument("--shuffle", action="store_true", help="shuffle candidate presentation order")
     rd.add_argument("--meta-only", action="store_true", help="print dossier metadata only")
     rr = rsub.add_parser("run", help="run (or resume) an offline judge replay experiment in parallel")
@@ -179,6 +183,10 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts")
     rr.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary")
     rr.add_argument("--regime", action="store_true", help="include 1-line point-in-time 5y-validated technical regime summary")
+    rr.add_argument("--no-market", dest="market", action="store_false", default=True, help="strip the frozen market research agent essay")
+    rr.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard")
+    rr.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
+    rr.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
     rr.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates (e.g. 1 or 5)")
     rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
     rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
@@ -196,6 +204,10 @@ def main(argv: list[str] | None = None) -> None:
     rw.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts on all arms")
     rw.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary on all arms")
     rw.add_argument("--regime", action="store_true", help="include 1-line point-in-time 5y-validated technical regime summary on all arms")
+    rw.add_argument("--no-market", dest="market", action="store_false", default=True, help="strip the frozen market research agent essay on all arms")
+    rw.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard on all arms")
+    rw.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run on all arms")
+    rw.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d) on all arms")
     rw.add_argument("--shuffle", action="store_true", help="shuffle candidate order")
     rw.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD")
     rw.add_argument("--limit", type=int, default=None, help="cap number of passes")
@@ -221,6 +233,10 @@ def main(argv: list[str] | None = None) -> None:
     rla.add_argument("--micro", action="store_true", help="include 1-line intraday microstructure")
     rla.add_argument("--regime", action="store_true", help="include 1-line 5y-validated technical regime")
     rla.add_argument("--side", action="store_true", help="include frozen pre-open side facts")
+    rla.add_argument("--no-market", dest="market", action="store_false", default=True, help="strip the frozen market research agent essay")
+    rla.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard")
+    rla.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
+    rla.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
     rla.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates")
     rla.add_argument("--effort", default="medium", help="Sonnet reasoning effort (default: medium)")
     rla.add_argument("--hypothesis", default="", help="short hypothesis note")
@@ -455,7 +471,12 @@ def _replay(a) -> None:
                 print(f"  {e['name']:<24} {str(e['variant']):<14} {str(e['model']):<18} {e['passes_ok']}/{e['passes_total']} ok  "
                       f"side={e['include_side']} shuffle={e['shuffle']}")
         elif a.replay_cmd == "dossier":
-            text, meta = replay.build_dossier(a.session, a.slot, include_side=a.side, include_micro=a.micro, include_regime=a.regime, shuffle=a.shuffle)
+            text, meta = replay.build_dossier(
+                a.session, a.slot,
+                include_side=a.side, include_micro=a.micro, include_regime=a.regime,
+                include_market=a.market, include_market_tape=a.market_tape,
+                include_peer=a.peer, include_edgar=a.edgar, shuffle=a.shuffle,
+            )
             print(json.dumps(meta, indent=1) if a.meta_only else text)
         elif a.replay_cmd == "run":
             def _progress(r: dict) -> None:
@@ -477,6 +498,10 @@ def _replay(a) -> None:
                 include_side=a.side,
                 include_micro=a.micro,
                 include_regime=a.regime,
+                include_market=a.market,
+                include_market_tape=a.market_tape,
+                include_peer=a.peer,
+                include_edgar=a.edgar,
                 shuffle=a.shuffle,
                 chunk_size=a.chunk_size,
                 fast=a.fast,
@@ -519,6 +544,10 @@ def _replay(a) -> None:
                 include_side=a.side,
                 include_micro=a.micro,
                 include_regime=a.regime,
+                include_market=a.market,
+                include_market_tape=a.market_tape,
+                include_peer=a.peer,
+                include_edgar=a.edgar,
                 shuffle=a.shuffle,
                 fast=use_fast,
                 compact=use_fast,
@@ -565,6 +594,7 @@ def _replay(a) -> None:
                 it = lab.enqueue(
                     a.name, variant=a.variant, prompt_file=a.prompt_file,
                     micro=a.micro, regime=a.regime, side=a.side,
+                    market=a.market, market_tape=a.market_tape, peer=a.peer, edgar=a.edgar,
                     chunk_size=a.chunk_size, effort=a.effort, hypothesis=a.hypothesis,
                 )
                 ck = f", chunk_size={it['chunk_size']}" if it.get("chunk_size") else ""
