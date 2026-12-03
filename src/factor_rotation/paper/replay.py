@@ -382,6 +382,81 @@ def _format_side_facts(facts: dict) -> str:
     return "; ".join(bits)
 
 
+_DAILY_BAR_CACHE: dict[str, pd.DataFrame | None] = {}
+
+
+def _load_daily_cached(sym: str) -> pd.DataFrame | None:
+    if sym in _DAILY_BAR_CACHE:
+        return _DAILY_BAR_CACHE[sym]
+    p = Path("data/bars_daily") / f"symbol={sym}.parquet"
+    if not p.exists():
+        _DAILY_BAR_CACHE[sym] = None
+        return None
+    try:
+        df = pd.read_parquet(p, columns=["date", "open", "high", "low", "close"])
+        if df.empty:
+            _DAILY_BAR_CACHE[sym] = None
+            return None
+        df = df.sort_values("date").drop_duplicates("date")
+        df["date"] = pd.to_datetime(df["date"]).dt.normalize()
+        df = df.set_index("date")
+        _DAILY_BAR_CACHE[sym] = df
+        return df
+    except (OSError, ValueError, KeyError):
+        _DAILY_BAR_CACHE[sym] = None
+        return None
+
+
+def _format_regime_facts(sym: str, session: str) -> str:
+    """1-line strictly point-in-time 5-year-validated technical regime (uses only bars strictly < session)."""
+    df = _load_daily_cached(sym)
+    if df is None:
+        return ""
+    cutoff = pd.Timestamp(session).normalize()
+    sub = df[df.index < cutoff]
+    if len(sub) < 65:
+        return ""
+    c = sub["close"].to_numpy(float)
+    h = sub["high"].to_numpy(float)
+    lo = sub["low"].to_numpy(float)
+    if c[-1] <= 0:
+        return ""
+    prev_c = pd.Series(c).shift(1).to_numpy(float)
+    tr = pd.Series(
+        [
+            max(h[i] - lo[i], abs(h[i] - prev_c[i]), abs(lo[i] - prev_c[i])) if i > 0 else h[i] - lo[i]
+            for i in range(len(c))
+        ]
+    )
+    atr14 = tr.rolling(14).mean()
+    atr_pct = atr14 / pd.Series(c).replace(0, float("nan"))
+    cur_atr = float(atr_pct.iloc[-1])
+    if not math.isfinite(cur_atr) or cur_atr <= 0:
+        return ""
+    win60 = atr_pct.iloc[-60:].dropna()
+    pctl = float((win60 <= cur_atr).mean() * 100.0) if len(win60) >= 20 else None
+
+    hi_252 = float(pd.Series(h).iloc[-252:].max())
+    dist_52w = (c[-1] / hi_252 - 1.0) * 100.0 if hi_252 > 0 else None
+    dist_200 = (c[-1] / float(c[-200:].mean()) - 1.0) * 100.0 if len(c) >= 200 else None
+    rets20 = pd.Series(c).pct_change().iloc[-20:].dropna()
+    max20 = float(rets20.max() * 100.0) if not rets20.empty else None
+    min20 = float(rets20.min() * 100.0) if not rets20.empty else None
+
+    bits = []
+    if pctl is not None:
+        tag = " (coiled)" if pctl <= 20 else (" (elevated)" if pctl >= 80 else "")
+        bits.append(f"60d ATR pctl {pctl:.0f}%{tag}")
+    bits.append(f"ATR {cur_atr * 100:.1f}%/d")
+    if dist_52w is not None:
+        bits.append(f"{dist_52w:+.1f}% from 52w high")
+    if dist_200 is not None:
+        bits.append(f"{dist_200:+.1f}% vs 200d MA")
+    if max20 is not None and min20 is not None:
+        bits.append(f"20d extremes {max20:+.1f}%/{min20:+.1f}%")
+    return ", ".join(bits)
+
+
 def _format_micro_facts(f: dict) -> str:
     """Format only the empirically validated point-in-time microstructure features (1 compact line)."""
     if not f:
@@ -399,7 +474,7 @@ def _format_micro_facts(f: dict) -> str:
 
 
 def build_dossier(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
-                  shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
+                  include_regime: bool = False, shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
                   max_market_chars: int = MAX_MARKET_CHARS, single_report: bool = False) -> tuple[str, dict]:
     """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
     j = _repo_journal()
@@ -524,6 +599,10 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
             if mtxt := _format_micro_facts(micro_syms[name]):
                 lines.append(f"- **Intraday microstructure (point-in-time):** {mtxt}")
 
+        if include_regime and c.get("kind") in ("stock", "etf", None):
+            if rtxt := _format_regime_facts(name, session):
+                lines.append(f"- **5y-validated regime (point-in-time):** {rtxt}")
+
         reps = by_name.get(name) or []
         if reps:
             covered += 1
@@ -550,6 +629,7 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
         "market_reports": len(market_reports),
         "include_side": include_side,
         "include_micro": include_micro,
+        "include_regime": include_regime,
         "shuffle": shuffle,
         "single_report": single_report,
         "max_report_chars": max_report_chars,
@@ -559,7 +639,7 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
 
 
 def _extract_json(text: str) -> dict:
-    """Parse JSON from model output, tolerating fenced ```json ... ``` blocks or leading/trailing whitespace."""
+    """Parse JSON from model output, tolerating fenced ```json ... ``` blocks or trailing prose/JSON."""
     raw = (text or "").strip()
     if raw.startswith("```"):
         raw = re.sub(r"^```(?:json)?\s*", "", raw)
@@ -570,12 +650,27 @@ def _extract_json(text: str) -> dict:
             return obj
     except ValueError:
         pass
-    # Fallback: find outermost {...}
-    start, end = raw.find("{"), raw.rfind("}")
-    if start != -1 and end > start:
-        obj = json.loads(raw[start:end + 1])
+    # Scan for valid JSON objects via raw_decode (handles trailing remarks or a stray second JSON block).
+    dec = json.JSONDecoder()
+    first_dict: dict | None = None
+    pos = 0
+    while True:
+        start = raw.find("{", pos)
+        if start == -1:
+            break
+        try:
+            obj, end = dec.raw_decode(raw, start)
+        except ValueError:
+            pos = start + 1
+            continue
         if isinstance(obj, dict):
-            return obj
+            if "proposals" in obj:
+                return obj
+            if first_dict is None:
+                first_dict = obj
+        pos = max(end, start + 1)
+    if first_dict is not None:
+        return first_dict
     raise ValueError(f"could not parse JSON object from judge reply ({raw[:160]!r})")
 
 
@@ -775,7 +870,8 @@ def resolve_variant(variant: str = "v6", prompt_file: Path | None = None,
 
 
 def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
-               include_side: bool = False, include_micro: bool = False, shuffle: bool = False, compact: bool = False,
+               include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
+               shuffle: bool = False, compact: bool = False,
                single_report: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
                max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
                timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
@@ -789,7 +885,7 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
     screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
     dossier, dmeta = build_dossier(
         session, slot,
-        include_side=include_side, include_micro=include_micro, shuffle=shuffle,
+        include_side=include_side, include_micro=include_micro, include_regime=include_regime, shuffle=shuffle,
         max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -884,7 +980,7 @@ def _select_canary(settled: list[dict], target: int = 8) -> list[dict]:
 
 
 def select_passes(spec: str = "settled", limit: int | None = None, *, since: str | None = None,
-                  model: str | None = None) -> list[dict]:
+                  until: str | None = None, model: str | None = None) -> list[dict]:
     """Filter replayable passes by `spec`:
       - 'settled': passes with marks and >= 80% settled verdicts
       - 'canary': stratified 8-pass representative subset of settled passes for rapid screening
@@ -894,12 +990,15 @@ def select_passes(spec: str = "settled", limit: int | None = None, *, since: str
 
     When `model` has a known knowledge cutoff in `MODEL_CUTOFFS` (or `since` is given), passes on or before
     that cutoff are automatically excluded so a newer model can never judge passes inside its training window.
+    When `until` is given, passes strictly after `until` are excluded (protects a locked holdout vault).
     """
     avail = [p for p in list_passes() if p["has_marks"] and p["candidates"] > 0]
     cutoff = MODEL_CUTOFFS.get(model or "")
     floor = max(x for x in (cutoff, since) if x) if (cutoff or since) else None
     if floor:
         avail = [p for p in avail if p["session"] > floor]
+    if until:
+        avail = [p for p in avail if p["session"] <= until]
     if spec == "settled":
         chosen = [p for p in avail if p["settled_frac"] >= 0.8]
     elif spec == "canary":
@@ -920,10 +1019,11 @@ def select_passes(spec: str = "settled", limit: int | None = None, *, since: str
 def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None = None,
                    model: str = DEFAULT_MODEL, effort: str | None = None,
                    passes_spec: str = "settled", workers: int | None = None,
-                   include_side: bool | None = None, include_micro: bool = False, shuffle: bool = False,
+                   include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
+                   shuffle: bool = False,
                    fast: bool = False, compact: bool = False, single_report: bool = False,
                    max_report_chars: int | None = None, hypothesis: str = "",
-                   since: str | None = None, limit: int | None = None, force: bool = False,
+                   since: str | None = None, until: str | None = None, limit: int | None = None, force: bool = False,
                    root: Path | None = None, runner=None, on_done=None) -> dict:
     """Run (or resume) an offline replay experiment across selected passes in parallel.
 
@@ -941,7 +1041,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
     use_mkt_chars = FAST_MARKET_CHARS if use_single else MAX_MARKET_CHARS
 
     rubric, use_side, vlabel = resolve_variant(variant, prompt_file, include_side)
-    selected = select_passes(passes_spec, limit=limit, since=since, model=model)
+    selected = select_passes(passes_spec, limit=limit, since=since, until=until, model=model)
     if not selected:
         cutoff = MODEL_CUTOFFS.get(model)
         extra = f" after cutoff {max(x for x in (cutoff, since) if x)}" if (cutoff or since) else ""
@@ -959,6 +1059,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "effort": use_effort,
         "include_side": use_side,
         "include_micro": include_micro,
+        "include_regime": include_regime,
         "shuffle": shuffle,
         "fast": fast,
         "compact": use_compact,
@@ -994,7 +1095,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
             res = judge_pass(
                 p_info["session"], p_info["pass"],
                 rubric=rubric, model=model, effort=use_effort,
-                include_side=use_side, include_micro=include_micro, shuffle=shuffle,
+                include_side=use_side, include_micro=include_micro, include_regime=include_regime, shuffle=shuffle,
                 compact=use_compact, single_report=use_single,
                 max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
                 runner=runner,
@@ -1040,9 +1141,10 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
 
 def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effort: str | None = None,
               passes_spec: str = "settled", workers: int | None = None,
-              include_side: bool | None = None, include_micro: bool = False, shuffle: bool = False,
+              include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
+              shuffle: bool = False,
               fast: bool = True, compact: bool = True, single_report: bool = True,
-              max_report_chars: int | None = None, since: str | None = None,
+              max_report_chars: int | None = None, since: str | None = None, until: str | None = None,
               limit: int | None = None, force: bool = False,
               root: Path | None = None, runner=None, on_done=None) -> list[dict]:
     """Run multiple (experiment_name, variant_or_prompt_path) arms in pass-major order for prompt-cache reuse.
@@ -1060,7 +1162,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
     use_rep_chars = max_report_chars if max_report_chars is not None else (FAST_REPORT_CHARS if use_single else MAX_REPORT_CHARS)
     use_mkt_chars = FAST_MARKET_CHARS if use_single else MAX_MARKET_CHARS
 
-    selected = select_passes(passes_spec, limit=limit, since=since, model=model)
+    selected = select_passes(passes_spec, limit=limit, since=since, until=until, model=model)
     if not selected:
         raise ValueError(f"no replayable passes matched {passes_spec!r}")
     selected.sort(key=lambda p: (-int(p.get("candidates", 0)), _pass_key(p["session"], p["pass"])))
@@ -1076,7 +1178,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
         pass_dir.mkdir(parents=True, exist_ok=True)
         meta = {
             "name": name, "variant": vlabel, "model": model, "effort": use_effort,
-            "include_side": use_side, "include_micro": include_micro, "shuffle": shuffle, "fast": fast,
+            "include_side": use_side, "include_micro": include_micro, "include_regime": include_regime, "shuffle": shuffle, "fast": fast,
             "compact": use_compact, "single_report": use_single, "max_report_chars": use_rep_chars,
             "passes_spec": passes_spec, "prompt_sha": hashlib.sha256(rubric.encode()).hexdigest()[:12],
             "rubric": rubric, "created_at": datetime.now(NY).isoformat(timespec="seconds"),
@@ -1100,7 +1202,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
         res = judge_pass(
             p_info["session"], p_info["pass"],
             rubric=arm["rubric"], model=model, effort=use_effort,
-            include_side=arm["include_side"], include_micro=include_micro, shuffle=shuffle,
+            include_side=arm["include_side"], include_micro=include_micro, include_regime=include_regime, shuffle=shuffle,
             compact=use_compact, single_report=use_single,
             max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
             runner=runner,

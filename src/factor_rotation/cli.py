@@ -156,6 +156,7 @@ def main(argv: list[str] | None = None) -> None:
     rd.add_argument("slot", help="pass slot: night, morning, midday, late, late2")
     rd.add_argument("--side", action="store_true", help="include frozen pre-open side facts")
     rd.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary")
+    rd.add_argument("--regime", action="store_true", help="include 1-line point-in-time 5y-validated technical regime summary")
     rd.add_argument("--shuffle", action="store_true", help="shuffle candidate presentation order")
     rd.add_argument("--meta-only", action="store_true", help="print dossier metadata only")
     rr = rsub.add_parser("run", help="run (or resume) an offline judge replay experiment in parallel")
@@ -177,6 +178,7 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--side", action="store_true", default=None, help="force-include frozen pre-open side facts")
     rr.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts")
     rr.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary")
+    rr.add_argument("--regime", action="store_true", help="include 1-line point-in-time 5y-validated technical regime summary")
     rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
     rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
     rr.add_argument("--hypothesis", default="", help="short note recording what this experiment tests (saved in meta.json & registry)")
@@ -192,6 +194,7 @@ def main(argv: list[str] | None = None) -> None:
     rw.add_argument("--side", action="store_true", default=None, help="force-include side facts on all arms")
     rw.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts on all arms")
     rw.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary on all arms")
+    rw.add_argument("--regime", action="store_true", help="include 1-line point-in-time 5y-validated technical regime summary on all arms")
     rw.add_argument("--shuffle", action="store_true", help="shuffle candidate order")
     rw.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD")
     rw.add_argument("--limit", type=int, default=None, help="cap number of passes")
@@ -203,10 +206,32 @@ def main(argv: list[str] | None = None) -> None:
     rs.add_argument("--all-so-far", action="store_true", help="include open verdicts marked to latest prices")
     rs.add_argument("--json", action="store_true", help="print machine-readable JSON")
     rb = rsub.add_parser("board", help="rebuild structured registry.json, registry.csv, LEADERBOARD.md, and per-exp scorecards")
-    rb.add_argument("--baseline", default="fast_v6", help="reference replay experiment for paired A/B deltas (default: fast_v6)")
+    rb.add_argument("--baseline", default="sonnet_v6", help="reference replay experiment for paired A/B deltas (default: sonnet_v6)")
     rb.add_argument("--split", default="2026-11-20", help="train/holdout cutoff session YYYY-MM-DD (default: 2026-11-20)")
     rb.add_argument("--min-passes", type=int, default=5, help="minimum completed passes to include on leaderboard (default: 5)")
     rb.add_argument("--json", action="store_true", help="print registry JSON instead of markdown leaderboard")
+    rl = rsub.add_parser("lab", help="autonomous Sonnet 5.5 replay lab + locked holdout vault (paper/lab.py)")
+    rlsub = rl.add_subparsers(dest="lab_cmd", required=True)
+    rlsub.add_parser("status", help="show sandbox champion, queue count, and locked holdout vault status")
+    rla = rlsub.add_parser("add", help="enqueue a hypothesis for the autonomous replay lab")
+    rla.add_argument("name", help="unique experiment name")
+    rla.add_argument("--variant", default="calibrated", help="built-in rubric (default: calibrated)")
+    rla.add_argument("--prompt-file", default=None, help="optional custom rubric markdown path")
+    rla.add_argument("--micro", action="store_true", help="include 1-line intraday microstructure")
+    rla.add_argument("--regime", action="store_true", help="include 1-line 5y-validated technical regime")
+    rla.add_argument("--side", action="store_true", help="include frozen pre-open side facts")
+    rla.add_argument("--effort", default="medium", help="Sonnet reasoning effort (default: medium)")
+    rla.add_argument("--hypothesis", default="", help="short hypothesis note")
+    rlc = rlsub.add_parser("cycle", help="run a budget-capped Canary -> Full Sandbox -> Auto-Shuffle cycle (Sonnet 5.5 only)")
+    rlc.add_argument("--budget", type=float, default=None, help="hard USD cap for this cycle (default: $18)")
+    rlc.add_argument("--max-items", type=int, default=5, help="max queued hypotheses to process (default: 5)")
+    rle = rlsub.add_parser("errors", help="show worst losing takes and biggest missed winners for error-driven mutations")
+    rle.add_argument("name", help="experiment name to inspect")
+    rle.add_argument("--top", type=int, default=8, help="items per bucket (default: 8)")
+    rlv = rlsub.add_parser("vault", help="run a one-shot blind exam on the locked holdout vault (session > sandbox_until)")
+    rlv.add_argument("name", help="finalist experiment name to evaluate on the untouched vault")
+    rlv.add_argument("--baseline", default=None, help="baseline experiment for vault comparison (default: sonnet_v6)")
+    rlv.add_argument("--force", action="store_true", help="allow running before min_vault_passes settle")
 
     a = p.parse_args(argv)
     if a.cmd == "bars":
@@ -428,7 +453,7 @@ def _replay(a) -> None:
                 print(f"  {e['name']:<24} {str(e['variant']):<14} {str(e['model']):<18} {e['passes_ok']}/{e['passes_total']} ok  "
                       f"side={e['include_side']} shuffle={e['shuffle']}")
         elif a.replay_cmd == "dossier":
-            text, meta = replay.build_dossier(a.session, a.slot, include_side=a.side, include_micro=a.micro, shuffle=a.shuffle)
+            text, meta = replay.build_dossier(a.session, a.slot, include_side=a.side, include_micro=a.micro, include_regime=a.regime, shuffle=a.shuffle)
             print(json.dumps(meta, indent=1) if a.meta_only else text)
         elif a.replay_cmd == "run":
             def _progress(r: dict) -> None:
@@ -449,6 +474,7 @@ def _replay(a) -> None:
                 workers=a.workers,
                 include_side=a.side,
                 include_micro=a.micro,
+                include_regime=a.regime,
                 shuffle=a.shuffle,
                 fast=a.fast,
                 compact=a.compact,
@@ -489,6 +515,7 @@ def _replay(a) -> None:
                 workers=a.workers,
                 include_side=a.side,
                 include_micro=a.micro,
+                include_regime=a.regime,
                 shuffle=a.shuffle,
                 fast=use_fast,
                 compact=use_fast,
@@ -514,6 +541,48 @@ def _replay(a) -> None:
         elif a.replay_cmd == "board":
             reg = replay.build_registry(baseline=a.baseline, split=a.split, min_passes=a.min_passes)
             print(json.dumps(reg, indent=1, default=journal._json_default) if a.json else replay.format_leaderboard_md(reg))
+        elif a.replay_cmd == "lab":
+            from .paper import lab
+            if a.lab_cmd == "status":
+                cfg = lab.load_config()
+                vs = lab.vault_status()
+                champ = lab.current_champion()
+                q = lab.load_queue()
+                pend = [it for it in q if it.get("status") == "pending"]
+                print(f"Lab model:       {cfg['model']} (hard guardrail; default budget ${cfg['default_budget_usd']:.0f})")
+                print(f"Sandbox cutoff:  <= {vs['sandbox_until']} ({vs['sandbox_settled']} settled passes)")
+                if champ:
+                    print(f"Sandbox #1:      {champ['name']} (gap {champ['def_gap_bp']:+.1f}bp, {champ['mean_r']:+.2f}R, IC {champ['rank_ic']:+.3f})")
+                else:
+                    print("Sandbox #1:      none yet")
+                v_note = "READY" if vs["ready"] else f"need {vs['min_vault_passes']}"
+                print(f"Locked Vault:    > {vs['sandbox_until']} — {vs['vault_settled']} settled / {vs['vault_pending']} pending ({v_note})")
+                print(f"Queue:           {len(pend)} pending / {len(q)} total")
+            elif a.lab_cmd == "add":
+                it = lab.enqueue(
+                    a.name, variant=a.variant, prompt_file=a.prompt_file,
+                    micro=a.micro, regime=a.regime, side=a.side,
+                    effort=a.effort, hypothesis=a.hypothesis,
+                )
+                print(f"queued {it['name']} ({it['variant']}, micro={it['micro']}, regime={it['regime']}, side={it['side']})")
+            elif a.lab_cmd == "cycle":
+                res = lab.run_cycle(budget_usd=a.budget, max_items=a.max_items, on_status=lambda m: print(m, flush=True))
+                print("\n" + res["digest"].strip())
+            elif a.lab_cmd == "errors":
+                pm = lab.error_postmortem(a.name, top_k=a.top)
+                print(f"=== {a.name} — Worst Losing Takes ===")
+                for r in pm["worst_takes"]:
+                    print(f"  {r['pass']} {r['candidate']:<18} {r['setup']:<20} c{r['conviction']} {r['ret_bp']:+6.0f}bp ({r['r_mult']:+.2f}R) | {r['reason']}")
+                print(f"\n=== {a.name} — Biggest Missed Winners ===")
+                for r in pm["biggest_missed_winners"]:
+                    print(f"  {r['pass']} {r['candidate']:<18} {r['setup']:<20} c{r['conviction']} {r['ret_bp']:+6.0f}bp | {r['reason']}")
+            elif a.lab_cmd == "vault":
+                res = lab.run_vault_exam(a.name, baseline=a.baseline, force=a.force)
+                ov, bo = res["challenger_overall"], res["baseline_overall"]
+                print(f"VAULT EXAM ({res['vault_passes']} untouched passes): {res['challenger']} vs {res['baseline']}")
+                print(f"  Challenger: {ov.get('takes')} takes | gap {ov.get('def_gap_bp')}bp | {ov.get('mean_r')}R | IC {ov.get('rank_ic')}")
+                print(f"  Baseline:   {bo.get('takes')} takes | gap {bo.get('def_gap_bp')}bp | {bo.get('mean_r')}R | IC {bo.get('rank_ic')}")
+                print(f"  Verdict:    {'PASS — Ready for live promotion' if res['promoted'] else 'FAIL — Keep exploring'}")
     except (ValueError, FileNotFoundError, RuntimeError) as e:
         sys.exit(f"fr replay {a.replay_cmd} refused: {e}")
 
