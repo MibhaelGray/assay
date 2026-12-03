@@ -50,6 +50,25 @@ def _market_rows(as_of: date | None, workers=None) -> tuple[list[dict] | None, s
         return None, f"market rows unavailable for {as_of}: {e}"
 
 
+def _replay_data() -> dict | None:
+    """Load the offline Replay Lab leaderboard + locked holdout vault status when present on this disk."""
+    reg_p = ROOT / "data" / "replays" / "registry.json"
+    if not reg_p.exists():
+        return None
+    try:
+        reg = json.loads(reg_p.read_text())
+    except (OSError, ValueError) as e:
+        log.warning("replay_registry_failed error=%r", e)
+        return None
+    try:
+        from .paper import lab
+        reg["vault"] = lab.vault_status()
+        reg["queue"] = lab.load_queue()
+    except Exception as e:  # noqa: BLE001
+        log.warning("replay_lab_status_failed error=%r", e)
+    return reg
+
+
 def _embed(obj) -> str:
     # Escape "</" so embedded text can't end the script element early.
     return json.dumps(obj, separators=(",", ":"), default=journal._json_default).replace("</", "<\\/")
@@ -68,7 +87,10 @@ def _ledger_head() -> str:
 """
 
 
-def _html(page: str, market, ledger: bool = False) -> str:
+def _html(page: str, market, replays=None, ledger: bool = False) -> str:
+    payload = {"market": market}
+    if replays is not None:
+        payload["replays"] = replays
     return f"""<!doctype html>
 <html lang="en"{' class="ledger"' if ledger else ''}>
 <head>
@@ -79,7 +101,7 @@ def _html(page: str, market, ledger: bool = False) -> str:
 {(DASHBOARD / "tokens.css").read_text()}
 </style>
 <script src="{D3}"></script>
-<script>window.__DASH_DATA__ = {{"market": {_embed(market)}}};</script>
+<script>window.__DASH_DATA__ = {_embed(payload)};</script>
 <script>
 {(DASHBOARD / "shim.js").read_text()}
 </script>
@@ -95,9 +117,10 @@ def build(out: Path = DEFAULT_OUT, as_of: date | None = None, workers=None, look
     if look not in LOOKS:
         raise ValueError(f"look must be one of {LOOKS}, not {look!r}")
     market, market_note = _market_rows(as_of, workers)
+    replays = _replay_data()
     page = (DASHBOARD / "page.html").read_text()
-    out.write_text(_html(page, market, ledger=look == "ledger"))
+    out.write_text(_html(page, market, replays=replays, ledger=look == "ledger"))
     if out == DEFAULT_OUT:  # the look before Ledger stays one address away and refreshes with the local copy
-        CLASSIC_OUT.write_text(_html(page, market))
+        CLASSIC_OUT.write_text(_html(page, market, replays=replays))
     return {"out": str(out), "market_rows": len(market) if market is not None else None,
-            "market": market_note}
+            "market": market_note, "replays": len((replays or {}).get("experiments") or [])}

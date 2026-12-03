@@ -393,6 +393,27 @@
   .fr-treetip .fr-tt-head { display: flex; justify-content: space-between; gap: .75rem; font-weight: 600; }
   .fr-treetip .fr-tt-meta { color: var(--fr-muted); font-size: .72rem; }
   .fr-treetip .fr-tt-why { color: var(--color-fg); font-size: .72rem; margin-top: 2px; }
+  /* Replay Lab tab */
+  .fr-rl-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+  @media (max-width: 52rem) { .fr-rl-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .fr-rl-kpi { background: var(--color-panel); border: 1px solid var(--fr-line); border-radius: 6px; padding: .75rem .9rem; display: grid; gap: .2rem; }
+  .fr-rl-kpi-lbl { font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--fr-muted); font-weight: 600; }
+  .fr-rl-kpi-val { font-family: var(--fr-mono); font-size: 1.05rem; font-weight: 600; color: var(--color-fg); }
+  .fr-rl-kpi-sub { font-size: .75rem; color: var(--fr-muted); }
+  .fr-rl-pill { display: inline-block; font-family: var(--fr-mono); font-size: .65rem; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--fr-line); color: var(--fr-muted); margin-left: 4px; vertical-align: middle; }
+  .fr-rl-pill.is-live { border-color: var(--fr-accent); color: var(--fr-accent); font-weight: 600; }
+  .fr-rl-pill.is-win { border-color: color-mix(in srgb, var(--fr-pos) 50%, transparent); color: var(--fr-pos); }
+  .fr-rl-pill.is-warn { border-color: color-mix(in srgb, var(--fr-neg) 45%, transparent); color: var(--fr-neg); }
+  .fr-rl-track { position: relative; height: 10px; min-width: 5.5rem; background: color-mix(in srgb, var(--color-fg) 8%, transparent); border-radius: 3px; overflow: hidden; }
+  .fr-rl-zero { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--fr-muted); opacity: .5; }
+  .fr-rl-fill { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; }
+  .fr-rl-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 1.25rem; padding: .65rem .8rem; background: color-mix(in srgb, var(--color-fg) 3%, transparent); border-radius: 4px; font-size: .78rem; }
+  @media (max-width: 48rem) { .fr-rl-detail { grid-template-columns: 1fr; } }
+  .fr-rl-detail h4 { margin: 0 0 .25rem; font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--fr-muted); }
+  .fr-rl-detail p { margin: 0; color: var(--color-fg); line-height: 1.45; }
+  .fr-rl-conv { display: flex; flex-wrap: wrap; gap: .4rem .8rem; font-family: var(--fr-mono); font-size: .75rem; }
+  .fr-rl-thsort { cursor: pointer; user-select: none; }
+  .fr-rl-thsort:hover { color: var(--color-fg); }
 </style>
 
 <div class="fr" id="top">
@@ -402,6 +423,7 @@
       <button type="button" data-view-to="today" aria-current="page">Today</button>
       <button type="button" data-view-to="portfolio">Portfolio</button>
       <button type="button" data-view-to="paper">Swing research</button>
+      <button type="button" data-view-to="replays" hidden>Replay Lab</button>
       <span class="fr-tabsep" aria-hidden="true"></span>
       <button type="button" data-view-to="market">Market</button>
       <button type="button" data-view-to="baskets">Baskets</button>
@@ -640,7 +662,50 @@
     </details>
   </section>
 
-  
+  <!-- REPLAY LAB (shown when local replay registry is embedded) -->
+  <section class="fr-view" id="replays" data-view="replays" hidden>
+    <div class="fr-viewhead">
+      <h2>Replay Lab</h2>
+      <p data-rl-sub>Offline judge experiments scored on frozen point-in-time pass dossiers with exact 5-minute bar stops.</p>
+    </div>
+    <div class="fr-rl-strip" data-rl-kpis></div>
+    <div class="fr-panel">
+      <div class="fr-phead">
+        <h3>Leaderboard</h3>
+        <div class="fr-ctlrow">
+          <div class="fr-seg" role="group" aria-label="Model filter">
+            <button type="button" data-rl-model="all" aria-pressed="true">All</button>
+            <button type="button" data-rl-model="sonnet" aria-pressed="false">Sonnet 5.5</button>
+            <button type="button" data-rl-model="fable" aria-pressed="false">Fable 5.2</button>
+          </div>
+          <label style="font-size:.75rem;color:var(--fr-muted);display:flex;align-items:center;gap:.35rem;cursor:pointer">
+            <input type="checkbox" data-rl-noshuf> Hide shuffled
+          </label>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="fr-table" data-rl-table>
+          <thead>
+            <tr>
+              <th>Experiment</th>
+              <th>Model</th>
+              <th class="num fr-rl-thsort" data-rl-sort="takes">Takes</th>
+              <th class="num fr-rl-thsort" data-rl-sort="take_mean_bp">Take Mean</th>
+              <th class="num fr-rl-thsort" data-rl-sort="take_mean_r">Mean R</th>
+              <th class="num fr-rl-thsort" data-rl-sort="default_gap_bp">Def Gap ↓</th>
+              <th class="bar fr-hide-narrow">Gap</th>
+              <th class="num fr-rl-thsort" data-rl-sort="sess_p">Sess p</th>
+              <th class="num fr-rl-thsort" data-rl-sort="rank_ic">Rank IC</th>
+              <th class="num fr-rl-thsort fr-hide-narrow" data-rl-sort="cost">Cost</th>
+            </tr>
+          </thead>
+          <tbody data-rl-body></tbody>
+        </table>
+      </div>
+      <p class="fr-empty" style="margin-top:.6rem">Click any experiment row to inspect its hypothesis, conviction curve (c1–c4), train/holdout split, and trades added/dropped vs baseline.</p>
+    </div>
+  </section>
+
 <!-- CHART (local only) -->
   <section class="fr-view" id="chart" data-view="chart" hidden>
     <div class="fr-viewhead"><h2 data-ch-title>Chart</h2><p>15-minute bars from Yahoo, last 60 days.</p></div>
@@ -824,9 +889,9 @@
     fn: (market) => market.filter((r) => r.section === 'trend') });
 
   // ---- Views --------------------------------------------------------------------------------------
-  const VIEWS = ['today', 'portfolio', 'market', 'baskets', 'earnings', 'paper', 'chart'];
+  const VIEWS = ['today', 'portfolio', 'market', 'baskets', 'earnings', 'paper', 'replays', 'chart'];
   // Links from before the idea books were retired open the swing book.
-  const ALIAS = { top: 'today', next: 'today', last: 'paper', ledger: 'paper', ideas: 'paper', record: 'paper', factors: 'market' };
+  const ALIAS = { top: 'today', next: 'today', last: 'paper', ledger: 'paper', ideas: 'paper', record: 'paper', factors: 'market', lab: 'replays', leaderboard: 'replays' };
   const ui = { view: 'today', openBaskets: new Set(), basketSort: { key: 'spread_today_pct', dir: -1 }, basketView: 'table', basketPeriod: 'today', basketQuery: '', todayOpenAll: false };
   const setView = (v, { link = true, scroll = true } = {}) => {
     if (!VIEWS.includes(v)) v = 'today';
@@ -2787,6 +2852,203 @@ dash.draw('movers', (el) => {
     document.querySelectorAll('[data-ch-toggle]').forEach((box) => box.addEventListener('change', applyChartToggles));
     document.querySelector('[data-ch-ext]').addEventListener('change', (ev) => { chartState.ext = ev.target.checked; drawChart(); });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (chartState.data) drawChart(); });
+  }
+
+  // ---- Replay Lab Leaderboard (local registry) --------------------------------------------------
+  const replayData = (window.__DASH_DATA__ && window.__DASH_DATA__.replays) || null;
+  const rlState = { model: 'all', hideShuf: false, sortKey: 'default_gap_bp', sortDir: -1, open: new Set() };
+  const rlVal = (e, k) => {
+    const ov = e.overall || {};
+    if (k === 'sess_p') return ov.session_clustered?.p_value ?? 1;
+    if (k === 'cost') return e.runtime?.cost_usd ?? 999;
+    return ov[k] ?? -9999;
+  };
+  const renderReplays = () => {
+    if (!replayData || !(replayData.experiments || []).length) return;
+    const exps = replayData.experiments || [];
+    const sub = document.querySelector('[data-rl-sub]');
+    if (sub) {
+      const ts = replayData.generated_at || replayData.updated_at;
+      const upd = ts ? `Updated ${etTime(ts, true)}` : '';
+      sub.textContent = `Offline judge replays scored with exact 5-minute bar stops. Baseline: ${replayData.baseline || 'sonnet_v6'}. ${upd}`;
+    }
+    // KPI Strip
+    const kpiWrap = document.querySelector('[data-rl-kpis]');
+    if (kpiWrap) {
+      const sonnet = exps.filter((e) => (e.model || '').includes('sonnet') && !e.shuffle && !(e.name || '').endsWith('_shuf'));
+      const champ = sonnet.slice().sort((a, b) => (b.overall?.default_gap_bp ?? -999) - (a.overall?.default_gap_bp ?? -999))[0];
+      const ordInv = sonnet.filter((e) => e.chunk_size === 1).sort((a, b) => (b.overall?.default_gap_bp ?? -999) - (a.overall?.default_gap_bp ?? -999))[0];
+      const v = replayData.vault || null;
+      const card = (lbl, val, subTxt, valCls = '') => {
+        const d = h('div', 'fr-rl-kpi');
+        d.append(h('div', 'fr-rl-kpi-lbl', lbl), h('div', `fr-rl-kpi-val ${valCls}`, val), h('div', 'fr-rl-kpi-sub', subTxt));
+        return d;
+      };
+      const cards = [];
+      if (champ) {
+        const g = champ.overall?.default_gap_bp;
+        cards.push(card('Sandbox #1 (Sonnet 5.5)', `${champ.name}`, `${fmtBp(g)} gap · ${signed(champ.overall?.take_mean_r, '.2f')}R · $${(champ.runtime?.cost_usd || 0).toFixed(2)}`, tone(g)));
+      }
+      if (ordInv) {
+        const g = ordInv.overall?.default_gap_bp;
+        const p = ordInv.overall?.session_clustered?.p_value;
+        cards.push(card('Order-Invariant (chunk1)', `${fmtBp(g)}`, `${ordInv.overall?.takes || 0} takes · p=${p != null ? p.toFixed(3) : '—'} · IC ${signed(ordInv.overall?.rank_ic, '.3f')}`, tone(g)));
+      }
+      if (v) {
+        cards.push(card(`Locked Vault (> ${v.sandbox_until})`, `${v.vault_settled} settled / ${v.vault_pending} pending`, v.ready ? 'READY for one-shot blind exam' : `Locked until ${v.min_vault_passes}+ vault passes settle`));
+      }
+      cards.push(card('Experiments Logged', `${exps.length} runs`, `${exps.filter((e) => (e.model || '').includes('sonnet')).length} Sonnet 5.5 · ${exps.filter((e) => (e.model || '').includes('fable')).length} Fable 5.2`));
+      kpiWrap.replaceChildren(...cards);
+    }
+
+    // Build rows (include live reference if present on first experiment)
+    let rows = exps.slice();
+    if (rlState.model === 'sonnet') rows = rows.filter((e) => (e.model || '').includes('sonnet'));
+    else if (rlState.model === 'fable') rows = rows.filter((e) => (e.model || '').includes('fable'));
+    if (rlState.hideShuf) rows = rows.filter((e) => !e.shuffle && !(e.name || '').endsWith('_shuf'));
+
+    rows.sort((a, b) => {
+      const av = rlVal(a, rlState.sortKey), bv = rlVal(b, rlState.sortKey);
+      return rlState.sortDir * (av - bv);
+    });
+
+    // Reference live row at top when showing All
+    const liveRef = replayData.live?.overall || replayData.live_overall || null;
+    const allRows = (rlState.model === 'all' && liveRef)
+      ? [{ name: 'live', _isLive: true, model: 'live (actual)', effort: '', variant: 'actual book', overall: liveRef, runtime: {} }, ...rows]
+      : rows;
+
+    const maxAbs = Math.max(250, ...allRows.map((r) => Math.abs(r.overall?.default_gap_bp || 0)));
+    const minBar = -60, maxBar = Math.max(260, maxAbs + 15);
+    const zeroPct = (0 - minBar) / (maxBar - minBar) * 100;
+
+    // Update sort arrows
+    document.querySelectorAll('[data-rl-sort]').forEach((th) => {
+      const base = th.textContent.replace(/ [↑↓]$/, '');
+      th.textContent = th.dataset.rlSort === rlState.sortKey ? `${base} ${rlState.sortDir < 0 ? '↓' : '↑'}` : base;
+    });
+
+    const tbody = document.querySelector('[data-rl-body]');
+    if (!tbody) return;
+    const frag = document.createDocumentFragment();
+    allRows.forEach((e) => {
+      const ov = e.overall || {};
+      const tr = h('tr', e._isLive ? '' : 'is-row');
+      if (rlState.open.has(e.name)) tr.classList.add('is-open');
+
+      // Name + badges
+      const tdName = h('td');
+      const strong = h('strong', '', e.name);
+      tdName.append(strong);
+      if (e._isLive) tdName.append(h('span', 'fr-rl-pill is-live', 'LIVE'));
+      if (e.include_micro) tdName.append(h('span', 'fr-rl-pill is-win', 'micro'));
+      if (e.include_regime) tdName.append(h('span', 'fr-rl-pill is-win', 'regime'));
+      if (e.include_side) tdName.append(h('span', 'fr-rl-pill', 'side'));
+      if (e.chunk_size) tdName.append(h('span', 'fr-rl-pill is-win', `chunk${e.chunk_size}`));
+      if (e.shuffle || (e.name || '').endsWith('_shuf')) tdName.append(h('span', 'fr-rl-pill is-warn', 'shuf'));
+      if (!e._isLive && e.variant) {
+        tdName.append(h('div', 'fr-sub', String(e.variant).replace(/^file:/, '')));
+      }
+
+      const shortModel = e._isLive ? 'live' : `${(e.model || '').replace(/^claude-/, '')}${e.effort ? ` / ${e.effort}` : ''}`;
+      const tdModel = h('td', 'fr-sub', shortModel);
+
+      const takesTxt = ov.takes != null ? `${ov.takes} (${Math.round((ov.take_rate || 0) * 100)}%)` : '—';
+      const tdTakes = h('td', 'num', takesTxt);
+      const tdMean = h('td', `num ${tone(ov.take_mean_bp)}`, fmtBp(ov.take_mean_bp));
+      const tdR = h('td', `num ${tone(ov.take_mean_r)}`, ov.take_mean_r != null ? `${signed(ov.take_mean_r, '.2f')}R` : '—');
+      const gap = ov.default_gap_bp;
+      const tdGap = h('td', `num ${tone(gap)}`, fmtBp(gap));
+
+      // Visual gap bar
+      const tdBar = h('td', 'bar fr-hide-narrow');
+      if (gap != null) {
+        const track = h('div', 'fr-rl-track');
+        const z = h('div', 'fr-rl-zero'); z.style.left = `${zeroPct}%`;
+        const p = (Math.max(minBar, Math.min(maxBar, gap)) - minBar) / (maxBar - minBar) * 100;
+        const fill = h('div', 'fr-rl-fill');
+        fill.style.left = `${Math.min(zeroPct, p)}%`;
+        fill.style.width = `${Math.max(2, Math.abs(p - zeroPct))}%`;
+        fill.style.background = e._isLive ? 'var(--fr-accent)' : (gap >= 0 ? 'var(--fr-pos)' : 'var(--fr-neg)');
+        track.append(z, fill);
+        tdBar.append(track);
+      }
+
+      const pVal = ov.session_clustered?.p_value;
+      const tdP = h('td', `num ${pVal != null && pVal < 0.05 ? 'fr-pos' : ''}`, pVal != null ? pVal.toFixed(4) : '—');
+      const ic = ov.rank_ic;
+      const icT = ov.rank_ic_t;
+      const tdIc = h('td', `num ${tone(ic)}`, ic != null ? `${signed(ic, '.3f')}${icT != null ? ` (${icT.toFixed(1)})` : ''}` : '—');
+      const cost = e.runtime?.cost_usd;
+      const tdCost = h('td', 'num fr-hide-narrow', cost != null ? `$${cost.toFixed(2)}` : '—');
+
+      tr.append(tdName, tdModel, tdTakes, tdMean, tdR, tdGap, tdBar, tdP, tdIc, tdCost);
+      if (!e._isLive) {
+        tr.addEventListener('click', () => {
+          if (rlState.open.has(e.name)) rlState.open.delete(e.name); else rlState.open.add(e.name);
+          renderReplays();
+        });
+      }
+      frag.append(tr);
+
+      // Expanded detail row
+      if (!e._isLive && rlState.open.has(e.name)) {
+        const dtr = h('tr', 'fr-detail');
+        const dtd = h('td'); dtd.colSpan = 10;
+        const box = h('div', 'fr-rl-detail');
+
+        const c1 = h('div');
+        c1.append(h('h4', '', 'Hypothesis & Setup'));
+        c1.append(h('p', '', e.hypothesis || `Variant ${e.variant || 'v6'} (${ov.passes || 0} passes scored)`));
+
+        const c2 = h('div');
+        c2.append(h('h4', '', 'Conviction Curve'));
+        const cv = h('div', 'fr-rl-conv');
+        const cb = e.conviction_breakdown || {};
+        ['c1', 'c2', 'c3', 'c4', 'c5'].forEach((k) => {
+          if (cb[k] && cb[k].n) {
+            const sp = h('span', tone(cb[k].mean_bp), `${k}: ${fmtBp(cb[k].mean_bp)} (${cb[k].n})`);
+            cv.append(sp);
+          }
+        });
+        c2.append(cv);
+
+        const c3 = h('div');
+        c3.append(h('h4', '', 'Split & Paired vs Baseline'));
+        const trG = e.train?.default_gap_bp, hoG = e.holdout?.default_gap_bp;
+        const pb = e.paired_vs_baseline || {};
+        const addN = pb.added_takes?.n || 0, dropN = pb.dropped_takes?.n || 0;
+        const addTxt = (addN || dropN)
+          ? `Added +${addN}: ${fmtBp(pb.added_takes?.mean_bp)} · Dropped −${dropN}: ${fmtBp(pb.dropped_takes?.mean_bp)}`
+          : '';
+        c3.append(h('p', '', `Train: ${fmtBp(trG)} (IC ${signed(e.train?.rank_ic, '.3f')}) · Recent: ${fmtBp(hoG)} (IC ${signed(e.holdout?.rank_ic, '.3f')})`));
+        if (addTxt) c3.append(h('p', 'fr-sub', addTxt));
+
+        box.append(c1, c2, c3);
+        dtd.append(box);
+        dtr.append(dtd);
+        frag.append(dtr);
+      }
+    });
+    tbody.replaceChildren(frag);
+  };
+  if (replayData && (replayData.experiments || []).length) {
+    const tabBtn = document.querySelector('[data-view-to=replays]');
+    if (tabBtn) tabBtn.hidden = false;
+    document.querySelectorAll('[data-rl-model]').forEach((b) => b.addEventListener('click', () => {
+      rlState.model = b.dataset.rlModel;
+      document.querySelectorAll('[data-rl-model]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderReplays();
+    }));
+    const noShuf = document.querySelector('[data-rl-noshuf]');
+    if (noShuf) noShuf.addEventListener('change', (ev) => { rlState.hideShuf = ev.target.checked; renderReplays(); });
+    document.querySelectorAll('[data-rl-sort]').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.rlSort;
+      if (rlState.sortKey === k) rlState.sortDir *= -1;
+      else { rlState.sortKey = k; rlState.sortDir = k === 'sess_p' || k === 'cost' ? 1 : -1; }
+      renderReplays();
+    }));
+    renderReplays();
   }
 
   // ---- The view in the page link, so a shared link opens the same view. --------------------------
