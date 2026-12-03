@@ -112,6 +112,45 @@ class TestOptionsArchiver(unittest.TestCase):
             self.assertIn("AAA", saved["symbols"])
             self.assertAlmostEqual(saved["symbols"]["AAA"]["facts"]["iv_30d"], 0.36, places=2)
 
+    def test_per_pass_term_structure_and_live_spot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Main 30d chain centered on LIVE spot 110 (not stale _rv20 close 100!)
+            main_calls = pd.DataFrame([{"strike": 110.0, "bid": 4.8, "ask": 5.2, "impliedVolatility": 0.40, "volume": 500, "openInterest": 1000}])
+            main_puts = pd.DataFrame([{"strike": 110.0, "bid": 4.9, "ask": 5.1, "impliedVolatility": 0.40, "volume": 400, "openInterest": 1000}])
+            front_calls = pd.DataFrame([{"strike": 110.0, "bid": 2.9, "ask": 3.1, "impliedVolatility": 0.56, "volume": 2000, "openInterest": 1500}])
+            front_puts = pd.DataFrame([{"strike": 110.0, "bid": 2.9, "ask": 3.1, "impliedVolatility": 0.56, "volume": 1500, "openInterest": 1500}])
+
+            class FakeTicker:
+                options = ["2026-12-11", "2027-01-15"]
+                fast_info = {"lastPrice": 110.0}
+                def option_chain(self, exp):
+                    if exp == "2026-12-11":
+                        return SimpleNamespace(calls=front_calls, puts=front_puts)
+                    return SimpleNamespace(calls=main_calls, puts=main_puts)
+
+            with patch.object(options.proposals, "root", return_value=root), \
+                 patch.object(options, "_rv20", return_value=(100.0, 0.30)):
+                r_morn = options.record(date(2026, 12, 3), slot="morning", symbols=["AAA"], pause=0.0, ticker_factory=lambda s: FakeTicker())
+                r_mid = options.record(date(2026, 12, 3), slot="midday", symbols=["AAA"], pause=0.0, ticker_factory=lambda s: FakeTicker())
+            self.assertEqual(r_morn["pulled"], 1)
+            self.assertEqual(r_mid["pulled"], 1)  # midday is NOT skipped by morning!
+            morn_doc = json.loads((root / "options" / "2026-12-03-morning.json").read_text())
+            facts = morn_doc["symbols"]["AAA"]["facts"]
+            self.assertEqual(facts["spot"], 110.0)
+            self.assertAlmostEqual(facts["iv_30d"], 0.40, places=3)
+            self.assertAlmostEqual(facts["iv_front"], 0.56, places=3)
+            self.assertAlmostEqual(facts["term_slope"], 1.40, places=2)
+            self.assertEqual(facts["front_opt_vol"], 3500)
+            self.assertEqual(facts["all_opt_vol"], 4400)
+            self.assertAlmostEqual(facts["atm_spread_pct"], 6.0, places=1)
+            line = options.format_options_line(facts)
+            self.assertIn("term 1.40x (backw)", line)
+            # load(day, slot="morning") finds per-pass file; load(day) falls back to daily rollup
+            with patch.object(options.proposals, "root", return_value=root):
+                self.assertEqual(options.load(date(2026, 12, 3), slot="morning")["pass"], "morning")
+                self.assertIn("AAA", options.load(date(2026, 12, 3))["symbols"])
+
 
 class TestStage0TriageAndScreenV7(unittest.TestCase):
     def test_prefilter_drops_hard_to_borrow_and_exhausted_chase(self):

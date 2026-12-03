@@ -79,6 +79,17 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--v7", action="store_true",
                    help="also build a v7 quant-ranked, catalyst-first, deadweight-free preview under data/screens_v7/ (leaves v6 screen untouched)")
 
+    c = sub.add_parser("screen-lab", help="5-year Screener Policy Lab & Live Delta Super-Pool (screen_lab.py, screen_delta.py)")
+    c.add_argument("action", choices=["build", "run", "delta", "score-delta"],
+                   help="build: event ledger; run: 5y tournament; delta: record Live Delta Super-Pool; score-delta: score archived deltas")
+    c.add_argument("slot", nargs="?", default="morning", help="delta only: pass slot (night, morning, midday, late; default: morning)")
+    c.add_argument("--session", default=None, help="delta only: session date YYYY-MM-DD (default: today)")
+    c.add_argument("--max-delta", type=int, default=10, help="delta only: max Delta stocks to archive (default: 10)")
+    c.add_argument("--no-options", action="store_true", help="delta only: skip options IV snapshot for Delta stocks")
+    c.add_argument("--since", default=None, help="start date YYYY-MM-DD (default: 2022-01-01 for build, full ledger for run)")
+    c.add_argument("--until", default=None, help="end date YYYY-MM-DD (build only)")
+    c.add_argument("--json", action="store_true", help="print machine-readable JSON")
+
     c = sub.add_parser("triage", help="Stage-0 cheap filing & event triage over wide screen hits (paper/triage.py)")
     c.add_argument("session", help="session date YYYY-MM-DD")
     c.add_argument("slot", help="pass slot: night, morning, midday, late")
@@ -269,13 +280,17 @@ def main(argv: list[str] | None = None) -> None:
     rlv.add_argument("name", help="finalist experiment name to evaluate on the untouched vault")
     rlv.add_argument("--baseline", default=None, help="baseline experiment for vault comparison (default: sonnet_v6)")
     rlv.add_argument("--force", action="store_true", help="allow running before min_vault_passes settle")
-    rsh = rsub.add_parser("shadow", help="run the Asymmetric 2-Stage Desk (Sonnet chunk1 -> Fable PM) in live shadow mode on one pass")
+    rsh = rsub.add_parser("shadow", help="run a 2-Stage Sonnet desk in live shadow mode on one pass")
     rsh.add_argument("session", help="session date YYYY-MM-DD")
     rsh.add_argument("slot", help="pass slot: night, morning, midday, late")
     rsh.add_argument("--name", default="shadow_v7_desk", help="replay experiment name (default: shadow_v7_desk)")
     rsh.add_argument("--variant", default="calibrated_flat", help="rubric variant (default: calibrated_flat)")
-    rsh.add_argument("--stage2-model", default="claude-fable-5-2", help="Stage-2 PM model (default: claude-fable-5-2)")
+    rsh.add_argument("--stage2-model", default="claude-sonnet-5-5", help="Stage-2 PM model (default: claude-sonnet-5-5)")
     rsh.add_argument("--stage2-effort", default="high", help="Stage-2 PM effort (default: high)")
+    rj = rsub.add_parser("jury", help="run v8_jury 3-ballot permutation consensus (Sonnet 5.5 medium) in shadow mode on one pass")
+    rj.add_argument("session", help="session date YYYY-MM-DD")
+    rj.add_argument("slot", help="pass slot: night, morning, midday, late")
+    rj.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     a = p.parse_args(argv)
     if a.cmd == "bars":
@@ -431,6 +446,41 @@ def main(argv: list[str] | None = None) -> None:
             for c in v7["candidates"]:
                 rs = ", ".join(c.get("v7_quant_reasons") or [])
                 print(f"  T{c['v7_tier']} #{c['v7_rank']:<2} {c['name']:<16} {c['setup']:<20} {c['direction']:<5} q={c['v7_quant_score']:+5.2f}  {rs}")
+    elif a.cmd == "screen-lab":
+        from . import screen_delta, screen_lab
+        if a.action == "build":
+            summ = screen_lab.build_event_ledger(start_date=a.since or "2022-01-01", end_date=a.until)
+            print(json.dumps(summ, indent=2) if a.json else (
+                f"event ledger built: {summ['rows']:,} atomic events across {summ['unique_symbols_in_ledger']} stocks "
+                f"({summ['date_min']} -> {summ['date_max']}, {summ['dates']} days) in {summ['seconds']}s -> {summ['path']}"
+            ))
+        elif a.action == "delta":
+            sess = date.fromisoformat(a.session) if a.session else _today()
+            res = screen_delta.record_delta(sess, a.slot, max_delta=a.max_delta, archive_options=not a.no_options)
+            if a.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"delta super-pool {res['session']}-{res['pass']}: {res['delta_count']} missed stocks "
+                      f"(donut_hole={res['donut_hole_count']}, live={res['live_count']}, opts={res['options_archived']}) "
+                      f"in {res['seconds']}s -> {res['path']}")
+                doc = json.loads(Path(res["path"]).read_text())
+                for i, d in enumerate(doc.get("delta") or [], 1):
+                    dh = " [DONUT]" if not d["in_v6_universe"] else ""
+                    cap = f"${d['market_cap']/1e9:.1f}B" if d.get("market_cap") else "cap?"
+                    ch = ",".join(d.get("challengers") or [])
+                    print(f"  {i:>2}. {d['symbol']:<6} {d['setup']:<13} {d['direction']:<5} hedge={d['hedge_etf']:<4} "
+                          f"mark={d['mark_price']:>7.2f}({d.get('mark_source','?')[:4]}) {cap:<7} "
+                          f"law5y={d['law5y_score']:+5.2f} [{ch}]{dh}")
+        elif a.action == "score-delta":
+            res = screen_delta.score_deltas()
+            print(json.dumps(res, indent=2) if a.json else (
+                f"delta scorecard: {res['files']} files | {res['scored']} settled, {res['open']} open | "
+                f"hedged_5d={res.get('mean_hedged_5d_bps')} bp | outright_5d={res.get('mean_outright_5d_bps')} bp | "
+                f"win={res.get('win_rate_pct')}%"
+            ))
+        else:
+            rep = screen_lab.run_tournament(start_date=a.since)
+            print(json.dumps(rep, indent=2) if a.json else screen_lab.format_report(rep))
     elif a.cmd == "triage":
         from .paper import triage
         try:
@@ -697,6 +747,20 @@ def _replay(a) -> None:
             for f in out["failed"]:
                 print(f"  ! {f}")
             sys.exit(0 if out["ok"] == out["total"] else 1)
+        elif a.replay_cmd == "jury":
+            from .paper import jury
+            out = jury.run_shadow_jury(a.session, a.slot)
+            if a.json:
+                print(json.dumps(out, indent=2))
+            else:
+                print(f"v8_jury ({a.session}-{a.slot}): {len(out['jury_takes'])} raw takes, {len(out['full_takes'])} full takes "
+                      f"in {out['seconds']:.1f}s, cost=${out['cost_usd']:.2f}")
+                print(f"  raw  -> {out['jury_path']}")
+                for t in out["jury_takes"]:
+                    print(f"    TAKE {t['name']:<10} {t['direction']:<5} hedge={str(t['hedge']):<5} p={t['p_win']}% | {t['reason'][:100]}")
+                print(f"  full -> {out['full_path']}")
+                for t in out["full_takes"]:
+                    print(f"    TAKE {t['name']:<10} {t['direction']:<5} hedge={str(t['hedge']):<5} p={t['p_win']}% | {t['reason'][:100]}")
     except (ValueError, FileNotFoundError, RuntimeError) as e:
         sys.exit(f"fr replay {a.replay_cmd} refused: {e}")
 
@@ -832,10 +896,15 @@ def _paper(a) -> None:
         return
     if a.job == "options":
         from .paper import options
-        sess = date.fromisoformat(a.args[0]) if a.args and re.match(r"^\d{4}-\d{2}-\d{2}$", a.args[0]) else _today()
-        syms = [s.strip().upper() for s in a.args[1].split(",") if s.strip()] if len(a.args) > 1 else None
-        r = options.record(sess, symbols=syms)
-        print(f"paper options {r['session']}: pulled {r['pulled']}/{r['requested']} ({r['failed']} failed), total archived {r['total_archived']} -> {r['path']}")
+        slot = None
+        rest = list(a.args or [])
+        if rest and rest[0] in ("night", "late", "late2", "late3", "late4", "morning", "midday"):
+            slot = rest.pop(0)
+        sess = date.fromisoformat(rest.pop(0)) if rest and re.match(r"^\d{4}-\d{2}-\d{2}$", rest[0]) else _today()
+        syms = [s.strip().upper() for s in rest[0].split(",") if s.strip()] if rest else None
+        r = options.record(sess, slot=slot, symbols=syms)
+        tag = f"{r['session']}-{slot}" if slot else r["session"]
+        print(f"paper options {tag}: pulled {r['pulled']}/{r['requested']} ({r['failed']} failed), total archived {r['total_archived']} -> {r['path']}")
         return
     if a.job == "judge":
         from .paper import replay

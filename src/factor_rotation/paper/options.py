@@ -1,15 +1,18 @@
-"""Point-in-time options IV, skew, and unusual-activity archiver (`fr paper options`).
+"""Point-in-time options IV, term structure, skew, and unusual-activity archiver (`fr paper options`).
 
-Archives strictly pre-outcome options-chain snapshots under `journal/paper/options/<session>.json`
-(modeled after `paper/side.py`) so options-implied expectations accumulate into replayable history:
-  - `iv_30d`: nearest 14–45 DTE ATM implied volatility (annualized)
+Archives strictly pre-outcome, per-pass options-chain snapshots under `journal/paper/options/<session>-<slot>.json`
+(with a daily rollup at `journal/paper/options/<session>.json` for backward compatibility) so options-implied
+expectations accumulate cleanly into replayable history without stale cross-pass reuse:
+  - `iv_30d`: nearest 14–50 DTE ATM implied volatility (annualized)
+  - `iv_front`, `front_dte`, `term_slope`: nearest 4–18 DTE front-month IV & `iv_front / iv_30d` (>1.15 backwardation)
   - `rv_20d`: 20-day realized volatility from daily bars
   - `iv_rv_ratio`: `iv_30d / rv_20d` (>1.3 = event already priced; <0.9 = options asleep)
-  - `implied_5d_move_pct`: 1-sigma expected 5-session move (`iv_30d * sqrt(5/252) * 100`)
+  - `implied_5d_move_pct`, `front_5d_move_pct`: 1-sigma expected 5-session move (`iv * sqrt(5/252) * 100`)
   - `put_call_skew`: ~5% OTM put IV minus ~5% OTM call IV (crash fear vs call-chase skew)
-  - `call_vol`, `put_vol`, `put_call_vol_ratio`, `total_opt_vol`, `total_oi`, `vol_oi_ratio`
+  - `atm_spread_pct`: ATM option bid-ask spread as % of midpoint (options liquidity quality check)
+  - `call_vol`, `put_vol`, `put_call_vol_ratio`, `total_opt_vol`, `total_oi`, `vol_oi_ratio`, `front_opt_vol`, `all_opt_vol`
 
-Live v6 passes never read `journal/paper/options/` (blocked in `passes.DISALLOWED`). Replay can inject it
+Live passes never read `journal/paper/options/` (blocked in `passes.DISALLOWED`). Replay can inject it
 with `--options`, and `screen_v7.py` uses it for the `unusual_options` door once archived.
 """
 
@@ -35,12 +38,20 @@ log = logging.getLogger(__name__)
 PAUSE = 0.35  # gentle pacing for Yahoo Finance options endpoint
 
 
-def path(session: date | str) -> Path:
+def path(session: date | str, slot: str | None = None) -> Path:
     s = session.isoformat() if isinstance(session, date) else str(session)
-    return proposals.root() / "options" / f"{s}.json"
+    name = f"{s}-{slot}.json" if slot else f"{s}.json"
+    return proposals.root() / "options" / name
 
 
-def load(session: date | str) -> dict | None:
+def load(session: date | str, slot: str | None = None) -> dict | None:
+    if slot:
+        p_slot = path(session, slot)
+        if p_slot.exists():
+            try:
+                return json.loads(p_slot.read_text())
+            except (OSError, ValueError):
+                pass
     p = path(session)
     if not p.exists():
         return None
@@ -95,6 +106,28 @@ def _pick_expiry(expiries: list[str], as_of: date) -> tuple[str | None, int | No
     in_band = [x for x in parsed if 14 <= x[0] <= 50]
     pool = in_band or parsed
     dte, exp = min(pool, key=lambda x: abs(x[0] - 30))
+    return exp, dte
+
+
+def _pick_front_expiry(expiries: list[str], as_of: date, main_exp: str | None) -> tuple[str | None, int | None]:
+    """Pick a distinct near-term front expiry (4..18 DTE, preferring 5..14 DTE) for term-structure slope."""
+    parsed = []
+    for e in expiries or []:
+        s = str(e)
+        if main_exp and s == main_exp:
+            continue
+        try:
+            d = date.fromisoformat(s[:10])
+            dte = (d - as_of).days
+            if 4 <= dte <= 18:
+                parsed.append((dte, s))
+        except ValueError:
+            continue
+    if not parsed:
+        return None, None
+    in_band = [x for x in parsed if 5 <= x[0] <= 14]
+    pool = in_band or parsed
+    dte, exp = min(pool, key=lambda x: abs(x[0] - 9))
     return exp, dte
 
 
@@ -192,6 +225,20 @@ def summarize_chain(calls: pd.DataFrame, puts: pd.DataFrame, spot: float, *,
     atm_vals = [v for v in (atm_c, atm_p) if v is not None]
     iv_30d = float(np.mean(atm_vals)) if atm_vals else None
 
+    def _atm_spread(df: pd.DataFrame) -> float | None:
+        if df.empty or "bid" not in df.columns or "ask" not in df.columns:
+            return None
+        band = df[((df["strike"] - spot).abs() <= spot * 0.06) & (df["bid"] > 0) & (df["ask"] > 0)]
+        if band.empty:
+            return None
+        idx = (band["strike"] - spot).abs().idxmin()
+        b, a = float(band.loc[idx, "bid"]), float(band.loc[idx, "ask"])
+        mid = 0.5 * (b + a)
+        return ((a - b) / mid * 100.0) if mid > 0 and a >= b else None
+
+    spr_vals = [v for v in (_atm_spread(cdf), _atm_spread(pdf)) if v is not None]
+    atm_spread_pct = float(np.mean(spr_vals)) if spr_vals else None
+
     otm_p = _iv_near(pdf, spot * 0.95, False)
     otm_c = _iv_near(cdf, spot * 1.05, True)
     skew = (otm_p - otm_c) if (otm_p is not None and otm_c is not None) else None
@@ -214,6 +261,7 @@ def summarize_chain(calls: pd.DataFrame, puts: pd.DataFrame, spot: float, *,
         "iv_rv_ratio": _num(iv_30d / rv20, 3) if (iv_30d and rv20 and rv20 > 0) else None,
         "implied_5d_move_pct": _num(iv_30d * math.sqrt(5.0 / 252.0) * 100.0, 2) if iv_30d else None,
         "put_call_skew": _num(skew, 4),
+        "atm_spread_pct": _num(atm_spread_pct, 2),
         "call_vol": int(round(call_vol)),
         "put_vol": int(round(put_vol)),
         "total_opt_vol": int(round(total_vol)),
@@ -225,57 +273,95 @@ def summarize_chain(calls: pd.DataFrame, puts: pd.DataFrame, spot: float, *,
 
 
 def pull(symbol: str, as_of: date | None = None, *, ticker_factory=None) -> dict:
-    """Fetch a point-in-time options snapshot for one symbol via Yahoo Finance."""
+    """Fetch a point-in-time options snapshot (30d + front-month term structure) for one symbol via Yahoo Finance."""
     import yfinance as yf
 
     day = as_of or datetime.now(NY).date()
-    spot, rv20 = _rv20(symbol, day)
+    bar_close, rv20 = _rv20(symbol, day)
     t = (ticker_factory or yf.Ticker)(bars._ticker(symbol))
     errors: list[str] = []
     facts: dict = {}
     try:
+        # Always prefer live spot price from fast_info over settled daily close so ATM/skew/BS-IV are centered on live tape.
+        spot: float | None = None
+        try:
+            info = t.fast_info or {}
+            live_px = float(info.get("lastPrice") or info.get("previousClose") or 0)
+            if math.isfinite(live_px) and live_px > 0:
+                spot = live_px
+        except Exception:  # noqa: BLE001
+            spot = None
+        if spot is None:
+            spot = bar_close
+
         expiries = list(t.options or [])
         exp, dte = _pick_expiry(expiries, day)
         if not exp:
             errors.append("no_expiries")
+        elif not spot:
+            errors.append("no_spot_price")
         else:
             chain = t.option_chain(exp)
-            if spot is None:
+            facts = summarize_chain(chain.calls, chain.puts, spot, rv20=rv20, expiry=exp, dte=dte)
+            # Also pull near-term front expiry (4..18 DTE) when available for term-structure slope & weekly flow.
+            f_exp, f_dte = _pick_front_expiry(expiries, day, exp)
+            if f_exp and f_dte:
                 try:
-                    info = t.fast_info or {}
-                    spot = float(info.get("lastPrice") or info.get("previousClose") or 0) or None
-                except Exception:  # noqa: BLE001
-                    spot = None
-            if spot:
-                facts = summarize_chain(chain.calls, chain.puts, spot, rv20=rv20, expiry=exp, dte=dte)
-            else:
-                errors.append("no_spot_price")
+                    f_chain = t.option_chain(f_exp)
+                    ff = summarize_chain(f_chain.calls, f_chain.puts, spot, rv20=rv20, expiry=f_exp, dte=f_dte)
+                    iv_front = ff.get("iv_30d")
+                    iv_main = facts.get("iv_30d")
+                    facts["front_expiry"] = f_exp
+                    facts["front_dte"] = f_dte
+                    if iv_front is not None:
+                        facts["iv_front"] = iv_front
+                        facts["front_5d_move_pct"] = _num(float(iv_front) * math.sqrt(5.0 / 252.0) * 100.0, 2)
+                        if iv_main and float(iv_main) > 0:
+                            facts["term_slope"] = _num(float(iv_front) / float(iv_main), 3)
+                    f_vol = int(ff.get("total_opt_vol") or 0)
+                    facts["front_opt_vol"] = f_vol
+                    if ff.get("total_oi") is not None:
+                        facts["front_oi"] = ff["total_oi"]
+                    if ff.get("vol_oi_ratio") is not None:
+                        facts["front_vol_oi_ratio"] = ff["vol_oi_ratio"]
+                    facts["all_opt_vol"] = int(facts.get("total_opt_vol") or 0) + f_vol
+                except Exception as fe:  # noqa: BLE001
+                    errors.append(f"front:{type(fe).__name__}:{fe}"[:120])
     except Exception as e:  # noqa: BLE001
         errors.append(f"{type(e).__name__}: {e}"[:160])
     return {
         "symbol": symbol,
         "pulled_at": datetime.now(NY).isoformat(timespec="seconds"),
-        "facts": facts,
+        "facts": {k: v for k, v in facts.items() if v is not None},
         **({"errors": errors} if errors else {}),
     }
 
 
-def session_symbols(session: date) -> list[str]:
-    """Every stock/ETF appearing in the session's live screens or proposals."""
+def session_symbols(session: date, slot: str | None = None) -> list[str]:
+    """Every stock/ETF appearing in the session's (or slot's) live screens (`candidates`, `more`, `in_book`) or proposals."""
     from .. import journal
 
     syms: set[str] = set()
     s_str = session.isoformat()
     sc_dir = journal.JOURNAL / "screens" / "live"
     if sc_dir.exists():
-        for p in sc_dir.glob(f"{s_str}-*.json"):
+        paths = [sc_dir / f"{s_str}-{slot}.json"] if slot else sorted(sc_dir.glob(f"{s_str}-*.json"))
+        for p in paths:
+            if not p.exists():
+                continue
             try:
                 doc = json.loads(p.read_text())
-                for c in doc.get("candidates") or []:
-                    if c.get("kind") in ("stock", "etf"):
-                        syms.add(c["name"])
-                    for m in c.get("members") or []:
-                        syms.add(m)
+                for bucket in ("candidates", "more", "held_back"):
+                    for c in doc.get(bucket) or []:
+                        if not isinstance(c, dict):
+                            continue
+                        if c.get("kind") in ("stock", "etf") and c.get("name"):
+                            syms.add(c["name"])
+                        for m in c.get("members") or []:
+                            syms.add(m)
+                for h in doc.get("in_book") or []:
+                    if isinstance(h, dict) and h.get("kind") in ("stock", "etf") and h.get("name"):
+                        syms.add(h["name"])
             except (OSError, ValueError):
                 pass
     p_file = proposals.root() / "proposals" / f"{s_str}.json"
@@ -283,6 +369,8 @@ def session_symbols(session: date) -> list[str]:
         try:
             doc = json.loads(p_file.read_text())
             for p in doc.get("proposals") or []:
+                if slot and p.get("pass") != slot:
+                    continue
                 for leg in (*(p.get("long") or []), *(p.get("short") or [])):
                     if leg not in ETFS:
                         syms.add(leg)
@@ -291,18 +379,29 @@ def session_symbols(session: date) -> list[str]:
     return sorted(syms)
 
 
-def record(session: date | None = None, *, symbols: list[str] | None = None,
-           pause: float = PAUSE, ticker_factory=None) -> dict:
-    """Archive point-in-time options IV/skew/flow facts for `session` into `journal/paper/options/<session>.json`."""
+def record(session: date | None = None, *, slot: str | None = None, symbols: list[str] | None = None,
+           pause: float = PAUSE, ticker_factory=None, force: bool = False) -> dict:
+    """Archive point-in-time options IV/term-structure/skew/flow facts for `session` (or `session`-`slot`).
+
+    When `slot` is given, writes a dedicated per-pass snapshot to `journal/paper/options/<session>-<slot>.json`
+    so repeat symbols across night/morning/midday always get fresh pass-time IV & flow (never stale earlier-pass
+    data), and also backfills any missing symbols into the daily rollup `journal/paper/options/<session>.json`.
+    """
     day = session or datetime.now(NY).date()
-    want = sorted(set(symbols)) if symbols is not None else session_symbols(day)
-    existing = load(day) or {"session": day.isoformat(), "symbols": {}}
+    want = sorted(set(symbols)) if symbols is not None else session_symbols(day, slot=slot)
+    dest = path(day, slot=slot)
+    existing: dict = {}
+    if dest.exists():
+        try:
+            existing = json.loads(dest.read_text())
+        except (OSError, ValueError):
+            existing = {}
     sym_map: dict[str, dict] = dict(existing.get("symbols") or {})
 
     pulled = 0
     failed = 0
     for sym in want:
-        if sym in sym_map and (sym_map[sym].get("facts") or {}).get("iv_30d") is not None:
+        if not force and sym in sym_map and (sym_map[sym].get("facts") or {}).get("iv_30d") is not None:
             continue
         res = pull(sym, day, ticker_factory=ticker_factory)
         sym_map[sym] = res
@@ -313,16 +412,40 @@ def record(session: date | None = None, *, symbols: list[str] | None = None,
         if pause > 0:
             clock.sleep(pause)
 
+    now_iso = datetime.now(NY).isoformat(timespec="seconds")
     doc = {
         "session": day.isoformat(),
-        "updated_at": datetime.now(NY).isoformat(timespec="seconds"),
+        **({"pass": slot} if slot else {}),
+        "updated_at": now_iso,
         "count": len(sym_map),
         "symbols": sym_map,
     }
-    dest = path(day)
     storage.atomic_write_text(dest, json.dumps(doc, indent=1) + "\n")
+
+    # Also keep the daily rollup populated with any new symbols for legacy callers (`options.load(day)` without slot)
+    if slot:
+        daily_dest = path(day)
+        daily_existing: dict = {}
+        if daily_dest.exists():
+            try:
+                daily_existing = json.loads(daily_dest.read_text())
+            except (OSError, ValueError):
+                daily_existing = {}
+        daily_syms: dict[str, dict] = dict(daily_existing.get("symbols") or {})
+        for sym, rec in sym_map.items():
+            if sym not in daily_syms or (daily_syms[sym].get("facts") or {}).get("iv_30d") is None:
+                daily_syms[sym] = rec
+        daily_doc = {
+            "session": day.isoformat(),
+            "updated_at": now_iso,
+            "count": len(daily_syms),
+            "symbols": daily_syms,
+        }
+        storage.atomic_write_text(daily_dest, json.dumps(daily_doc, indent=1) + "\n")
+
     return {
         "session": day.isoformat(),
+        **({"pass": slot} if slot else {}),
         "path": str(dest),
         "requested": len(want),
         "pulled": pulled,
@@ -343,6 +466,10 @@ def format_options_line(facts: dict) -> str:
             tag = " (elevated)" if ratio >= 1.3 else (" (cheap)" if ratio <= 0.9 else "")
             s += f" ({ratio:.2f}x 20d RV{tag})"
         bits.append(s)
+    if facts.get("term_slope") is not None:
+        ts = float(facts["term_slope"])
+        ttag = " (backw)" if ts >= 1.15 else (" (contango)" if ts <= 0.9 else "")
+        bits.append(f"term {ts:.2f}x{ttag}")
     if facts.get("implied_5d_move_pct") is not None:
         bits.append(f"5d implied ±{float(facts['implied_5d_move_pct']):.1f}%")
     if facts.get("put_call_skew") is not None:
