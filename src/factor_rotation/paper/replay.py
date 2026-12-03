@@ -473,10 +473,11 @@ def _format_micro_facts(f: dict) -> str:
     return ", ".join(bits)
 
 
-def build_dossier(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
-                  include_regime: bool = False, shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
-                  max_market_chars: int = MAX_MARKET_CHARS, single_report: bool = False) -> tuple[str, dict]:
-    """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
+def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
+                        include_regime: bool = False, shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
+                        max_market_chars: int = MAX_MARKET_CHARS,
+                        single_report: bool = False) -> tuple[str, list[tuple[str, str]], dict]:
+    """Build `(shared_header_and_market_md, [(cand_name, cand_block_md), ...], meta)` strictly point-in-time."""
     j = _repo_journal()
     sc_path = j / "screens" / "live" / f"{session}-{slot}.json"
     ag_path = j / "research" / "agents" / f"{session}-{slot}.json"
@@ -514,7 +515,7 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
     if shuffle and len(cands) > 1:
         random.Random(f"replay|{session}|{slot}").shuffle(cands)
 
-    lines = [
+    head_lines = [
         f"# Frozen Pass Dossier — Session {session} ({slot} pass)",
         "",
         f"- **Phase:** {screen.get('phase') or 'unknown'} | **Prices at:** {screen.get('prices_at') or screen.get('built_at')}",
@@ -522,10 +523,10 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
         f"- **Candidates to judge:** {len(cands)}",
     ]
     if regime := screen.get("regime"):
-        lines.append(f"- **Market regime:** {' | '.join(regime) if isinstance(regime, list) else regime}")
+        head_lines.append(f"- **Market regime:** {' | '.join(regime) if isinstance(regime, list) else regime}")
     if cal := screen.get("calendar_ahead"):
         cal_txt = ", ".join(f"{e.get('event')} ({e.get('sessions_away')}d)" for e in cal[:6])
-        lines.append(f"- **Calendar ahead:** {cal_txt}")
+        head_lines.append(f"- **Calendar ahead:** {cal_txt}")
     if ovn := screen.get("overnight_sweep"):
         if ovn.get("swept") and ovn.get("hedges"):
             hedge_parts: list[str] = []
@@ -536,20 +537,20 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
                     hedge_parts.append(f"{sym} ({spr * 10000:.0f}bp)" if isinstance(spr, (int, float)) else str(sym))
                 else:
                     hedge_parts.append(str(h))
-            lines.append(f"- **Overnight-trading hedge ETFs:** {', '.join(hedge_parts)}")
+            head_lines.append(f"- **Overnight-trading hedge ETFs:** {', '.join(hedge_parts)}")
 
     if market_reports:
-        lines += ["", "## Market Context (Frozen Research Agent)"]
-        # Prefer the longest/most complete market writeup, cap total market text.
+        head_lines += ["", "## Market Context (Frozen Research Agent)"]
         m_reps = sorted(market_reports, key=len, reverse=True)[: (1 if single_report else 2)]
         budget = max_market_chars
         for idx, rep in enumerate(m_reps, 1):
             chunk = _trim(rep, budget // max(len(m_reps), 1))
             if len(m_reps) > 1:
-                lines.append(f"\n### Market Report {idx}")
-            lines.append(chunk)
+                head_lines.append(f"\n### Market Report {idx}")
+            head_lines.append(chunk)
 
-    lines += ["", "## Candidates"]
+    header_md = "\n".join(head_lines)
+    cand_blocks: list[tuple[str, str]] = []
     covered = 0
     for idx, c in enumerate(cands, 1):
         name = c["name"]
@@ -568,8 +569,7 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
         earn_txt = (f"{nxt['date']} {nxt['when']} ({nxt['sessions_away']} sessions away)"
                     if isinstance(nxt, dict) and nxt.get("date") else "none within window")
 
-        lines += [
-            "",
+        clines = [
             f"### {idx}. `{name}` ({c.get('kind', 'stock')} | {c.get('setup')} | direction: {c.get('direction')})",
             f"- **Default legs:** {legs_txt} | **Default hedge:** {hedge_txt}",
             f"- **Default plan:** {def_plan['horizon_days']}d, stop {def_plan['stop']['spread_pct']:g}% | **Allowed stop range:** -1% to -{max_stop:g}%",
@@ -578,14 +578,13 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
             f"- **Next earnings:** {earn_txt}",
         ]
         if c.get("overnight_note"):
-            lines.append(f"- **Overnight quote:** {c['overnight_note']}")
+            clines.append(f"- **Overnight quote:** {c['overnight_note']}")
         if c.get("members"):
-            lines.append(f"- **Basket members:** {', '.join(c['members'])}")
+            clines.append(f"- **Basket members:** {', '.join(c['members'])}")
         if c.get("also"):
-            lines.append(f"- **Also triggered:** {', '.join(c['also'])}")
+            clines.append(f"- **Also triggered:** {', '.join(c['also'])}")
 
         if include_side:
-            # Attach side facts for single stock or average/list for basket members
             s_names = c.get("members") if c.get("kind") == "basket" else ([name] if c.get("kind") == "stock" else [])
             s_bits = []
             for sn in s_names or []:
@@ -593,33 +592,34 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
                 if f and (txt := _format_side_facts(f)):
                     s_bits.append(f"{sn}: {txt}" if len(s_names) > 1 else txt)
             if s_bits:
-                lines.append(f"- **Pre-open side facts:** {' | '.join(s_bits)}")
+                clines.append(f"- **Pre-open side facts:** {' | '.join(s_bits)}")
 
         if include_micro and name in micro_syms:
             if mtxt := _format_micro_facts(micro_syms[name]):
-                lines.append(f"- **Intraday microstructure (point-in-time):** {mtxt}")
+                clines.append(f"- **Intraday microstructure (point-in-time):** {mtxt}")
 
         if include_regime and c.get("kind") in ("stock", "etf", None):
             if rtxt := _format_regime_facts(name, session):
-                lines.append(f"- **5y-validated regime (point-in-time):** {rtxt}")
+                clines.append(f"- **5y-validated regime (point-in-time):** {rtxt}")
 
         reps = by_name.get(name) or []
         if reps:
             covered += 1
             if single_report:
-                # Keep the single richest report (avoids duplicating 2x 8k-char reports on 40-candidate passes).
                 chosen_reps = [max(reps, key=lambda a: len(a.get("report") or ""))]
             else:
                 chosen_reps = reps[:2]
             per_cap = max(800, max_report_chars // len(chosen_reps))
             for r_i, a in enumerate(chosen_reps, 1):
                 tag = f"Research Agent {r_i}" if len(chosen_reps) > 1 else "Research Agent Report"
-                lines.append(f"\n#### {tag} (`{a.get('model') or 'sonnet'}`)")
-                lines.append(_trim(a.get("report") or "", per_cap))
+                clines.append(f"\n#### {tag} (`{a.get('model') or 'sonnet'}`)")
+                clines.append(_trim(a.get("report") or "", per_cap))
         else:
-            lines.append("\n#### Research Agent Report\n_No saved agent report for this candidate._")
+            clines.append("\n#### Research Agent Report\n_No saved agent report for this candidate._")
 
-    dossier = "\n".join(lines) + "\n"
+        cand_blocks.append((name, "\n".join(clines)))
+
+    total_chars = len(header_md) + sum(len(b) + 2 for _, b in cand_blocks) + 16
     meta = {
         "session": session,
         "pass": slot,
@@ -633,8 +633,26 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
         "shuffle": shuffle,
         "single_report": single_report,
         "max_report_chars": max_report_chars,
-        "chars": len(dossier),
+        "chars": total_chars,
     }
+    return header_md, cand_blocks, meta
+
+
+def build_dossier(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
+                  include_regime: bool = False, shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
+                  max_market_chars: int = MAX_MARKET_CHARS, single_report: bool = False) -> tuple[str, dict]:
+    """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
+    header_md, cand_blocks, meta = build_dossier_parts(
+        session, slot,
+        include_side=include_side, include_micro=include_micro, include_regime=include_regime,
+        shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
+        single_report=single_report,
+    )
+    parts = [header_md, "", "## Candidates"]
+    for _, block in cand_blocks:
+        parts += ["", block]
+    dossier = "\n".join(parts) + "\n"
+    meta["chars"] = len(dossier)
     return dossier, meta
 
 
@@ -869,17 +887,291 @@ def resolve_variant(variant: str = "v6", prompt_file: Path | None = None,
     return spec["rubric"], use_side, variant
 
 
+_STAGE1_SCHEMA = """
+Output ONLY a single JSON object (no markdown fences or prose) evaluating ONLY the candidates listed in THIS batch:
+{
+  "evaluations": [
+    {
+      "candidate": "<exact candidate name>",
+      "decision": "take",
+      "conviction": 3,
+      "p_win": 58,
+      "reason": "one crisp sentence explaining the verdict",
+      "card": "2 concise sentences: (1) core catalyst + technical/micro setup, (2) main risk or why pass/take",
+      "reasoning": {
+        "what_changed": "concise numbers",
+        "story": "concise catalyst",
+        "chart": "concise technicals",
+        "coming": "concise dated events",
+        "case_against": "concise main counter-risk"
+      },
+      "wrong_if": "concrete falsifier (not a price level)",
+      "hedge": "<ETF ticker, omit for default, or null for outright>",
+      "hedge_why": "short sentence on hedge vs outright",
+      "through_earnings": "<REQUIRED only if next_earnings falls inside horizon_days; omit otherwise>",
+      "plan": {"horizon_days": 4, "stop": {"spread_pct": -5.5}}
+    }
+  ]
+}
+Hard rules:
+1. Evaluate EVERY candidate in this batch exactly once (exact `candidate` string, no omissions, no extras).
+2. `decision` is `"take"` iff `conviction >= 3` else `"pass"`. `p_win` is integer 5..95.
+3. Always include `card` (2 crisp sentences for cross-pass ranking).
+4. Only takes need `reasoning`, `wrong_if`, `hedge_why`, `plan`, and optional `through_earnings`; passes may omit them.
+""".strip()
+
+_STAGE2_SCHEMA = """
+You are Stage 2 (Cross-Pass Ranker & Portfolio Deduplicator). Every candidate was already evaluated independently in Stage 1 with zero context rot.
+Review ALL Stage-1 summary cards side-by-side to:
+1. Assign strict unique ranks `1` (best) to `N` (worst), with higher `conviction` strictly ranked above lower `conviction`.
+2. Downgrade overlapping/duplicate bets (keep the single cleanest expression of a theme; pass redundant clones).
+3. Keep strong Stage-1 takes/passes intact unless cross-pass comparison reveals a clear reason to adjust borderline `conviction`, `p_win`, or `decision`.
+
+Output ONLY a single JSON object (no markdown fences or prose):
+{
+  "summary": "one concise sentence on the tape and your final read",
+  "proposals": [
+    {"candidate": "<exact candidate name>", "rank": 1, "decision": "take", "conviction": 4, "p_win": 64, "reason": "concise final reason"}
+  ]
+}
+Hard rules: include EVERY candidate once, unique `rank` 1..N monotonic with `conviction`, `decision` == "take" iff `conviction >= 3`, integer `p_win` 5..95.
+""".strip()
+
+
+def _renumber_chunk_blocks(blocks: list[tuple[str, str]]) -> str:
+    """Renumber candidate markdown headers to 1..K within a chunk so global screen position never leaks."""
+    out = []
+    for i, (_, blk) in enumerate(blocks, 1):
+        out.append(re.sub(r"^### \d+\.", f"### {i}.", blk, count=1))
+    return "\n\n".join(out)
+
+
+def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int,
+                        model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
+                        include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
+                        shuffle: bool = False, compact: bool = True,
+                        single_report: bool = True, max_report_chars: int = MAX_REPORT_CHARS,
+                        max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
+                        timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
+    """Two-stage Map-Reduce offline judge:
+      Stage 1 (Map): evaluate candidates in small chunks of `chunk_size` (shared market+rubric prefix for KV cache).
+      Stage 2 (Reduce): rank all Stage-1 cards deterministically (sorted by Stage-1 conviction/p_win/name) to
+      eliminate long-context rot and screen-order position bias.
+    """
+    t0 = time.monotonic()
+    j = _repo_journal()
+    screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
+    header_md, cand_blocks, dmeta = build_dossier_parts(
+        session, slot,
+        include_side=include_side, include_micro=include_micro, include_regime=include_regime,
+        shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
+        single_report=single_report,
+    )
+    dmeta["chunk_size"] = chunk_size
+    call = runner or _claude_runner
+    cand_by_name = {c["name"]: c for c in screen.get("candidates") or []}
+
+    # Shared Stage-1 prefix placed FIRST so chunks 2..M get Anthropic KV prompt-cache hits.
+    s1_prefix = (
+        f"{header_md}\n\n---\n\n## Judging Instructions (Stage 1: Independent Batch)\n\n"
+        f"{rubric}\n\n{_STAGE1_SCHEMA}\n\n---\n\n## Candidates in This Batch\n\n"
+    )
+    chunks = [cand_blocks[i:i + chunk_size] for i in range(0, len(cand_blocks), chunk_size)]
+
+    def _eval_chunk(batch: list[tuple[str, str]]) -> tuple[dict[str, dict], float, int, int]:
+        expected = [nm for nm, _ in batch]
+        prompt = s1_prefix + _renumber_chunk_blocks(batch)
+        cost, cr, cc = 0.0, 0, 0
+        last_e: Exception | None = None
+        for attempt in (1, 2):
+            try:
+                resp = call(prompt, model=model, effort=effort, timeout=timeout)
+                cost += float(resp.get("cost_usd") or 0.0)
+                cr += int(resp.get("cache_read_tokens") or 0)
+                cc += int(resp.get("cache_create_tokens") or 0)
+                raw = _extract_json(resp.get("text") or "")
+                evs = raw.get("evaluations") or raw.get("proposals")
+                if not isinstance(evs, list):
+                    raise ValueError("missing 'evaluations' list")
+                by_nm = {}
+                for item in evs:
+                    if isinstance(item, dict) and item.get("candidate") in cand_by_name:
+                        by_nm[item["candidate"]] = item
+                missing = [nm for nm in expected if nm not in by_nm]
+                if missing:
+                    raise ValueError(f"missing candidates in batch: {missing}")
+                return by_nm, cost, cr, cc
+            except Exception as e:  # noqa: BLE001
+                last_e = e
+                if attempt == 1:
+                    prompt = (
+                        f"{s1_prefix}{_renumber_chunk_blocks(batch)}\n\n"
+                        f"Your previous reply failed ({e}). Return ONLY valid JSON with 'evaluations' covering every candidate: {expected}"
+                    )
+        raise RuntimeError(f"stage1 chunk {expected} failed: {last_e}")
+
+    stage1_by_name: dict[str, dict] = {}
+    total_cost = 0.0
+    cache_read = 0
+    cache_create = 0
+
+    try:
+        if chunks:
+            # Warm KV cache on chunk 0 first, then fan out remaining chunks in parallel.
+            res0, c0, r0, cr0 = _eval_chunk(chunks[0])
+            stage1_by_name.update(res0)
+            total_cost += c0
+            cache_read += r0
+            cache_create += cr0
+            if len(chunks) > 1:
+                w = min(8, len(chunks) - 1)
+                with concurrent.futures.ThreadPoolExecutor(max_workers=w) as ex:
+                    futs = [ex.submit(_eval_chunk, ch) for ch in chunks[1:]]
+                    for fut in concurrent.futures.as_completed(futs):
+                        r_map, c_i, r_i, cr_i = fut.result()
+                        stage1_by_name.update(r_map)
+                        total_cost += c_i
+                        cache_read += r_i
+                        cache_create += cr_i
+
+        # Stage 2: sort cards deterministically by Stage-1 quality (NOT screen index!) so ranking is order-invariant.
+        ordered_names = sorted(
+            [nm for nm, _ in cand_blocks],
+            key=lambda nm: (
+                -int(stage1_by_name[nm].get("conviction") or 1),
+                -int(round(float(stage1_by_name[nm].get("p_win") or 50))),
+                nm,
+            ),
+        )
+        card_lines = []
+        for idx, nm in enumerate(ordered_names, 1):
+            ev = stage1_by_name[nm]
+            c = cand_by_name[nm]
+            plan = ev.get("plan") or rules.default_plan(c)
+            card_txt = str(ev.get("card") or ev.get("reason") or "").strip()
+            card_lines.append(
+                f"{idx}. `{nm}` ({c.get('kind', 'stock')} | {c.get('setup')} | {c.get('direction')}) — "
+                f"Stage1: **{ev.get('decision', 'pass')} c{ev.get('conviction', 2)} p_win={ev.get('p_win', 50)}%** "
+                f"(hedge={ev.get('hedge', c.get('hedge'))}, {plan.get('horizon_days', 4)}d)\n"
+                f"   Card: {card_txt}"
+            )
+        short_head = _trim(header_md, 2_500)
+        s2_prompt = (
+            f"{short_head}\n\n---\n\n## Stage-1 Candidate Cards ({len(ordered_names)} candidates, sorted by Stage-1 score)\n\n"
+            + "\n".join(card_lines)
+            + f"\n\n---\n\n{_STAGE2_SCHEMA}"
+        )
+
+        last_err: Exception | None = None
+        for attempt in (1, 2):
+            try:
+                resp2 = call(s2_prompt, model=model, effort=effort, timeout=timeout)
+                total_cost += float(resp2.get("cost_usd") or 0.0)
+                cache_read += int(resp2.get("cache_read_tokens") or 0)
+                cache_create += int(resp2.get("cache_create_tokens") or 0)
+                raw2 = _extract_json(resp2.get("text") or "")
+                props2 = raw2.get("proposals")
+                if not isinstance(props2, list):
+                    raise ValueError("stage2 missing 'proposals' list")
+                merged_props = []
+                for p2 in props2:
+                    if not isinstance(p2, dict) or p2.get("candidate") not in cand_by_name:
+                        continue
+                    nm = p2["candidate"]
+                    ev1 = stage1_by_name.get(nm) or {}
+                    c = cand_by_name[nm]
+                    m = dict(p2)
+                    conv = int(m.get("conviction") or ev1.get("conviction") or 2)
+                    m["conviction"] = conv
+                    m["decision"] = "take" if conv >= 3 else "pass"
+                    if m["decision"] == "take":
+                        # Merge Stage-1 detailed plan/reasoning/hedge/wrong_if safely
+                        for fld in ("reasoning", "wrong_if", "hedge", "hedge_why", "plan", "through_earnings"):
+                            if fld not in m and fld in ev1 and ev1[fld] is not None:
+                                m[fld] = ev1[fld]
+                        card_fallback = str(ev1.get("card") or m.get("reason") or "Stage-1 thesis")
+                        if not isinstance(m.get("reasoning"), dict):
+                            m["reasoning"] = {
+                                "what_changed": str(c.get("why") or card_fallback)[:200],
+                                "story": card_fallback[:240],
+                                "chart": str(c.get("chart") or "see screen")[:200],
+                                "coming": "see next_earnings/calendar",
+                                "case_against": "standard tape and catalyst execution risk",
+                            }
+                        if not m.get("wrong_if"):
+                            m["wrong_if"] = "Core catalyst thesis is contradicted by subsequent company or peer news."
+                        if not m.get("hedge_why"):
+                            m["hedge_why"] = f"Default hedge ({c.get('hedge') or 'none'}) isolates idiosyncratic move."
+                        if not isinstance(m.get("plan"), dict):
+                            m["plan"] = rules.default_plan(c)
+                    merged_props.append(m)
+                merged_raw = {"summary": str(raw2.get("summary") or ""), "proposals": merged_props}
+                validated = _validate_draft(merged_raw, session, slot, screen, compact=compact, auto_repair=auto_repair)
+                return {
+                    "ok": True,
+                    "session": session,
+                    "pass": slot,
+                    "model": model,
+                    "effort": effort,
+                    "compact": compact,
+                    "single_report": single_report,
+                    "chunk_size": chunk_size,
+                    "attempts": attempt,
+                    "minutes": round((time.monotonic() - t0) / 60, 2),
+                    "seconds": round(time.monotonic() - t0, 1),
+                    "cost_usd": round(total_cost, 4) if total_cost else None,
+                    "cache_read_tokens": cache_read or None,
+                    "cache_create_tokens": cache_create or None,
+                    "dossier": dmeta,
+                    "summary": merged_raw["summary"],
+                    "proposals": validated,
+                    "at": datetime.now(NY).isoformat(timespec="seconds"),
+                }
+            except Exception as e:  # noqa: BLE001
+                last_err = e
+                if attempt == 1:
+                    s2_prompt += (
+                        f"\n\nYour previous Stage-2 reply failed ({e}). Return ONLY valid JSON with all "
+                        f"{len(ordered_names)} candidates ranked 1..{len(ordered_names)}."
+                    )
+        raise RuntimeError(f"stage2 failed: {last_err}")
+    except Exception as e:  # noqa: BLE001
+        return {
+            "ok": False,
+            "session": session,
+            "pass": slot,
+            "model": model,
+            "effort": effort,
+            "chunk_size": chunk_size,
+            "minutes": round((time.monotonic() - t0) / 60, 2),
+            "seconds": round(time.monotonic() - t0, 1),
+            "cost_usd": round(total_cost, 4) if total_cost else None,
+            "dossier": dmeta,
+            "error": f"{type(e).__name__}: {e}",
+            "at": datetime.now(NY).isoformat(timespec="seconds"),
+        }
+
+
 def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
                include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
                shuffle: bool = False, compact: bool = False,
                single_report: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
-               max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
-               timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
+               max_market_chars: int = MAX_MARKET_CHARS, chunk_size: int | None = None,
+               auto_repair: bool = True, timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
     """Judge one frozen pass completely offline, with cache-friendly prefix ordering and 1 validation-fix retry.
 
     Prompt layout puts the immutable frozen dossier FIRST and the variant rubric LAST so back-to-back
     variants on the same pass get Anthropic prompt-cache hits on the full dossier prefix.
+    When `chunk_size` (> 0) is set, runs 2-stage Map-Reduce judging to eliminate long-context rot.
     """
+    if chunk_size and chunk_size > 0:
+        return _judge_pass_chunked(
+            session, slot, rubric=rubric, chunk_size=chunk_size, model=model, effort=effort,
+            include_side=include_side, include_micro=include_micro, include_regime=include_regime,
+            shuffle=shuffle, compact=compact, single_report=single_report,
+            max_report_chars=max_report_chars, max_market_chars=max_market_chars,
+            auto_repair=auto_repair, timeout=timeout, runner=runner,
+        )
     t0 = time.monotonic()
     j = _repo_journal()
     screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
@@ -1020,7 +1312,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
                    model: str = DEFAULT_MODEL, effort: str | None = None,
                    passes_spec: str = "settled", workers: int | None = None,
                    include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
-                   shuffle: bool = False,
+                   shuffle: bool = False, chunk_size: int | None = None,
                    fast: bool = False, compact: bool = False, single_report: bool = False,
                    max_report_chars: int | None = None, hypothesis: str = "",
                    since: str | None = None, until: str | None = None, limit: int | None = None, force: bool = False,
@@ -1061,6 +1353,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "include_micro": include_micro,
         "include_regime": include_regime,
         "shuffle": shuffle,
+        "chunk_size": chunk_size,
         "fast": fast,
         "compact": use_compact,
         "single_report": use_single,
@@ -1098,13 +1391,16 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
                 include_side=use_side, include_micro=include_micro, include_regime=include_regime, shuffle=shuffle,
                 compact=use_compact, single_report=use_single,
                 max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
+                chunk_size=chunk_size,
                 runner=runner,
             )
             storage.atomic_write_text(pass_dir / f"{p_info['key']}.json",
                                       json.dumps(res, indent=1, default=journal._json_default) + "\n")
             return res
 
-        max_w = max(1, min(use_workers, len(todo)))
+        # When chunk_size is active, each pass fans out internal chunk calls, so cap outer pass concurrency.
+        eff_workers = min(use_workers, 5) if (chunk_size and chunk_size > 0) else use_workers
+        max_w = max(1, min(eff_workers, len(todo)))
         if max_w == 1:
             for p_info in todo:
                 res = _one(p_info)

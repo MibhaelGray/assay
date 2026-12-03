@@ -179,6 +179,7 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts")
     rr.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary")
     rr.add_argument("--regime", action="store_true", help="include 1-line point-in-time 5y-validated technical regime summary")
+    rr.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates (e.g. 1 or 5)")
     rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
     rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
     rr.add_argument("--hypothesis", default="", help="short note recording what this experiment tests (saved in meta.json & registry)")
@@ -476,6 +477,7 @@ def _replay(a) -> None:
                 include_micro=a.micro,
                 include_regime=a.regime,
                 shuffle=a.shuffle,
+                chunk_size=a.chunk_size,
                 fast=a.fast,
                 compact=a.compact,
                 single_report=a.single_report,
