@@ -86,10 +86,14 @@ MATERIAL_8K = {
     "5.01": "change in control of registrant (8-K 5.01)",
 }
 MATERIAL_8K_LONG = {"5.01"}
-# Tier 2: higher-volume catalyst 8-K items (gated by residual price move in screen.py, tracked raw in backfill).
-CATALYST_8K = {
+# Tier 2: higher-volume catalyst 8-K items tracked in backfill/study; only empirically proven continuation
+# tags (`LIVE_CATALYST_8K`: 1.01 +110bp 5d, 2.01 +233bp 5d) are promoted to live move-gated `edgar_8k_catalyst`.
+LIVE_CATALYST_8K = {
     "1.01": "new material agreement (8-K 1.01)",
     "2.01": "completed acquisition or asset disposition (8-K 2.01)",
+}
+CATALYST_8K = {
+    **LIVE_CATALYST_8K,
     "5.02": "executive or director departure/appointment (8-K 5.02)",
     "7.01": "Reg FD disclosure (8-K 7.01)",
     "8.01": "other material event (8-K 8.01)",
@@ -361,9 +365,9 @@ def fetch_recent(symbols: list[str], as_of: date, lookback_days: int = 2, form4_
                 add(sym, {"setup": "edgar_earnings", "direction": "long", "filed": fdate, "adsh": adsh, "items": [EARNINGS_ITEM],
                           "url": url, "why": f"filed 8-K Item 2.02 (earnings release) on {fdate}"})
                 counts["8k_earnings"] += 1
-            cat = [i for i in items if i in CATALYST_8K]
+            cat = [i for i in items if i in LIVE_CATALYST_8K]
             if cat and not mat and EARNINGS_ITEM not in items:
-                desc = "; ".join(CATALYST_8K[i] for i in cat)
+                desc = "; ".join(LIVE_CATALYST_8K[i] for i in cat)
                 add(sym, {"setup": "edgar_8k_catalyst", "direction": "long", "filed": fdate, "adsh": adsh, "items": cat,
                           "url": url, "why": f"filed {src.get('form', '8-K')} on {fdate}: {desc}"})
                 counts["8k_catalyst"] += 1
