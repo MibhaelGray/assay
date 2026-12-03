@@ -350,7 +350,9 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     adj_entry = {s: entry[s] * f0[s] for s in [*legs, "SPY"]}
     w = journal._weights({"long": longs or None, "short": shorts or None})
     stop = plan_cfg.get("stop") or {}
-    replay = ix is not None and "spread_pct" in stop and session >= INTRADAY_FROM
+    close_only = bool(stop.get("close_only"))
+    intraday_stop_pct = stop.get("catastrophe_pct") if close_only else stop.get("spread_pct")
+    replay = ix is not None and intraday_stop_pct is not None and session >= INTRADAY_FROM
     today = today or datetime.now(NY).date()
     at = datetime.fromisoformat(m["at"]).astimezone(NY) if m.get("at") else None
     path, status, note, intraday = [], "open", "", "replayed" if replay else None
@@ -359,7 +361,7 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
             break
         if replay:
             day_scale = {s: factor_on(s, d) / f0[s] for s in legs}
-            how, hit = _intraday_hit(d, legs, w, entry, stop["spread_pct"], ix, at if d == session else None, today, scale=day_scale)
+            how, hit = _intraday_hit(d, legs, w, entry, intraday_stop_pct, ix, at if d == session else None, today, scale=day_scale)
             if how == "wait":
                 break
             if how == "none":
@@ -368,8 +370,9 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
                 when, ret = hit
                 path.append((d, ret, close["SPY"][d] / adj_entry["SPY"] - 1))
                 status = "stopped"
+                kind_lbl = "catastrophe stop" if close_only else "stop"
                 note = (f"Stopped at {when.astimezone(CT):%-I:%M %p} CT on {d}: down {abs(ret) * 100:.1f}% "
-                        f"at a 10-minute check, past the {abs(stop['spread_pct']):g}% stop")
+                        f"at a 10-minute check, past the {abs(intraday_stop_pct):g}% {kind_lbl}")
                 break
         ret = sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs)
         path.append((d, ret, close["SPY"][d] / adj_entry["SPY"] - 1))

@@ -36,7 +36,7 @@ import pandas as pd
 
 from .. import bars, journal, passes, storage
 from ..config import NY
-from . import entries, learn, proposals, rules, side, spreads, versions
+from . import entries, learn, options, proposals, rules, side, spreads, versions
 
 log = logging.getLogger(__name__)
 
@@ -202,6 +202,24 @@ Pay special attention to **calibrated conviction and probability spread** (past 
   - 5 = standout A+ take (2.0x risk): USE THIS (~5-10% of takes) when primary-source evidence is unambiguous, the market is clearly still digesting/repricing, the main bear/bull counter-case is structurally neutralized inside the window, and liquidity/hedge fit are clean.
 - **p_win (5–95):** Use the FULL calibrated range—do NOT cluster around 46–54%. Weak passes with negative skew belong in 25–42%; coin-flip passes in 43–52%; standard takes in 52–60%; strong conviction-4/5 takes with clean catalysts in 60–75%.
 - **Hedge & Plan:** Prefer high-correlation sector/industry hedges (`corr >= 0.60`) when isolating company-specific news; go outright (`"hedge": null`) when no ETF moves with the stock (`weak`) or the macro/sector trend itself is the trade. Set stops wide enough to sit outside normal daily noise (typically ~1.5x ATR) rather than getting chopped out early.
+""".strip(),
+    },
+    "calibrated_flat": {
+        "description": "v7 desk rubric: calibrated p_win & crisp take/pass bar, NO forced c4 quota (avoids crowded consensus trap), 5d default horizon.",
+        "include_side": False,
+        "rubric": """
+Judge every candidate in the dossier for a 1-to-10-session swing trade (S&P 500 benchmark).
+
+Focus on **fresh, under-reacted catalysts** while avoiding **crowded consensus traps**:
+- **Conviction (1–5) — NO forced c4 quota:**
+  - `1` = negative EV / exhausted chase / noisy basket or chart move with no real catalyst (pass).
+  - `2` = plausible story, but priced in, weak asymmetry, or uncompensated counter-risk (pass).
+  - `3` = core take (1.0x risk): real, under-digested catalyst or mispricing where the market is still repricing. Do NOT pass a good asymmetric setup just because a live bear/bull argument exists—uncertainty is why the edge still exists!
+  - `4` = rare high-conviction take (1.5x risk): DO NOT force a quota of 4s; most passes have 0–1. Only use 4 when primary-source evidence is fresh, 60d ATR pctl is NOT elevated (<80%), the 5d pre-run vs hedge is uncrowded, AND intraday flow (`open->close` / `first-30m`) confirms. Beware "spotless consensus favorites" that already ran hard—keep those at 3 or pass.
+  - `5` = exceptional A+ (2.0x risk): almost never used.
+- **p_win (5–95):** Use the full honest range (25–42% weak passes, 43–51% borderline passes, 52–62% standard takes, 63–72% rare c4 takes).
+- **Hedge:** Prefer high-correlation sector/industry hedges (`corr >= 0.60`) to isolate company-specific news; go outright (`"hedge": null`) when no ETF tracks the stock (`weak`) or the sector/macro direction itself is the thesis.
+- **Plan:** Default to `horizon_days: 5` (our empirically measured alpha peak; shorten only for imminent earnings or fast mean-reversion fades). Set `stop.spread_pct` cleanly at ~1.25–1.5x ATR (typically -3.5% to -6.0%, never tighter than -2.5%).
 """.strip(),
     },
     "side_facts": {
@@ -650,7 +668,7 @@ def _format_edgar_facts(sym: str, session: str, *, lookback_days: int = 14) -> s
 def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
                         include_regime: bool = False, include_market: bool = True,
                         include_market_tape: bool = False, include_peer: bool = False,
-                        include_edgar: bool = False, shuffle: bool = False,
+                        include_edgar: bool = False, include_options: bool = False, shuffle: bool = False,
                         max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
                         single_report: bool = False) -> tuple[str, list[tuple[str, str]], dict]:
     """Build `(shared_header_and_market_md, [(cand_name, cand_block_md), ...], meta)` strictly point-in-time."""
@@ -675,6 +693,11 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
     if include_side:
         sdoc = side.load(date.fromisoformat(session))
         side_syms = (sdoc or {}).get("symbols") or {}
+
+    opt_syms: dict[str, dict] = {}
+    if include_options:
+        odoc = options.load(date.fromisoformat(session))
+        opt_syms = (odoc or {}).get("symbols") or {}
 
     micro_syms: dict[str, dict] = {}
     if include_micro:
@@ -790,6 +813,11 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
             if etxt := _format_edgar_facts(name, session):
                 clines.append(f"- **Structured SEC filings (last 14d, point-in-time):** {etxt}")
 
+        if include_options and name in opt_syms:
+            of = (opt_syms.get(name) or {}).get("facts")
+            if of and (otxt := options.format_options_line(of)):
+                clines.append(f"- **Options IV & flow (point-in-time):** {otxt}")
+
         reps = by_name.get(name) or []
         if reps:
             covered += 1
@@ -822,6 +850,7 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
         "include_market_tape": include_market_tape,
         "include_peer": include_peer,
         "include_edgar": include_edgar,
+        "include_options": include_options,
         "shuffle": shuffle,
         "single_report": single_report,
         "max_report_chars": max_report_chars,
@@ -833,7 +862,7 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
 def build_dossier(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
                   include_regime: bool = False, include_market: bool = True,
                   include_market_tape: bool = False, include_peer: bool = False,
-                  include_edgar: bool = False, shuffle: bool = False,
+                  include_edgar: bool = False, include_options: bool = False, shuffle: bool = False,
                   max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
                   single_report: bool = False) -> tuple[str, dict]:
     """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
@@ -841,7 +870,7 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
         session, slot,
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
         include_market=include_market, include_market_tape=include_market_tape,
-        include_peer=include_peer, include_edgar=include_edgar,
+        include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
         shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -1134,17 +1163,18 @@ Hard rules:
 """.strip()
 
 _STAGE2_SCHEMA = """
-You are Stage 2 (Cross-Pass Ranker & Portfolio Deduplicator). Every candidate was already evaluated independently in Stage 1 with zero context rot.
+You are Stage 2 (Portfolio Manager & Cross-Pass Ranker). Every candidate was already evaluated independently in Stage 1 with zero context rot or list-order bias.
 Review ALL Stage-1 summary cards side-by-side to:
 1. Assign strict unique ranks `1` (best) to `N` (worst), with higher `conviction` strictly ranked above lower `conviction`.
-2. Downgrade overlapping/duplicate bets (keep the single cleanest expression of a theme; pass redundant clones).
-3. Keep strong Stage-1 takes/passes intact unless cross-pass comparison reveals a clear reason to adjust borderline `conviction`, `p_win`, or `decision`.
+2. Deduplicate overlapping/correlated theme bets: keep the single cleanest expression of a theme and pass redundant clones.
+3. Challenge crowded or exhausted chases (especially names that already ran >2 ATR ahead of peers or sit at elevated 60d ATR pctl >= 90%); downgrade borderline consensus traps from c4 to c3 or pass.
+4. Keep genuinely strong, fresh Stage-1 takes and passes intact unless cross-pass comparison reveals a clear reason to adjust `conviction`, `p_win`, or `decision`.
 
 Output ONLY a single JSON object (no markdown fences or prose):
 {
   "summary": "one concise sentence on the tape and your final read",
   "proposals": [
-    {"candidate": "<exact candidate name>", "rank": 1, "decision": "take", "conviction": 4, "p_win": 64, "reason": "concise final reason"}
+    {"candidate": "<exact candidate name>", "rank": 1, "decision": "take", "conviction": 3, "p_win": 62, "reason": "concise final reason"}
   ]
 }
 Hard rules: include EVERY candidate once, unique `rank` 1..N monotonic with `conviction`, `decision` == "take" iff `conviction >= 3`, integer `p_win` 5..95.
@@ -1161,30 +1191,36 @@ def _renumber_chunk_blocks(blocks: list[tuple[str, str]]) -> str:
 
 def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int,
                         model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
+                        stage2_model: str | None = None, stage2_effort: str | None = None,
                         include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
                         include_market: bool = True, include_market_tape: bool = False,
-                        include_peer: bool = False, include_edgar: bool = False,
+                        include_peer: bool = False, include_edgar: bool = False, include_options: bool = False,
                         shuffle: bool = False, compact: bool = True,
                         single_report: bool = True, max_report_chars: int = MAX_REPORT_CHARS,
                         max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
                         timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
-    """Two-stage Map-Reduce offline judge:
+    """Two-stage Map-Reduce offline judge (supports Asymmetric Desk: e.g. Sonnet Stage 1 -> Fable Stage 2 PM):
       Stage 1 (Map): evaluate candidates in small chunks of `chunk_size` (shared market+rubric prefix for KV cache).
-      Stage 2 (Reduce): rank all Stage-1 cards deterministically (sorted by Stage-1 conviction/p_win/name) to
-      eliminate long-context rot and screen-order position bias.
+      Stage 2 (Reduce): rank all Stage-1 cards deterministically (sorted by Stage-1 conviction/p_win/name) using
+      `stage2_model` / `stage2_effort` (defaults to Stage-1 model/effort) to eliminate long-context rot and order bias.
     """
     t0 = time.monotonic()
+    s2_model = stage2_model or model
+    s2_effort = stage2_effort or effort
     j = _repo_journal()
     screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
     header_md, cand_blocks, dmeta = build_dossier_parts(
         session, slot,
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
         include_market=include_market, include_market_tape=include_market_tape,
-        include_peer=include_peer, include_edgar=include_edgar,
+        include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
         shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
     dmeta["chunk_size"] = chunk_size
+    if stage2_model:
+        dmeta["stage2_model"] = s2_model
+        dmeta["stage2_effort"] = s2_effort
     call = runner or _claude_runner
     cand_by_name = {c["name"]: c for c in screen.get("candidates") or []}
 
@@ -1272,7 +1308,7 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
                 f"(hedge={ev.get('hedge', c.get('hedge'))}, {plan.get('horizon_days', 4)}d)\n"
                 f"   Card: {card_txt}"
             )
-        short_head = _trim(header_md, 2_500)
+        short_head = _trim(header_md, 3_200)
         s2_prompt = (
             f"{short_head}\n\n---\n\n## Stage-1 Candidate Cards ({len(ordered_names)} candidates, sorted by Stage-1 score)\n\n"
             + "\n".join(card_lines)
@@ -1282,7 +1318,7 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
         last_err: Exception | None = None
         for attempt in (1, 2):
             try:
-                resp2 = call(s2_prompt, model=model, effort=effort, timeout=timeout)
+                resp2 = call(s2_prompt, model=s2_model, effort=s2_effort, timeout=timeout)
                 total_cost += float(resp2.get("cost_usd") or 0.0)
                 cache_read += int(resp2.get("cache_read_tokens") or 0)
                 cache_create += int(resp2.get("cache_create_tokens") or 0)
@@ -1330,6 +1366,8 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
                     "pass": slot,
                     "model": model,
                     "effort": effort,
+                    "stage2_model": s2_model if stage2_model else None,
+                    "stage2_effort": s2_effort if stage2_effort else None,
                     "compact": compact,
                     "single_report": single_report,
                     "chunk_size": chunk_size,
@@ -1370,9 +1408,10 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
 
 
 def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
+               stage2_model: str | None = None, stage2_effort: str | None = None,
                include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
                include_market: bool = True, include_market_tape: bool = False,
-               include_peer: bool = False, include_edgar: bool = False,
+               include_peer: bool = False, include_edgar: bool = False, include_options: bool = False,
                shuffle: bool = False, compact: bool = False,
                single_report: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
                max_market_chars: int = MAX_MARKET_CHARS, chunk_size: int | None = None,
@@ -1386,9 +1425,10 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
     if chunk_size and chunk_size > 0:
         return _judge_pass_chunked(
             session, slot, rubric=rubric, chunk_size=chunk_size, model=model, effort=effort,
+            stage2_model=stage2_model, stage2_effort=stage2_effort,
             include_side=include_side, include_micro=include_micro, include_regime=include_regime,
             include_market=include_market, include_market_tape=include_market_tape,
-            include_peer=include_peer, include_edgar=include_edgar,
+            include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
             shuffle=shuffle, compact=compact, single_report=single_report,
             max_report_chars=max_report_chars, max_market_chars=max_market_chars,
             auto_repair=auto_repair, timeout=timeout, runner=runner,
@@ -1400,7 +1440,7 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
         session, slot,
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
         include_market=include_market, include_market_tape=include_market_tape,
-        include_peer=include_peer, include_edgar=include_edgar, shuffle=shuffle,
+        include_peer=include_peer, include_edgar=include_edgar, include_options=include_options, shuffle=shuffle,
         max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -1533,10 +1573,11 @@ def select_passes(spec: str = "settled", limit: int | None = None, *, since: str
 
 def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None = None,
                    model: str = DEFAULT_MODEL, effort: str | None = None,
+                   stage2_model: str | None = None, stage2_effort: str | None = None,
                    passes_spec: str = "settled", workers: int | None = None,
                    include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
                    include_market: bool = True, include_market_tape: bool = False,
-                   include_peer: bool = False, include_edgar: bool = False,
+                   include_peer: bool = False, include_edgar: bool = False, include_options: bool = False,
                    shuffle: bool = False, chunk_size: int | None = None,
                    fast: bool = False, compact: bool = False, single_report: bool = False,
                    max_report_chars: int | None = None, hypothesis: str = "",
@@ -1574,6 +1615,8 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "hypothesis": hypothesis.strip() if hypothesis else "",
         "model": model,
         "effort": use_effort,
+        "stage2_model": stage2_model,
+        "stage2_effort": stage2_effort,
         "include_side": use_side,
         "include_micro": include_micro,
         "include_regime": include_regime,
@@ -1581,6 +1624,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "include_market_tape": include_market_tape,
         "include_peer": include_peer,
         "include_edgar": include_edgar,
+        "include_options": include_options,
         "shuffle": shuffle,
         "chunk_size": chunk_size,
         "fast": fast,
@@ -1617,9 +1661,10 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
             res = judge_pass(
                 p_info["session"], p_info["pass"],
                 rubric=rubric, model=model, effort=use_effort,
+                stage2_model=stage2_model, stage2_effort=stage2_effort,
                 include_side=use_side, include_micro=include_micro, include_regime=include_regime,
                 include_market=include_market, include_market_tape=include_market_tape,
-                include_peer=include_peer, include_edgar=include_edgar, shuffle=shuffle,
+                include_peer=include_peer, include_edgar=include_edgar, include_options=include_options, shuffle=shuffle,
                 compact=use_compact, single_report=use_single,
                 max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
                 chunk_size=chunk_size,
@@ -2357,6 +2402,8 @@ def build_registry(*, baseline: str = "fast_v6", split: str = "2026-11-20",
             "hypothesis": meta.get("hypothesis") or "",
             "model": meta.get("model"),
             "effort": meta.get("effort"),
+            "stage2_model": meta.get("stage2_model"),
+            "stage2_effort": meta.get("stage2_effort"),
             "fast": bool(meta.get("fast")),
             "compact": bool(meta.get("compact")),
             "single_report": bool(meta.get("single_report")),
@@ -2367,6 +2414,7 @@ def build_registry(*, baseline: str = "fast_v6", split: str = "2026-11-20",
             "include_market_tape": bool(meta.get("include_market_tape")),
             "include_peer": bool(meta.get("include_peer")),
             "include_edgar": bool(meta.get("include_edgar")),
+            "include_options": bool(meta.get("include_options")),
             "shuffle": bool(meta.get("shuffle")),
             "chunk_size": meta.get("chunk_size"),
             "prompt_sha": meta.get("prompt_sha"),
@@ -2572,6 +2620,10 @@ def format_leaderboard_md(reg: dict) -> str:
             flags.append("peer=True")
         if e.get("include_edgar"):
             flags.append("edgar=True")
+        if e.get("include_options"):
+            flags.append("options=True")
+        if e.get("stage2_model"):
+            flags.append(f"s2={str(e['stage2_model']).replace('claude-', '')}/{e.get('stage2_effort') or e.get('effort')}")
         if e.get("chunk_size"):
             flags.append(f"chunk={e['chunk_size']}")
         if e.get("shuffle"):
@@ -2579,3 +2631,37 @@ def format_leaderboard_md(reg: dict) -> str:
         flags.append(f"fast={e['fast']}")
         lines.append(f"- **`{e['name']}`** (`{e['prompt_sha']}`, {', '.join(flags)}): {hyp}")
     return "\n".join(lines) + "\n"
+
+
+def run_shadow(session: str, slot: str, *, name: str = "shadow_v7_desk",
+               variant: str = "calibrated_flat",
+               model: str = DEFAULT_MODEL, effort: str = "medium",
+               stage2_model: str = "claude-fable-5-2", stage2_effort: str = "high",
+               root: Path | None = None, runner=None) -> dict:
+    """Run the Asymmetric 2-Stage Desk (Sonnet chunk1 analysts -> Fable PM) in live shadow mode on one pass.
+
+    Strictly read-only on `journal/`; saves results under `data/replays/<name>/passes/<session>-<slot>.json`
+    so live v6 stays completely uninfluenced while v7 builds an out-of-sample shadow track record.
+    """
+    return run_experiment(
+        name,
+        variant=variant,
+        model=model,
+        effort=effort,
+        stage2_model=stage2_model,
+        stage2_effort=stage2_effort,
+        passes_spec=f"{session}-{slot}",
+        include_micro=True,
+        include_regime=True,
+        include_market=False,
+        include_market_tape=True,
+        include_peer=True,
+        include_edgar=True,
+        include_options=True,
+        chunk_size=1,
+        fast=True,
+        hypothesis=f"Live shadow v7 desk: {model} chunk1 + tape/micro/regime/peer/edgar/options -> {stage2_model} PM",
+        root=root,
+        runner=runner,
+    )
+

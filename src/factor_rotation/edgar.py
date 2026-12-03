@@ -293,6 +293,55 @@ def parse_form4(xml: bytes | str) -> dict:
     }
 
 
+def fetch_offerings(symbols: list[str], as_of: date, lookback_days: int = 2, fetcher=_get) -> dict[str, list[dict]]:
+    """Fetch recent 424B5 / 424B4 prospectus supplements (secondary offerings, block exits, ATM shelves) for forced-flow screening."""
+    start = as_of - timedelta(days=lookback_days)
+    try:
+        t2c = ticker_ciks(fetcher)
+    except Exception as e:  # noqa: BLE001
+        log.warning("edgar_offerings_tickers_failed error=%r", e)
+        return {}
+    cik_to_sym: dict[int, str] = {}
+    for sym in symbols:
+        c = t2c.get(sym) or t2c.get(sym.replace(".", "-")) or t2c.get(sym.replace(" ", "-"))
+        if c is not None:
+            cik_to_sym.setdefault(c, sym)
+    out: dict[str, list[dict]] = {}
+    seen: set[tuple[str, str]] = set()
+    try:
+        hits, _ = _efts_hits("424B5,424B4", start, as_of, fetcher)
+    except Exception as e:  # noqa: BLE001
+        log.warning("edgar_offerings_failed error=%r", e)
+        return {}
+    for h in hits:
+        src = h.get("_source") or {}
+        if src.get("sequence") != 1:
+            continue
+        form = (src.get("form") or "").upper()
+        if form not in ("424B5", "424B4"):
+            continue
+        hit = _match_symbol(src.get("ciks") or [], cik_to_sym)
+        if not hit:
+            continue
+        sym, cik = hit
+        adsh = src.get("adsh") or ""
+        if (sym, adsh) in seen:
+            continue
+        seen.add((sym, adsh))
+        fdate = src.get("file_date") or as_of.isoformat()
+        url = _doc_url(cik, h.get("_id") or "", adsh)
+        out.setdefault(sym, []).append({
+            "setup": "edgar_offering",
+            "direction": "long",
+            "filed": fdate,
+            "adsh": adsh,
+            "form": form,
+            "url": url,
+            "why": f"filed {form} prospectus supplement (secondary/offering) on {fdate}",
+        })
+    return out
+
+
 def _match_symbol(ciks: list[str], cik_to_sym: dict[int, str]) -> tuple[str, int] | None:
     for raw in ciks:
         if str(raw).isdigit() and (c := int(raw)) in cik_to_sym:

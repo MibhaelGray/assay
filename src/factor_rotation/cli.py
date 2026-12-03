@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -75,13 +76,24 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("screen", help="check every name, basket and factor pair against the setups; write the shortlist")
     c.add_argument("--live", choices=["night", "late", "late2", "late3", "late4", "morning", "midday"], default=None,
                    help="the screen for one of the three daily passes, on the latest prices (after-hours, pre-market or the session so far)")
+    c.add_argument("--v7", action="store_true",
+                   help="also build a v7 quant-ranked, catalyst-first, deadweight-free preview under data/screens_v7/ (leaves v6 screen untouched)")
+
+    c = sub.add_parser("triage", help="Stage-0 cheap filing & event triage over wide screen hits (paper/triage.py)")
+    c.add_argument("session", help="session date YYYY-MM-DD")
+    c.add_argument("slot", help="pass slot: night, morning, midday, late")
+    c.add_argument("--max-keep", type=int, default=25, help="max high-signal candidates to keep (default: 25)")
+    c.add_argument("--max-hits", type=int, default=80, help="max raw hits to feed into triage (default: 80)")
+    c.add_argument("--model", default=None, help="triage model (default: claude-sonnet-5-5)")
+    c.add_argument("--effort", default=None, help="triage effort (default: low)")
+    c.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     c = sub.add_parser("paper", help="paper-trading jobs on the IBKR paper account (see paper/__init__.py)")
     c.add_argument("--execute", action="store_true",
                    help="a job that sends orders only looks when it is run by hand: it prints what it would send "
                         "and sends nothing. This makes it count, as the scheduled job does")
     c.add_argument("job", choices=["enter", "close", "sync", "status", "report", "halt", "resume", "preflight",
-                                   "propose", "postmortem", "desk", "learn", "hedges", "side", "holds", "depth", "packet",
+                                   "propose", "postmortem", "desk", "learn", "hedges", "side", "options", "holds", "depth", "packet",
                                    "dataset"])
     c.add_argument("args", nargs="*", help="propose, postmortem: the draft JSON file; hedges: the symbols on one side; "
                                            "side: `report` to score the side facts instead of pulling them; "
@@ -161,6 +173,7 @@ def main(argv: list[str] | None = None) -> None:
     rd.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard")
     rd.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
     rd.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
+    rd.add_argument("--options", action="store_true", help="include 1-line point-in-time options IV, skew & unusual flow")
     rd.add_argument("--shuffle", action="store_true", help="shuffle candidate presentation order")
     rd.add_argument("--meta-only", action="store_true", help="print dossier metadata only")
     rr = rsub.add_parser("run", help="run (or resume) an offline judge replay experiment in parallel")
@@ -187,7 +200,10 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard")
     rr.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
     rr.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
+    rr.add_argument("--options", action="store_true", help="include 1-line point-in-time options IV, skew & unusual flow")
     rr.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates (e.g. 1 or 5)")
+    rr.add_argument("--stage2-model", default=None, help="override Stage-2 PM model when --chunk-size is set (e.g. claude-fable-5-2)")
+    rr.add_argument("--stage2-effort", default=None, help="override Stage-2 PM effort when --chunk-size is set (e.g. high)")
     rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
     rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
     rr.add_argument("--hypothesis", default="", help="short note recording what this experiment tests (saved in meta.json & registry)")
@@ -237,7 +253,10 @@ def main(argv: list[str] | None = None) -> None:
     rla.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard")
     rla.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
     rla.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
+    rla.add_argument("--options", action="store_true", help="include 1-line point-in-time options IV, skew & unusual flow")
     rla.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates")
+    rla.add_argument("--stage2-model", default=None, help="optional Stage-2 PM model (e.g. claude-fable-5-2)")
+    rla.add_argument("--stage2-effort", default=None, help="optional Stage-2 PM effort (e.g. high)")
     rla.add_argument("--effort", default="medium", help="Sonnet reasoning effort (default: medium)")
     rla.add_argument("--hypothesis", default="", help="short hypothesis note")
     rlc = rlsub.add_parser("cycle", help="run a budget-capped Canary -> Full Sandbox -> Auto-Shuffle cycle (Sonnet 5.5 only)")
@@ -250,6 +269,13 @@ def main(argv: list[str] | None = None) -> None:
     rlv.add_argument("name", help="finalist experiment name to evaluate on the untouched vault")
     rlv.add_argument("--baseline", default=None, help="baseline experiment for vault comparison (default: sonnet_v6)")
     rlv.add_argument("--force", action="store_true", help="allow running before min_vault_passes settle")
+    rsh = rsub.add_parser("shadow", help="run the Asymmetric 2-Stage Desk (Sonnet chunk1 -> Fable PM) in live shadow mode on one pass")
+    rsh.add_argument("session", help="session date YYYY-MM-DD")
+    rsh.add_argument("slot", help="pass slot: night, morning, midday, late")
+    rsh.add_argument("--name", default="shadow_v7_desk", help="replay experiment name (default: shadow_v7_desk)")
+    rsh.add_argument("--variant", default="calibrated_flat", help="rubric variant (default: calibrated_flat)")
+    rsh.add_argument("--stage2-model", default="claude-fable-5-2", help="Stage-2 PM model (default: claude-fable-5-2)")
+    rsh.add_argument("--stage2-effort", default="high", help="Stage-2 PM effort (default: high)")
 
     a = p.parse_args(argv)
     if a.cmd == "bars":
@@ -385,6 +411,40 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"packets: {pk['index']} ({pk['count']} candidate SEC packets + MARKET.md)")
             except Exception as e:  # noqa: BLE001 - packets must never break a live screen
                 logging.warning("packet_build_failed slot=%s error=%r", a.live, e)
+        if a.v7:
+            from . import storage
+            from .paper import screen_v7
+            v7 = screen_v7.rerank_v7(payload, fetch_offerings=True)
+            v7_dir = Path("data/screens_v7")
+            tag = f"{v7.get('session') or v7.get('as_of')}-{a.live or 'nightly'}.json"
+            v7_path = v7_dir / tag
+            storage.atomic_write_text(v7_path, json.dumps(v7, indent=1, default=journal._json_default) + "\n")
+            vm = v7["v7_meta"]
+            print(f"\nv7 preview ({v7_path}): {vm['selected']}/{vm['input_candidates']} selected "
+                  f"(chart_filler={vm['chart_filler_used']}, prefilter_dropped={len(vm['prefilter_dropped'])}, "
+                  f"deadweight_dropped={len(vm['deadweight_dropped'])})")
+            for c in v7["candidates"]:
+                rs = ", ".join(c.get("v7_quant_reasons") or [])
+                print(f"  T{c['v7_tier']} #{c['v7_rank']:<2} {c['name']:<16} {c['setup']:<20} {c['direction']:<5} q={c['v7_quant_score']:+5.2f}  {rs}")
+    elif a.cmd == "triage":
+        from .paper import triage
+        try:
+            res = triage.triage_pass(
+                a.session, a.slot, max_keep=a.max_keep, max_hits=a.max_hits,
+                model=a.model or triage.DEFAULT_TRIAGE_MODEL,
+                effort=a.effort or triage.DEFAULT_TRIAGE_EFFORT,
+            )
+        except (ValueError, FileNotFoundError, RuntimeError) as e:
+            sys.exit(f"fr triage refused: {e}")
+        if a.json:
+            print(json.dumps(res, indent=1, default=journal._json_default))
+        else:
+            print(f"triage {a.session}-{a.slot}: kept {len(res['kept'])}/{res['input_count']} "
+                  f"(prefilter_drop={len(res['prefilter_dropped'])}, triage_drop={len(res['triage_dropped'])}, "
+                  f"cost=${res['cost_usd']:.3f}) -> {res['path']}")
+            for c in res["kept"]:
+                t = c.get("triage") or {}
+                print(f"  p{t.get('priority', '?')} {c['name']:<18} {c.get('setup', ''):<20} {c.get('direction', ''):<5} | {t.get('why', '')}")
     elif a.cmd == "edgar":
         from . import edgar
         try:
@@ -475,7 +535,7 @@ def _replay(a) -> None:
                 a.session, a.slot,
                 include_side=a.side, include_micro=a.micro, include_regime=a.regime,
                 include_market=a.market, include_market_tape=a.market_tape,
-                include_peer=a.peer, include_edgar=a.edgar, shuffle=a.shuffle,
+                include_peer=a.peer, include_edgar=a.edgar, include_options=a.options, shuffle=a.shuffle,
             )
             print(json.dumps(meta, indent=1) if a.meta_only else text)
         elif a.replay_cmd == "run":
@@ -493,6 +553,8 @@ def _replay(a) -> None:
                 prompt_file=a.prompt_file,
                 model=a.model or replay.DEFAULT_MODEL,
                 effort=a.effort,
+                stage2_model=a.stage2_model,
+                stage2_effort=a.stage2_effort,
                 passes_spec=a.passes_spec,
                 workers=a.workers,
                 include_side=a.side,
@@ -502,6 +564,7 @@ def _replay(a) -> None:
                 include_market_tape=a.market_tape,
                 include_peer=a.peer,
                 include_edgar=a.edgar,
+                include_options=a.options,
                 shuffle=a.shuffle,
                 chunk_size=a.chunk_size,
                 fast=a.fast,
@@ -594,11 +657,13 @@ def _replay(a) -> None:
                 it = lab.enqueue(
                     a.name, variant=a.variant, prompt_file=a.prompt_file,
                     micro=a.micro, regime=a.regime, side=a.side,
-                    market=a.market, market_tape=a.market_tape, peer=a.peer, edgar=a.edgar,
-                    chunk_size=a.chunk_size, effort=a.effort, hypothesis=a.hypothesis,
+                    market=a.market, market_tape=a.market_tape, peer=a.peer, edgar=a.edgar, options=a.options,
+                    chunk_size=a.chunk_size, stage2_model=a.stage2_model, stage2_effort=a.stage2_effort,
+                    effort=a.effort, hypothesis=a.hypothesis,
                 )
                 ck = f", chunk_size={it['chunk_size']}" if it.get("chunk_size") else ""
-                print(f"queued {it['name']} ({it['variant']}, micro={it['micro']}, regime={it['regime']}, side={it['side']}{ck})")
+                s2 = f", stage2={it['stage2_model']}" if it.get("stage2_model") else ""
+                print(f"queued {it['name']} ({it['variant']}, micro={it['micro']}, regime={it['regime']}, side={it['side']}{ck}{s2})")
             elif a.lab_cmd == "cycle":
                 res = lab.run_cycle(budget_usd=a.budget, max_items=a.max_items, on_status=lambda m: print(m, flush=True))
                 print("\n" + res["digest"].strip())
@@ -617,6 +682,16 @@ def _replay(a) -> None:
                 print(f"  Challenger: {ov.get('takes')} takes | gap {ov.get('default_gap_bp')}bp | {ov.get('take_mean_r')}R | IC {ov.get('rank_ic')}")
                 print(f"  Baseline:   {bo.get('takes')} takes | gap {bo.get('default_gap_bp')}bp | {bo.get('take_mean_r')}R | IC {bo.get('rank_ic')}")
                 print(f"  Verdict:    {'PASS — Ready for live promotion' if res['promoted'] else 'FAIL — Keep exploring'}")
+        elif a.replay_cmd == "shadow":
+            out = replay.run_shadow(
+                a.session, a.slot,
+                name=a.name, variant=a.variant,
+                stage2_model=a.stage2_model, stage2_effort=a.stage2_effort,
+            )
+            print(f"shadow {out['name']} ({a.session}-{a.slot}): {out['ok']}/{out['total']} ok in {out['wall_seconds']:.1f}s, cost=${out['cost_usd']:.2f} -> {out['dir']}")
+            for f in out["failed"]:
+                print(f"  ! {f}")
+            sys.exit(0 if out["ok"] == out["total"] else 1)
     except (ValueError, FileNotFoundError, RuntimeError) as e:
         sys.exit(f"fr replay {a.replay_cmd} refused: {e}")
 
@@ -749,6 +824,13 @@ def _paper(a) -> None:
         print(f"paper side {r['session']}: " + (r.get("note") or f"{len(r['pulled'])} names pulled, {len(r['failed'])} failed, {r['have']} already had"))
         if r["failed"]:
             print("  ! nothing from Yahoo for " + ", ".join(r["failed"]) + "; the next run tries again")
+        return
+    if a.job == "options":
+        from .paper import options
+        sess = date.fromisoformat(a.args[0]) if a.args and re.match(r"^\d{4}-\d{2}-\d{2}$", a.args[0]) else _today()
+        syms = [s.strip().upper() for s in a.args[1].split(",") if s.strip()] if len(a.args) > 1 else None
+        r = options.record(sess, symbols=syms)
+        print(f"paper options {r['session']}: pulled {r['pulled']}/{r['requested']} ({r['failed']} failed), total archived {r['total_archived']} -> {r['path']}")
         return
     if a.job == "preflight":
         # Deterministic gateway check before a pass or close job: auto-restarts a hung gateway silently, pings Telegram

@@ -44,6 +44,8 @@ DISALLOWED = [
     "Read(.env)", "Read(.env.*)", "Grep(.env)", "Grep(.env.*)", "Glob(.env*)",
     "Read(**/lessons.md)", "Grep(**/lessons.md)",
     "Read(**/paper/side/**)", "Grep(**/paper/side/**)", "Glob(**/paper/side/**)",
+    "Read(**/paper/options/**)", "Grep(**/paper/options/**)", "Glob(**/paper/options/**)",
+    "Read(**/data/triage/**)", "Grep(**/data/triage/**)", "Glob(**/data/triage/**)",
     "Read(**/paper/postmortems/**)", "Grep(**/paper/postmortems/**)", "Glob(**/paper/postmortems/**)",
     "Read(**/journal/archive/**)", "Grep(**/journal/archive/**)", "Glob(**/journal/archive/**)",
     "Read(**/research/agents/**)", "Grep(**/research/agents/**)", "Glob(**/research/agents/**)",
@@ -285,6 +287,32 @@ def _run(name: str, shadow: bool = False) -> dict:
             # The record goes to GitHub now, not at the nightly job, so the public history shows the verdicts
             # before their outcomes (timestamp.py). After _keep, so the judge's transcript is in the same commit.
             out["committed"] = timestamp.commit(session, name, root)
+            _post_pass_archive(session, name)
         storage.atomic_write_text(log_path, json.dumps(out, indent=1) + "\n")
         return out
     raise RuntimeError("unreachable")
+
+
+def _post_pass_archive(session, slot: str) -> None:
+    """Best-effort post-pass point-in-time archival (5m microstructure, options IV/skew, optional v7 shadow).
+
+    Runs strictly AFTER live verdicts are recorded and committed, and never fails a pass.
+    """
+    sess_str = session.isoformat()
+    try:
+        from .paper import features
+        features.extract_pass_features(sess_str, slot)
+    except Exception as e:  # noqa: BLE001
+        log.warning("post_pass_features_failed session=%s slot=%s error=%r", sess_str, slot, e)
+    if os.environ.get("FR_ARCHIVE_OPTIONS", "1") != "0":
+        try:
+            from .paper import options
+            options.record(session)
+        except Exception as e:  # noqa: BLE001
+            log.warning("post_pass_options_failed session=%s slot=%s error=%r", sess_str, slot, e)
+    if os.environ.get("FR_SHADOW_V7") == "1":
+        try:
+            from .paper import replay
+            replay.run_shadow(sess_str, slot)
+        except Exception as e:  # noqa: BLE001
+            log.warning("post_pass_shadow_v7_failed session=%s slot=%s error=%r", sess_str, slot, e)
