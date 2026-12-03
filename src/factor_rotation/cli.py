@@ -91,10 +91,29 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--reason", default="", help="halt: why, kept in the HALT file")
     c.add_argument("--book", choices=["swing"],
                    help="resume: lift the book's 10%% pause (drawdown.py) instead of the HALT file")
-    c = sub.add_parser("edgar", help="read SEC EDGAR primary filings cleanly using SEC_USER_AGENT (edgar.py)")
-    c.add_argument("job", choices=["read"])
-    c.add_argument("url", help="https://www.sec.gov/... filing URL")
-    c.add_argument("--max-chars", type=int, default=14_000, help="character cap on extracted plain text")
+    c = sub.add_parser("edgar", help="SEC EDGAR filings: read primary docs, backfill history, and run event studies (edgar.py)")
+    esub = c.add_subparsers(dest="edgar_cmd", required=True)
+    er = esub.add_parser("read", help="fetch and extract readable text from a sec.gov filing URL")
+    er.add_argument("url", help="https://www.sec.gov/... filing URL")
+    er.add_argument("--max-chars", type=int, default=14_000, help="character cap on extracted plain text")
+    eb = esub.add_parser("backfill", help="backfill historical SEC EDGAR filings (8-K, 6-K, 13D, NT, Form 4) across a date range")
+    eb.add_argument("--start", required=True, help="start date YYYY-MM-DD")
+    eb.add_argument("--end", default=None, help="end date YYYY-MM-DD (default: today)")
+    eb.add_argument("--chunk-days", type=int, default=7, help="EFTS query window size in days (default: 7)")
+    eb.add_argument("--no-form4", action="store_true", help="skip Form 4 XML parsing (much faster; 8-K/6-K/13D/NT only)")
+    eb.add_argument("--max-form4", type=int, default=250, help="max uncached Form 4 XML fetches per chunk (default: 250)")
+    eb.add_argument("--out", type=Path, default=None, help="output backfill JSON path")
+    es = esub.add_parser("study", help="score a backfilled EDGAR corpus against forward 1d/3d/5d/10d SPY-hedged returns")
+    es.add_argument("--file", type=Path, default=None, help="backfill JSON path (default: latest under data/edgar/backfill/)")
+    es.add_argument("--json", action="store_true", help="print machine-readable JSON")
+
+    c = sub.add_parser("features", help="point-in-time intraday 5m & daily microstructure feature store and IC study (paper/features.py)")
+    fsub = c.add_subparsers(dest="feat_cmd", required=True)
+    fb = fsub.add_parser("build", help="extract point-in-time microstructure features for all frozen live screens")
+    fb.add_argument("--journal", action="store_true", help="write into journal/features/ instead of data/features/")
+    fs = fsub.add_parser("study", help="measure standalone Spearman IC & quartile spreads against settled 5m-bar outcomes")
+    fs.add_argument("--journal", action="store_true", help="read/write under journal/features/ instead of data/features/")
+    fs.add_argument("--json", action="store_true", help="print machine-readable JSON")
     c = sub.add_parser("pass", help="run one of the swing book's research passes as a background job (see passes.py)")
     c.add_argument("name", choices=["night", "late", "morning", "midday"])
     c.add_argument("--shadow", action="store_true", help="a trial run: work on a copy of the journal with orders off")
@@ -323,9 +342,37 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "edgar":
         from . import edgar
         try:
-            print(edgar.read_url(a.url, max_chars=a.max_chars))
-        except (ValueError, RuntimeError) as e:
+            if a.edgar_cmd == "read":
+                print(edgar.read_url(a.url, max_chars=a.max_chars))
+            elif a.edgar_cmd == "backfill":
+                sd = date.fromisoformat(a.start)
+                ed = date.fromisoformat(a.end) if a.end else _today()
+                def _on_chunk(c0, c1, n_ev, n_f4):
+                    print(f"  {c0}..{c1}: +{n_ev} events ({n_f4} Form 4 XMLs fetched)", flush=True)
+                res = edgar.backfill(
+                    sd, ed, chunk_days=a.chunk_days, include_form4=not a.no_form4,
+                    max_form4_per_chunk=a.max_form4, out_path=a.out, on_chunk=_on_chunk,
+                )
+                print(f"\nEDGAR backfill saved to {res['path']}: {res['count']:,} events across {res['chunks']} chunks "
+                      f"({res['form4_xml_fetched']} Form 4 XMLs fetched, truncated={len(res['truncated'])})")
+            elif a.edgar_cmd == "study":
+                res = edgar.study(a.file)
+                print(json.dumps(res, indent=1) if a.json else edgar.format_study_md(res))
+        except (ValueError, FileNotFoundError, RuntimeError) as e:
             sys.exit(f"fr edgar refused: {e}")
+    elif a.cmd == "features":
+        from .paper import features
+        out_dir = (journal.JOURNAL / "features") if a.journal else None
+        try:
+            if a.feat_cmd == "build":
+                res = features.build_all_passes(out_dir=out_dir)
+                print(f"features built for {res['passes']} passes in {res['dir']}: "
+                      f"{res['total_candidates']} candidates ({res['total_intraday_covered']} intraday 5m, {res['total_daily_covered']} daily)")
+            elif a.feat_cmd == "study":
+                res = features.study_features(out_dir=out_dir)
+                print(json.dumps(res, indent=1) if a.json else features.format_study_md(res))
+        except (ValueError, FileNotFoundError, RuntimeError) as e:
+            sys.exit(f"fr features refused: {e}")
     elif a.cmd == "earnings":
         from . import earnings
         print(json.dumps(earnings.pull()))

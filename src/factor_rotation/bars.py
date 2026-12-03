@@ -361,13 +361,21 @@ def collect_intraday(symbols: list[str], days: int = 5) -> dict:
             data = yf.download(list(tickers), period=f"{min(days, 59)}d", interval="5m", prepost=False, auto_adjust=False,
                                group_by="ticker", threads=PULL_THREADS, timeout=15, progress=False)
         for ticker, symbol in tickers.items():
-            close = data[ticker]["Close"].dropna() if ticker in data.columns.get_level_values(0) else pd.Series(dtype=float)
+            if ticker not in data.columns.get_level_values(0):
+                failed.append(symbol)
+                continue
+            sub = data[ticker]
+            close = sub["Close"].dropna()
             if close.empty:
                 failed.append(symbol)
                 continue
             idx = pd.DatetimeIndex(close.index)
             idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
-            new = pd.DataFrame({"at": idx, "close": close.to_numpy(float)})
+            cols: dict[str, object] = {"at": idx, "close": close.to_numpy(float)}
+            for src_col, dst_col in (("Open", "open"), ("High", "high"), ("Low", "low"), ("Volume", "volume")):
+                if src_col in sub.columns:
+                    cols[dst_col] = sub[src_col].reindex(close.index).to_numpy(float)
+            new = pd.DataFrame(cols)
             old = _read(intraday_path(symbol))
             if old is not None and not old.empty:
                 new = pd.concat([old[~old["at"].isin(new["at"])], new], ignore_index=True)
@@ -384,6 +392,18 @@ def load_intraday(symbols: list[str]) -> dict[str, pd.Series]:
         df = _read(intraday_path(s))
         if df is not None and not df.empty:
             out[s] = pd.Series(df["close"].to_numpy(float), index=pd.DatetimeIndex(df["at"]).tz_convert(NY))
+    return out
+
+
+def load_intraday_frame(symbols: list[str]) -> dict[str, pd.DataFrame]:
+    """symbol -> stored 5-minute DataFrame (at least `close`, plus `open`/`high`/`low`/`volume` when present), NY-indexed."""
+    out: dict[str, pd.DataFrame] = {}
+    for s in symbols:
+        df = _read(intraday_path(s))
+        if df is not None and not df.empty:
+            f = df.copy()
+            f.index = pd.DatetimeIndex(f["at"]).tz_convert(NY)
+            out[s] = f.drop(columns=["at"]).sort_index()
     return out
 
 

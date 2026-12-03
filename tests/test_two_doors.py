@@ -117,10 +117,13 @@ class EdgarClient(unittest.TestCase):
             with mock.patch.object(edgar, "_cache_dir", return_value=Path(tmp)):
                 res = edgar.fetch_recent(["AAA", "BBB", "CCC", "DDD"], date(2026, 11, 24), fetcher=fake_fetch)
         self.assertTrue(res["ok"])
-        self.assertEqual(res["counts"], {"8k_material": 1, "8k_earnings": 1, "6k": 1, "13d": 1, "late": 1, "form4_buys": 1})
+        self.assertEqual(res["counts"], {
+            "8k_material": 1, "8k_catalyst": 1, "8k_earnings": 1, "6k": 1,
+            "13d": 1, "late": 1, "form4_buys": 1, "form4_10b5_1_skipped": 0,
+        })
         self.assertEqual(sorted(e["setup"] for e in res["by_symbol"]["AAA"]), ["edgar_6k", "edgar_8k"])
         self.assertEqual(sorted(e["setup"] for e in res["by_symbol"]["BBB"]), ["edgar_earnings", "edgar_insider_buy"])
-        self.assertEqual([e["setup"] for e in res["by_symbol"]["CCC"]], ["edgar_13d"])   # 13D/A ignored
+        self.assertEqual(sorted(e["setup"] for e in res["by_symbol"]["CCC"]), ["edgar_13d", "edgar_8k_catalyst"])   # 13D/A ignored; 7.01 move-gated catalyst
         self.assertEqual([e["setup"] for e in res["by_symbol"]["DDD"]], ["edgar_late_filing"])
 
     def test_fetch_recent_degrades_gracefully_on_error(self):

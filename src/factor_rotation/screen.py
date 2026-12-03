@@ -57,6 +57,7 @@ HEAVY_VOLUME = 1.5
 # Legacy weights kept for diagnostic scoring (`_score`), while v6 selection uses explicit priority TIERS below.
 WEIGHTS = {
     "edgar_8k": 3.1, "edgar_13d": 3.1, "edgar_late_filing": 3.1, "edgar_insider_buy": 2.9, "edgar_6k": 3.0,
+    "edgar_8k_catalyst": 2.95,
     "earnings_gap_held": 3.0, "earnings_gap_faded": 2.6, "earnings_report": 2.55,
     "relative_strength": 2.5, "relative_weakness": 2.5,
     "peer_readthrough": 2.35,
@@ -69,6 +70,7 @@ WEIGHTS = {
 # the final <=TOP shortlist before handing it to the judge (hidden `screen_rank` preserved for scoring).
 TIERS = {
     "edgar_8k": 1, "edgar_13d": 1, "edgar_late_filing": 1, "edgar_insider_buy": 1, "edgar_6k": 1,
+    "edgar_8k_catalyst": 1,
     "earnings_gap_held": 2, "earnings_gap_faded": 2, "earnings_report": 2,
     "overnight_move": 3, "live_move": 3, "relative_strength": 3, "relative_weakness": 3,
     "basket_big_move": 3, "basket_breakout": 3, "basket_breakdown": 3, "peer_readthrough": 3,
@@ -104,12 +106,12 @@ LIVE_BASKET_BREADTH = 0.7
 BASKET_OVERLAP_MEMBERS = 2
 BASKET_TWIN_CORR = 0.85
 SLOTS = ("night", "late", "late2", "late3", "late4", "morning", "midday")   # proposals.NEW_PASSES
-EDGAR_SETUPS = {"edgar_8k", "edgar_13d", "edgar_late_filing", "edgar_insider_buy", "edgar_6k"}
+EDGAR_SETUPS = {"edgar_8k", "edgar_8k_catalyst", "edgar_13d", "edgar_late_filing", "edgar_insider_buy", "edgar_6k"}
 EARNINGS_SETUPS = {"earnings_gap_held", "earnings_gap_faded", "earnings_report"}
 DISCLOSURE_SETUPS = {*EDGAR_SETUPS, *EARNINGS_SETUPS, "peer_readthrough"}
 STRETCHED_SETUPS = {"stretched", "basket_stretched", "factor_stretched"}
-PEER_TRIGGER_SETUPS = {"edgar_8k", "edgar_13d", "edgar_late_filing", "edgar_6k", "earnings_gap_held", "earnings_gap_faded",
-                       "live_move", "overnight_move"}
+PEER_TRIGGER_SETUPS = {"edgar_8k", "edgar_8k_catalyst", "edgar_13d", "edgar_late_filing", "edgar_6k",
+                       "earnings_gap_held", "earnings_gap_faded", "live_move", "overnight_move"}
 
 
 def tier_of(setup: str) -> int:
@@ -685,8 +687,8 @@ def _symbol_hits(sym: str, f: dict, hedge: str, hedge_ret: pd.Series, spy_ret1: 
         if setup not in EDGAR_SETUPS:
             continue
         links = ev.get("urls") or ([ev["url"]] if ev.get("url") else [])
-        if setup == "edgar_6k":
-            # Foreign 6-Ks lack item codes, so require a meaningful residual move to avoid flooding on routine filings.
+        if setup in ("edgar_6k", "edgar_8k_catalyst"):
+            # Foreign 6-Ks and Tier-2 8-K items (1.01/2.01/5.02/7.01/8.01) require a meaningful residual move to filter routine filings.
             o_now = f.get("overnight")
             x_now = f.get("live")
             if o_now and o_now.get("trading"):
