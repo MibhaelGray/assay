@@ -155,6 +155,7 @@ def main(argv: list[str] | None = None) -> None:
     rd.add_argument("session", help="session date YYYY-MM-DD")
     rd.add_argument("slot", help="pass slot: night, morning, midday, late, late2")
     rd.add_argument("--side", action="store_true", help="include frozen pre-open side facts")
+    rd.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary")
     rd.add_argument("--shuffle", action="store_true", help="shuffle candidate presentation order")
     rd.add_argument("--meta-only", action="store_true", help="print dossier metadata only")
     rr = rsub.add_parser("run", help="run (or resume) an offline judge replay experiment in parallel")
@@ -175,6 +176,7 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--max-report-chars", type=int, default=None, help="max research chars per candidate")
     rr.add_argument("--side", action="store_true", default=None, help="force-include frozen pre-open side facts")
     rr.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts")
+    rr.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary")
     rr.add_argument("--shuffle", action="store_true", help="shuffle candidate order in the dossier")
     rr.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD (e.g. a new model's knowledge cutoff)")
     rr.add_argument("--hypothesis", default="", help="short note recording what this experiment tests (saved in meta.json & registry)")
@@ -189,6 +191,7 @@ def main(argv: list[str] | None = None) -> None:
     rw.add_argument("--full", action="store_true", help="disable fast preset (use full pass_case essays + multi-report dossiers)")
     rw.add_argument("--side", action="store_true", default=None, help="force-include side facts on all arms")
     rw.add_argument("--no-side", dest="side", action="store_false", help="force-exclude side facts on all arms")
+    rw.add_argument("--micro", action="store_true", help="include 1-line point-in-time intraday microstructure summary on all arms")
     rw.add_argument("--shuffle", action="store_true", help="shuffle candidate order")
     rw.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD")
     rw.add_argument("--limit", type=int, default=None, help="cap number of passes")
@@ -425,7 +428,7 @@ def _replay(a) -> None:
                 print(f"  {e['name']:<24} {str(e['variant']):<14} {str(e['model']):<18} {e['passes_ok']}/{e['passes_total']} ok  "
                       f"side={e['include_side']} shuffle={e['shuffle']}")
         elif a.replay_cmd == "dossier":
-            text, meta = replay.build_dossier(a.session, a.slot, include_side=a.side, shuffle=a.shuffle)
+            text, meta = replay.build_dossier(a.session, a.slot, include_side=a.side, include_micro=a.micro, shuffle=a.shuffle)
             print(json.dumps(meta, indent=1) if a.meta_only else text)
         elif a.replay_cmd == "run":
             def _progress(r: dict) -> None:
@@ -445,6 +448,7 @@ def _replay(a) -> None:
                 passes_spec=a.passes_spec,
                 workers=a.workers,
                 include_side=a.side,
+                include_micro=a.micro,
                 shuffle=a.shuffle,
                 fast=a.fast,
                 compact=a.compact,
@@ -484,6 +488,7 @@ def _replay(a) -> None:
                 passes_spec=a.passes_spec,
                 workers=a.workers,
                 include_side=a.side,
+                include_micro=a.micro,
                 shuffle=a.shuffle,
                 fast=use_fast,
                 compact=use_fast,

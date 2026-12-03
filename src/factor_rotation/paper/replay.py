@@ -382,9 +382,25 @@ def _format_side_facts(facts: dict) -> str:
     return "; ".join(bits)
 
 
-def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffle: bool = False,
-                  max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
-                  single_report: bool = False) -> tuple[str, dict]:
+def _format_micro_facts(f: dict) -> str:
+    """Format only the empirically validated point-in-time microstructure features (1 compact line)."""
+    if not f:
+        return ""
+    bits = []
+    if f.get("open_to_close_ret") is not None:
+        bits.append(f"open->close {f['open_to_close_ret'] * 100:+.1f}%")
+    if f.get("first_30m_ret") is not None:
+        bits.append(f"first-30m {f['first_30m_ret'] * 100:+.1f}%")
+    if f.get("last_hour_vol_share") is not None:
+        bits.append(f"final-hr vol {f['last_hour_vol_share'] * 100:.0f}% of day")
+    if f.get("afternoon_drift") is not None:
+        bits.append(f"pm drift 12-4pm {f['afternoon_drift'] * 100:+.1f}%")
+    return ", ".join(bits)
+
+
+def build_dossier(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
+                  shuffle: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
+                  max_market_chars: int = MAX_MARKET_CHARS, single_report: bool = False) -> tuple[str, dict]:
     """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
     j = _repo_journal()
     sc_path = j / "screens" / "live" / f"{session}-{slot}.json"
@@ -407,6 +423,17 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffl
     if include_side:
         sdoc = side.load(date.fromisoformat(session))
         side_syms = (sdoc or {}).get("symbols") or {}
+
+    micro_syms: dict[str, dict] = {}
+    if include_micro:
+        for base_dir in (Path("data/features"), j / "features"):
+            mp = base_dir / f"{session}-{slot}.json"
+            if mp.exists():
+                try:
+                    micro_syms = (json.loads(mp.read_text()) or {}).get("features") or {}
+                    break
+                except (OSError, ValueError):
+                    pass
 
     cands = list(screen.get("candidates") or [])
     if shuffle and len(cands) > 1:
@@ -493,6 +520,10 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffl
             if s_bits:
                 lines.append(f"- **Pre-open side facts:** {' | '.join(s_bits)}")
 
+        if include_micro and name in micro_syms:
+            if mtxt := _format_micro_facts(micro_syms[name]):
+                lines.append(f"- **Intraday microstructure (point-in-time):** {mtxt}")
+
         reps = by_name.get(name) or []
         if reps:
             covered += 1
@@ -518,6 +549,7 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, shuffl
         "covered": covered,
         "market_reports": len(market_reports),
         "include_side": include_side,
+        "include_micro": include_micro,
         "shuffle": shuffle,
         "single_report": single_report,
         "max_report_chars": max_report_chars,
@@ -743,7 +775,7 @@ def resolve_variant(variant: str = "v6", prompt_file: Path | None = None,
 
 
 def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
-               include_side: bool = False, shuffle: bool = False, compact: bool = False,
+               include_side: bool = False, include_micro: bool = False, shuffle: bool = False, compact: bool = False,
                single_report: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
                max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
                timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
@@ -757,7 +789,7 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
     screen = json.loads((j / "screens" / "live" / f"{session}-{slot}.json").read_text())
     dossier, dmeta = build_dossier(
         session, slot,
-        include_side=include_side, shuffle=shuffle,
+        include_side=include_side, include_micro=include_micro, shuffle=shuffle,
         max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -888,7 +920,7 @@ def select_passes(spec: str = "settled", limit: int | None = None, *, since: str
 def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None = None,
                    model: str = DEFAULT_MODEL, effort: str | None = None,
                    passes_spec: str = "settled", workers: int | None = None,
-                   include_side: bool | None = None, shuffle: bool = False,
+                   include_side: bool | None = None, include_micro: bool = False, shuffle: bool = False,
                    fast: bool = False, compact: bool = False, single_report: bool = False,
                    max_report_chars: int | None = None, hypothesis: str = "",
                    since: str | None = None, limit: int | None = None, force: bool = False,
@@ -926,6 +958,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "model": model,
         "effort": use_effort,
         "include_side": use_side,
+        "include_micro": include_micro,
         "shuffle": shuffle,
         "fast": fast,
         "compact": use_compact,
@@ -961,7 +994,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
             res = judge_pass(
                 p_info["session"], p_info["pass"],
                 rubric=rubric, model=model, effort=use_effort,
-                include_side=use_side, shuffle=shuffle,
+                include_side=use_side, include_micro=include_micro, shuffle=shuffle,
                 compact=use_compact, single_report=use_single,
                 max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
                 runner=runner,
@@ -1007,7 +1040,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
 
 def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effort: str | None = None,
               passes_spec: str = "settled", workers: int | None = None,
-              include_side: bool | None = None, shuffle: bool = False,
+              include_side: bool | None = None, include_micro: bool = False, shuffle: bool = False,
               fast: bool = True, compact: bool = True, single_report: bool = True,
               max_report_chars: int | None = None, since: str | None = None,
               limit: int | None = None, force: bool = False,
@@ -1043,7 +1076,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
         pass_dir.mkdir(parents=True, exist_ok=True)
         meta = {
             "name": name, "variant": vlabel, "model": model, "effort": use_effort,
-            "include_side": use_side, "shuffle": shuffle, "fast": fast,
+            "include_side": use_side, "include_micro": include_micro, "shuffle": shuffle, "fast": fast,
             "compact": use_compact, "single_report": use_single, "max_report_chars": use_rep_chars,
             "passes_spec": passes_spec, "prompt_sha": hashlib.sha256(rubric.encode()).hexdigest()[:12],
             "rubric": rubric, "created_at": datetime.now(NY).isoformat(timespec="seconds"),
@@ -1067,7 +1100,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
         res = judge_pass(
             p_info["session"], p_info["pass"],
             rubric=arm["rubric"], model=model, effort=use_effort,
-            include_side=arm["include_side"], shuffle=shuffle,
+            include_side=arm["include_side"], include_micro=include_micro, shuffle=shuffle,
             compact=use_compact, single_report=use_single,
             max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
             runner=runner,
