@@ -1,0 +1,2665 @@
+{
+ "as_of": "2026-12-03",
+ "built_at": "2026-12-03T13:02:01-05:00",
+ "bars_settled": false,
+ "next_session": "2026-12-04",
+ "screened": 1436,
+ "hits_by_setup": {
+  "edgar_8k_catalyst": 4,
+  "edgar_6k": 21,
+  "edgar_insider_buy": 2,
+  "edgar_8k": 2,
+  "edgar_13d": 1,
+  "earnings_report": 22,
+  "earnings_gap_faded": 4,
+  "earnings_gap_held": 5,
+  "basket_breakdown": 14,
+  "basket_breakout": 8,
+  "peer_readthrough": 59,
+  "live_move": 8,
+  "reclaim_200": 2,
+  "breakout": 8,
+  "turn": 1,
+  "breakdown": 10,
+  "stretched": 17,
+  "basket_stretched": 5,
+  "factor_stretched": 1
+ },
+ "hits_by_route": {
+  "edgar_filing": 30,
+  "earnings": 31,
+  "macro_etf_shock": 27,
+  "peer_readthrough": 59,
+  "volume_shock": 24,
+  "chart_control": 23
+ },
+ "dropped_by_cap": {
+  "edgar_filing": 2,
+  "peer_readthrough": 45,
+  "volume_shock": 19,
+  "macro_etf_shock": 10,
+  "chart_control": 21
+ },
+ "spy_ret_1d": 0.00108,
+ "shuffled": true,
+ "candidates": [
+  {
+   "name": "Chip equipment",
+   "basket_id": "semicap",
+   "kind": "basket",
+   "members": [
+    "AMAT",
+    "LRCX",
+    "KLAC",
+    "ASML",
+    "TER",
+    "ONTO",
+    "MKSI",
+    "ENTG",
+    "AEIS",
+    "FORM"
+   ],
+   "hedge": "SMH",
+   "setup": "basket_breakout",
+   "direction": "long",
+   "strength": 1.6,
+   "why": "Chip equipment against SMH: +3.1% today (+1.6 sd), 5-day +6.5%, 20-day +13.1%, z +1.1, the 10 sessions before today 0.67x as volatile as the 50 before; a 20-day high",
+   "chart": "3 of 10 members above their 50-day; best ENTG +9.7%, worst ASML +4.5%; spread +1.6 sd today, z +1.1",
+   "numbers": {
+    "today": 0.03112,
+    "sd_20d": 0.01945,
+    "today_sd": 1.59982,
+    "tightness": 0.67405,
+    "ret_5d": 0.06451,
+    "ret_20d": 0.13103,
+    "z_50d": 1.06458,
+    "z_50d_prev": 0.39643,
+    "new_20d_high": true,
+    "new_20d_low": false
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.467,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 23,
+   "display_rank": 1
+  },
+  {
+   "name": "DG",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "strength": 0.5,
+   "why": "reported 2026-12-03 before open, reacted today: gap -5.0% (-1.5 ATR), day -0.6%, -0.2% against XLP, volume 4.5x; reported without a large gap",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/29534/000110465926134075/tm2630604d1_8k.htm"
+   ],
+   "hedge": "XLP",
+   "hedge_fit": {
+    "corr_60d": 0.8,
+    "beta_60d": 1.67,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Discount stores"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); -0.6 ATR from the 20-day, RSI 47; volume 4.5x; daily ranges of the 10 sessions before today 0.97x the 50 before; resistance 144.61 (20-day high, +9.1%); support 130.90 (50-day, -1.2%); ATR 4.66 (3.5%); hedge XLP: correlation +0.80, beta 1.67",
+   "numbers": {
+    "close": 132.52,
+    "ret_1d": -0.006,
+    "ret_5d": -0.04847,
+    "ret_20d": -0.06439,
+    "atr": 4.65546,
+    "atr_pct": 0.03513,
+    "atr_pct_60d": 0.0326,
+    "gap_sd_120d": 0.01165,
+    "rsi": 47.25286,
+    "dist20_atr": -0.62636,
+    "vol_ratio": 4.46908,
+    "sma50": 130.89736,
+    "sma200": 123.52536,
+    "hi52": 155.90932,
+    "lo52": 98.5749,
+    "usd_volume": 276956636.45935,
+    "tightness": 0.97045,
+    "trend": "up",
+    "sma50_change_20d": 0.03266,
+    "beta_spy": 0.4,
+    "ret_1d_beta_adj": -0.00643,
+    "price": 132.52,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.006,
+    "live_move_atr": -0.1784,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [],
+   "score": 2.633,
+   "door": "disclosure",
+   "route": "earnings",
+   "screen_tier": 2,
+   "fresh": false,
+   "screen_rank": 13,
+   "display_rank": 2
+  },
+  {
+   "name": "GDS",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "strength": 1.0,
+   "why": "filed Form 6-K on 2026-12-03; +3.6% today (+0.3 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1526125/000110465926133995/tm2631201d1_6k.htm"
+   ],
+   "filed": "2026-12-03",
+   "hedge": "QQQ",
+   "hedge_fit": {
+    "corr_60d": 0.69,
+    "beta_60d": 1.71,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -2.1 ATR from the 20-day, RSI 29; volume 0.6x; daily ranges of the 10 sessions before today 1.67x the 50 before; resistance 22.76 (50-day, +67.1%); support 12.02 (52-week low, -11.7%); ATR 1.57 (11.5%); hedge QQQ: correlation +0.69, beta 1.71",
+   "numbers": {
+    "close": 13.62,
+    "ret_1d": 0.03574,
+    "ret_5d": -0.01304,
+    "ret_20d": -0.4172,
+    "atr": 1.56552,
+    "atr_pct": 0.11494,
+    "atr_pct_60d": 0.12155,
+    "gap_sd_120d": 0.02758,
+    "rsi": 29.43628,
+    "dist20_atr": -2.08461,
+    "vol_ratio": 0.62761,
+    "sma50": 22.7645,
+    "sma200": 33.30403,
+    "hi52": 48.61,
+    "lo52": 12.02,
+    "usd_volume": 83386215.49149,
+    "tightness": 1.67413,
+    "trend": "down",
+    "sma50_change_20d": -0.209,
+    "beta_spy": 2.67,
+    "ret_1d_beta_adj": 0.03287,
+    "price": 13.62,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": 0.03574,
+    "live_move_atr": 0.29141,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [],
+   "score": 3.167,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "screen_rank": 3,
+   "display_rank": 3
+  },
+  {
+   "name": "M",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "strength": 3.49,
+   "why": "reported 2026-12-02 before open, reacted yesterday: gap -6.0% (-1.4 ATR), day -15.4%, -14.8% against XRT, volume 4.7x; reported without a large gap",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/794367/000162828026076604/n-20261202.htm"
+   ],
+   "hedge": "XRT",
+   "hedge_fit": {
+    "corr_60d": 0.71,
+    "beta_60d": 1.59,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Home improvement and specialty retail"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day above the 200-day and rising (trend up); -2.9 ATR from the 20-day, RSI 35; volume 1.6x; daily ranges of the 10 sessions before today 1.40x the 50 before; resistance 20.93 (20-day low, +2.7%); support 16.42 (52-week low, -19.4%); ATR 1.21 (5.9%); hedge XRT: correlation +0.71, beta 1.59",
+   "numbers": {
+    "close": 20.37,
+    "ret_1d": -0.02861,
+    "ret_5d": -0.15547,
+    "ret_20d": -0.20739,
+    "atr": 1.20664,
+    "atr_pct": 0.05924,
+    "atr_pct_60d": 0.04824,
+    "gap_sd_120d": 0.01318,
+    "rsi": 34.5415,
+    "dist20_atr": -2.88983,
+    "vol_ratio": 1.63507,
+    "sma50": 23.5824,
+    "sma200": 21.76719,
+    "hi52": 26.3639,
+    "lo52": 16.42285,
+    "usd_volume": 149275788.84239,
+    "tightness": 1.39711,
+    "trend": "up",
+    "sma50_change_20d": 0.03205,
+    "beta_spy": 0.9,
+    "ret_1d_beta_adj": -0.02958,
+    "price": 20.37,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.02861,
+    "live_move_atr": -0.48006,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [
+    "breakdown (short)"
+   ],
+   "score": 3.131,
+   "door": "disclosure",
+   "route": "earnings",
+   "screen_tier": 2,
+   "fresh": false,
+   "screen_rank": 12,
+   "display_rank": 4
+  },
+  {
+   "name": "DHT",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "strength": 1.09,
+   "why": "peer STNG (Oil tankers basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-02; -3.7% today (-1.1 ATR); DHT has moved only -2.3% (-0.6 ATR) so far",
+   "adjust": {},
+   "hedge": "XLE",
+   "hedge_fit": {
+    "corr_60d": 0.59,
+    "beta_60d": 1.09,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Oil tankers"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); +1.6 ATR from the 20-day, RSI 57; volume 1.9x; daily ranges of the 10 sessions before today 0.85x the 50 before; resistance 22.85 (20-day high, +3.7%); support 21.61 (50-day, -1.9%); ATR 0.89 (4.0%); hedge XLE: correlation +0.59, beta 1.09",
+   "numbers": {
+    "close": 22.03,
+    "ret_1d": -0.02263,
+    "ret_5d": 0.01521,
+    "ret_20d": 0.07106,
+    "atr": 0.88685,
+    "atr_pct": 0.04026,
+    "atr_pct_60d": 0.03715,
+    "gap_sd_120d": 0.01522,
+    "rsi": 56.63503,
+    "dist20_atr": 1.55135,
+    "vol_ratio": 1.88974,
+    "sma50": 21.60792,
+    "sma200": 17.49576,
+    "hi52": 25.10187,
+    "lo52": 9.58219,
+    "usd_volume": 91877976.28212,
+    "tightness": 0.85146,
+    "trend": "up",
+    "sma50_change_20d": 0.01855,
+    "beta_spy": 0.37,
+    "ret_1d_beta_adj": -0.02302,
+    "price": 22.03,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.02263,
+    "live_move_atr": -0.56881,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-02-03",
+    "when": "after_close",
+    "sessions_away": 42
+   },
+   "also": [],
+   "peer_of": "STNG",
+   "peer_basket": "Oil tankers",
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1483934/000162828026076750/stng6k-12022026.htm"
+   ],
+   "score": 2.532,
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 18,
+   "display_rank": 5
+  },
+  {
+   "name": "TCOM",
+   "kind": "stock",
+   "setup": "earnings_gap_faded",
+   "direction": "long",
+   "strength": 1.82,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap -4.6% (-1.8 ATR), day +0.7%, -0.0% against IHI, volume 1.3x; trading in the top third, against the gap",
+   "adjust": {},
+   "hedge": "IHI",
+   "hedge_fit": {
+    "corr_60d": 0.43,
+    "beta_60d": 0.46,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and rising (trend mixed); -2.1 ATR from the 20-day, RSI 39; volume 1.2x; daily ranges of the 10 sessions before today 1.30x the 50 before; resistance 40.60 (50-day, +2.1%); support 39.40 (20-day low, -1.0%); ATR 1.24 (3.1%); hedge IHI: correlation +0.43, beta 0.46",
+   "numbers": {
+    "close": 39.78,
+    "ret_1d": -0.04398,
+    "ret_5d": -0.02691,
+    "ret_20d": -0.06817,
+    "atr": 1.24236,
+    "atr_pct": 0.03123,
+    "atr_pct_60d": 0.02872,
+    "gap_sd_120d": 0.01989,
+    "rsi": 39.49514,
+    "dist20_atr": -2.09842,
+    "vol_ratio": 1.2098,
+    "sma50": 40.5972,
+    "sma200": 45.8684,
+    "hi52": 78.99,
+    "lo52": 37.58,
+    "usd_volume": 129436834.2865,
+    "tightness": 1.30133,
+    "trend": "mixed",
+    "sma50_change_20d": 0.00932,
+    "beta_spy": 0.06,
+    "ret_1d_beta_adj": -0.04404,
+    "price": 39.78,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.04398,
+    "live_move_atr": -1.54953,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [],
+   "score": 2.903,
+   "door": "disclosure",
+   "route": "earnings",
+   "screen_tier": 2,
+   "fresh": true,
+   "screen_rank": 8,
+   "display_rank": 6
+  },
+  {
+   "name": "Waste and environmental services",
+   "basket_id": "environmental_services",
+   "kind": "basket",
+   "members": [
+    "WM",
+    "RSG",
+    "ROL",
+    "VLTO",
+    "WCN",
+    "CTAS",
+    "FCN",
+    "BCO"
+   ],
+   "hedge": "XLI",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "strength": 1.22,
+   "why": "Waste and environmental services against XLI: -2.6% today (-1.2 sd), 5-day -8.2%, 20-day -2.2%, z +0.4, the 10 sessions before today 1.11x as volatile as the 50 before; a 20-day low",
+   "chart": "8 of 8 members above their 50-day; best FCN -0.4%, worst CTAS -2.8%; spread -1.2 sd today, z +0.4",
+   "numbers": {
+    "today": -0.0256,
+    "sd_20d": 0.02105,
+    "today_sd": -1.21648,
+    "tightness": 1.1056,
+    "ret_5d": -0.08218,
+    "ret_20d": -0.02176,
+    "z_50d": 0.44386,
+    "z_50d_prev": 0.76665,
+    "new_20d_high": false,
+    "new_20d_low": true
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.403,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 25,
+   "display_rank": 7
+  },
+  {
+   "name": "IBM",
+   "kind": "stock",
+   "setup": "live_move",
+   "direction": "long",
+   "strength": 2.64,
+   "why": "+7.3% today (+2.6 ATR) at 12:05 PM CT on 3.2x volume, projected to a full day",
+   "adjust": {},
+   "hedge": "RSP",
+   "hedge_fit": {
+    "corr_60d": 0.57,
+    "beta_60d": 1.29,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "IT services"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50 and 200-day; 50-day below the 200-day and rising (trend mixed); +3.6 ATR from the 20-day, RSI 71; volume 3.2x; daily ranges of the 10 sessions before today 1.06x the 50 before; resistance 327.83 (52-week high, +21.0%); support 256.81 (20-day high, -5.2%); ATR 8.00 (3.0%); hedge RSP: correlation +0.57, beta 1.29",
+   "numbers": {
+    "close": 270.98999,
+    "ret_1d": 0.07255,
+    "ret_5d": 0.11303,
+    "ret_20d": 0.07291,
+    "atr": 8.00475,
+    "atr_pct": 0.02954,
+    "atr_pct_60d": 0.02941,
+    "gap_sd_120d": 0.0246,
+    "rsi": 71.23882,
+    "dist20_atr": 3.59817,
+    "vol_ratio": 3.19164,
+    "sma50": 237.8163,
+    "sma200": 240.79723,
+    "hi52": 327.82536,
+    "lo52": 196.41321,
+    "usd_volume": 1005893371.9223,
+    "tightness": 1.06406,
+    "trend": "mixed",
+    "sma50_change_20d": 0.01344,
+    "beta_spy": 0.65,
+    "ret_1d_beta_adj": 0.07185,
+    "price": 270.98999,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": 0.07255,
+    "live_move_atr": 2.64102,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-01-27",
+    "when": "after_close",
+    "sessions_away": 37
+   },
+   "also": [
+    "breakout (long)",
+    "stretched (short)"
+   ],
+   "score": 2.84,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 24,
+   "display_rank": 8
+  },
+  {
+   "name": "Alternative asset managers",
+   "basket_id": "alt_managers",
+   "kind": "basket",
+   "members": [
+    "BX",
+    "KKR",
+    "APO",
+    "ARES",
+    "OWL",
+    "BAM",
+    "HLNE",
+    "BN",
+    "APAM",
+    "FHI"
+   ],
+   "hedge": "XLF",
+   "setup": "basket_breakout",
+   "direction": "long",
+   "strength": 1.32,
+   "why": "Alternative asset managers against XLF: +1.7% today (+1.3 sd), 5-day +4.1%, 20-day +1.7%, z +1.8, the 10 sessions before today 0.83x as volatile as the 50 before; a 20-day high",
+   "chart": "10 of 10 members above their 50-day; best OWL +3.0%, worst KKR -0.8%; spread +1.3 sd today, z +1.8",
+   "numbers": {
+    "today": 0.01657,
+    "sd_20d": 0.01253,
+    "today_sd": 1.32231,
+    "tightness": 0.83062,
+    "ret_5d": 0.04103,
+    "ret_20d": 0.017,
+    "z_50d": 1.83702,
+    "z_50d_prev": 1.35605,
+    "new_20d_high": true,
+    "new_20d_low": false
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.42,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 19,
+   "display_rank": 9
+  },
+  {
+   "name": "Processor chips",
+   "basket_id": "processors",
+   "kind": "basket",
+   "members": [
+    "AMD",
+    "INTC",
+    "QCOM",
+    "AVGO",
+    "TSM",
+    "RMBS",
+    "ARM",
+    "LSCC",
+    "ASX",
+    "SMTC"
+   ],
+   "hedge": "SPY",
+   "setup": "basket_breakout",
+   "direction": "long",
+   "strength": 1.07,
+   "why": "Processor chips against SPY: +5.4% today (+1.1 sd), 5-day +14.5%, 20-day +9.3%, z -0.2, the 10 sessions before today 1.48x as volatile as the 50 before; a 20-day high",
+   "chart": "2 of 10 members above their 50-day; best LSCC +19.0%, worst QCOM +0.0%; spread +1.1 sd today, z -0.2",
+   "numbers": {
+    "today": 0.05351,
+    "sd_20d": 0.05015,
+    "today_sd": 1.06703,
+    "tightness": 1.47593,
+    "ret_5d": 0.14493,
+    "ret_20d": 0.09282,
+    "z_50d": -0.21042,
+    "z_50d_prev": -0.6799,
+    "new_20d_high": true,
+    "new_20d_low": false
+   },
+   "members_reporting_within_5": [
+    "AVGO"
+   ],
+   "also": [],
+   "members_flagged": [
+    "LSCC: live_move"
+   ],
+   "score": 2.378,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 20,
+   "display_rank": 10
+  },
+  {
+   "name": "Internet infrastructure",
+   "basket_id": "internet_infrastructure",
+   "kind": "basket",
+   "members": [
+    "VRSN",
+    "GDDY",
+    "GEN",
+    "TWLO"
+   ],
+   "hedge": "XLK",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "strength": 1.26,
+   "why": "Internet infrastructure against XLK: -3.9% today (-1.3 sd), 5-day -5.6%, 20-day -2.2%, z +0.6, the 10 sessions before today 1.17x as volatile as the 50 before; a 20-day low",
+   "chart": "2 of 4 members above their 50-day; best TWLO +0.2%, worst GDDY -4.5%; spread -1.3 sd today, z +0.6",
+   "numbers": {
+    "today": -0.03893,
+    "sd_20d": 0.03091,
+    "today_sd": -1.25916,
+    "tightness": 1.16688,
+    "ret_5d": -0.05593,
+    "ret_20d": -0.02196,
+    "z_50d": 0.60879,
+    "z_50d_prev": 1.1312,
+    "new_20d_high": false,
+    "new_20d_low": true
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.41,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 22,
+   "display_rank": 11
+  },
+  {
+   "name": "ASAN",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "strength": 1.13,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap +7.2% (+1.2 ATR), day -6.0%, -6.6% against IGV, volume 2.8x; reported without a large gap",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1477720/000162828026076465/asan-20261201.htm"
+   ],
+   "hedge": "IGV",
+   "hedge_fit": {
+    "corr_60d": 0.52,
+    "beta_60d": 1.0,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Seat-based software"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50-day, above the 200-day; 50-day above the 200-day and rising (trend up); -1.2 ATR from the 20-day, RSI 38; volume 2.1x; daily ranges of the 10 sessions before today 1.23x the 50 before; resistance 9.96 (50-day, +13.0%); support 8.76 (20-day low, -0.6%); ATR 0.67 (7.6%); hedge IGV: correlation +0.52, beta 1.00",
+   "numbers": {
+    "close": 8.815,
+    "ret_1d": -0.02597,
+    "ret_5d": -0.09404,
+    "ret_20d": -0.2427,
+    "atr": 0.667,
+    "atr_pct": 0.07567,
+    "atr_pct_60d": 0.06768,
+    "gap_sd_120d": 0.02471,
+    "rsi": 38.2684,
+    "dist20_atr": -1.17953,
+    "vol_ratio": 2.05586,
+    "sma50": 9.9609,
+    "sma200": 8.13662,
+    "hi52": 15.28,
+    "lo52": 5.38,
+    "usd_volume": 42644663.31749,
+    "tightness": 1.23174,
+    "trend": "up",
+    "sma50_change_20d": 0.0052,
+    "beta_spy": 0.67,
+    "ret_1d_beta_adj": -0.02669,
+    "price": 8.815,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.02597,
+    "live_move_atr": -0.34724,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [],
+   "score": 2.738,
+   "door": "disclosure",
+   "route": "earnings",
+   "screen_tier": 2,
+   "fresh": false,
+   "screen_rank": 10,
+   "display_rank": 12
+  },
+  {
+   "name": "NCNO",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "strength": 0.5,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap +1.5% (+0.3 ATR), day +1.7%, +1.3% against KIE, volume 2.6x; reported without a large gap",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1902733/000190273326000126/ncno-20261201.htm"
+   ],
+   "hedge": "KIE",
+   "hedge_fit": {
+    "corr_60d": 0.64,
+    "beta_60d": 1.74,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Mid and small-cap software"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50-day, above the 200-day; 50-day above the 200-day and falling (trend mixed); -2.2 ATR from the 20-day, RSI 36; volume 1.5x; daily ranges of the 10 sessions before today 1.24x the 50 before; resistance 19.79 (20-day low, +1.6%); support 18.44 (200-day, -5.3%); ATR 0.98 (5.0%); hedge KIE: correlation +0.64, beta 1.74",
+   "numbers": {
+    "close": 19.47,
+    "ret_1d": -0.05163,
+    "ret_5d": -0.09819,
+    "ret_20d": -0.16937,
+    "atr": 0.9811,
+    "atr_pct": 0.05039,
+    "atr_pct_60d": 0.04659,
+    "gap_sd_120d": 0.01573,
+    "rsi": 35.87635,
+    "dist20_atr": -2.21485,
+    "vol_ratio": 1.53043,
+    "sma50": 21.1244,
+    "sma200": 18.4355,
+    "hi52": 27.5,
+    "lo52": 13.8,
+    "usd_volume": 33044013.68303,
+    "tightness": 1.23655,
+    "trend": "mixed",
+    "sma50_change_20d": -0.00349,
+    "beta_spy": 0.29,
+    "ret_1d_beta_adj": -0.05194,
+    "price": 19.47,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.05163,
+    "live_move_atr": -1.13411,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [
+    "breakdown (short)"
+   ],
+   "score": 2.633,
+   "door": "disclosure",
+   "route": "earnings",
+   "screen_tier": 2,
+   "fresh": false,
+   "screen_rank": 11,
+   "display_rank": 13
+  },
+  {
+   "name": "RDY",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "strength": 1.04,
+   "why": "filed Form 6-K on 2026-12-03; +2.0% today (+1.1 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1135951/000157587226000823/rdy0966_6k.htm",
+    "https://www.sec.gov/Archives/edgar/data/1135951/000157587226000821/rdy0965_6k.htm"
+   ],
+   "filed": "2026-12-03",
+   "hedge": "IBB",
+   "hedge_fit": {
+    "corr_60d": 0.44,
+    "beta_60d": 0.37,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); +1.0 ATR from the 20-day, RSI 66; volume 2.4x; daily ranges of the 10 sessions before today 0.86x the 50 before; resistance 15.51 (20-day high, +1.8%); support 14.35 (20-day low, -5.8%); ATR 0.30 (2.0%); hedge IBB: correlation +0.44, beta 0.37",
+   "numbers": {
+    "close": 15.24,
+    "ret_1d": 0.02008,
+    "ret_5d": -0.00717,
+    "ret_20d": 0.03182,
+    "atr": 0.30116,
+    "atr_pct": 0.01976,
+    "atr_pct_60d": 0.01894,
+    "gap_sd_120d": 0.01119,
+    "rsi": 65.75369,
+    "dist20_atr": 1.03599,
+    "vol_ratio": 2.43475,
+    "sma50": 13.8152,
+    "sma200": 13.29052,
+    "hi52": 15.55978,
+    "lo52": 11.28009,
+    "usd_volume": 32197281.57825,
+    "tightness": 0.86426,
+    "trend": "up",
+    "sma50_change_20d": 0.09042,
+    "beta_spy": 0.37,
+    "ret_1d_beta_adj": 0.01968,
+    "price": 15.24,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": 0.02008,
+    "live_move_atr": 1.05942,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-01-21",
+    "when": "before_open",
+    "sessions_away": 32
+   },
+   "also": [
+    "edgar_6k (long)"
+   ],
+   "score": 3.173,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": false,
+   "screen_rank": 6,
+   "display_rank": 14
+  },
+  {
+   "name": "Design and analytics software",
+   "basket_id": "design_software",
+   "kind": "basket",
+   "members": [
+    "CDNS",
+    "SNPS",
+    "INTU",
+    "PLTR",
+    "FICO",
+    "PTC",
+    "TRMB",
+    "TYL",
+    "BSY",
+    "GWRE"
+   ],
+   "hedge": "XLK",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "strength": 1.39,
+   "why": "Design and analytics software against XLK: -3.4% today (-1.4 sd), 5-day -5.9%, 20-day -1.7%, z +0.4, the 10 sessions before today 1.02x as volatile as the 50 before; a 20-day low",
+   "chart": "4 of 10 members above their 50-day; best SNPS +0.7%, worst FICO -4.5%; spread -1.4 sd today, z +0.4",
+   "numbers": {
+    "today": -0.03386,
+    "sd_20d": 0.02433,
+    "today_sd": -1.3917,
+    "tightness": 1.02234,
+    "ret_5d": -0.05912,
+    "ret_20d": -0.01665,
+    "z_50d": 0.41422,
+    "z_50d_prev": 0.83741,
+    "new_20d_high": false,
+    "new_20d_low": true
+   },
+   "members_reporting_within_5": [
+    "SNPS",
+    "GWRE"
+   ],
+   "also": [],
+   "members_flagged": [],
+   "score": 2.432,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 14,
+   "display_rank": 15
+  },
+  {
+   "name": "TU",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "strength": 1.05,
+   "why": "filed Form 6-K on 2026-12-03; -3.6% today (-1.1 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/868675/000110465926133940/tm2631153d1_6k.htm"
+   ],
+   "filed": "2026-12-03",
+   "hedge": "SPY",
+   "hedge_fit": {
+    "corr_60d": -0.48,
+    "beta_60d": -1.2,
+    "chosen": "no fund moves with it (best KIE +0.28); SPY by default",
+    "weak": true
+   },
+   "baskets": [
+    "Telecom and cable"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50-day, below the 200-day; 50-day below the 200-day and rising (trend mixed); +0.6 ATR from the 20-day, RSI 54; volume 1.2x; daily ranges of the 10 sessions before today 1.53x the 50 before; resistance 10.60 (200-day, +5.6%); support 8.96 (50-day, -10.7%); ATR 0.36 (3.6%); hedge SPY: correlation -0.48, beta -1.20; it barely moves with the hedge, so this is close to an outright position",
+   "numbers": {
+    "close": 10.035,
+    "ret_1d": -0.03602,
+    "ret_5d": -0.07083,
+    "ret_20d": 0.08839,
+    "atr": 0.36175,
+    "atr_pct": 0.03605,
+    "atr_pct_60d": 0.02843,
+    "gap_sd_120d": 0.01687,
+    "rsi": 54.24998,
+    "dist20_atr": 0.58258,
+    "vol_ratio": 1.151,
+    "sma50": 8.9631,
+    "sma200": 10.60131,
+    "hi52": 13.55366,
+    "lo52": 7.64,
+    "usd_volume": 100267067.72656,
+    "tightness": 1.52738,
+    "trend": "mixed",
+    "sma50_change_20d": 0.02891,
+    "beta_spy": 0.0,
+    "ret_1d_beta_adj": -0.03602,
+    "price": 10.035,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.03602,
+    "live_move_atr": -1.05076,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-02-12",
+    "when": "before_open",
+    "sessions_away": 48
+   },
+   "also": [],
+   "score": 3.175,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "screen_rank": 2,
+   "display_rank": 16
+  },
+  {
+   "name": "RSI",
+   "kind": "stock",
+   "setup": "live_move",
+   "direction": "long",
+   "strength": 2.97,
+   "why": "+19.1% today (+3.0 ATR) at 12:05 PM CT on 3.6x volume, projected to a full day",
+   "adjust": {},
+   "hedge": "CIBR",
+   "hedge_fit": {
+    "corr_60d": 0.43,
+    "beta_60d": 0.7,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); +1.5 ATR from the 20-day, RSI 51; volume 3.6x; daily ranges of the 10 sessions before today 0.82x the 50 before; resistance 15.26 (50-day, +17.0%); support 12.90 (20-day high, -1.1%); ATR 0.84 (6.4%); hedge CIBR: correlation +0.43, beta 0.70",
+   "numbers": {
+    "close": 13.04,
+    "ret_1d": 0.19087,
+    "ret_5d": 0.1222,
+    "ret_20d": 0.05587,
+    "atr": 0.83895,
+    "atr_pct": 0.06434,
+    "atr_pct_60d": 0.07781,
+    "gap_sd_120d": 0.01484,
+    "rsi": 50.93766,
+    "dist20_atr": 1.50783,
+    "vol_ratio": 3.63859,
+    "sma50": 15.2598,
+    "sma200": 23.16695,
+    "hi52": 34.53,
+    "lo52": 10.875,
+    "usd_volume": 32193576.18256,
+    "tightness": 0.81648,
+    "trend": "down",
+    "sma50_change_20d": -0.26226,
+    "beta_spy": 0.64,
+    "ret_1d_beta_adj": 0.19018,
+    "price": 13.04,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": 0.19087,
+    "live_move_atr": 2.97416,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-02-17",
+    "when": "after_close",
+    "sessions_away": 51
+   },
+   "also": [
+    "breakout (long)"
+   ],
+   "score": 2.896,
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 21,
+   "display_rank": 17
+  },
+  {
+   "name": "VIST",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "strength": 1.0,
+   "why": "filed Form 6-K on 2026-12-03; -2.5% today (-0.5 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1762506/000119312526485907/d199967d6k.htm",
+    "https://www.sec.gov/Archives/edgar/data/1762506/000119312526482854/d213391d6k.htm"
+   ],
+   "filed": "2026-12-03",
+   "hedge": "XLE",
+   "hedge_fit": {
+    "corr_60d": 0.67,
+    "beta_60d": 1.17,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -0.6 ATR from the 20-day, RSI 36; volume 1.3x; daily ranges of the 10 sessions before today 1.23x the 50 before; resistance 62.53 (50-day, +20.5%); support 48.24 (20-day low, -7.1%); ATR 2.56 (4.9%); hedge XLE: correlation +0.67, beta 1.17",
+   "numbers": {
+    "close": 51.91,
+    "ret_1d": -0.02498,
+    "ret_5d": 0.03489,
+    "ret_20d": -0.16301,
+    "atr": 2.5604,
+    "atr_pct": 0.04932,
+    "atr_pct_60d": 0.05293,
+    "gap_sd_120d": 0.01775,
+    "rsi": 35.68643,
+    "dist20_atr": -0.56065,
+    "vol_ratio": 1.33468,
+    "sma50": 62.5262,
+    "sma200": 67.09925,
+    "hi52": 81.44,
+    "lo52": 43.71,
+    "usd_volume": 80697935.20393,
+    "tightness": 1.22959,
+    "trend": "down",
+    "sma50_change_20d": -0.11451,
+    "beta_spy": 0.48,
+    "ret_1d_beta_adj": -0.0255,
+    "price": 51.91,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.02498,
+    "live_move_atr": -0.51221,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [
+    "edgar_6k (short)"
+   ],
+   "score": 3.167,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": false,
+   "screen_rank": 7,
+   "display_rank": 18
+  },
+  {
+   "name": "Quantum computing",
+   "basket_id": "quantum",
+   "kind": "basket",
+   "members": [
+    "IONQ",
+    "RGTI",
+    "QBTS",
+    "QUBT",
+    "INFQ",
+    "QNT"
+   ],
+   "hedge": "QQQ",
+   "setup": "basket_breakout",
+   "direction": "long",
+   "strength": 2.4,
+   "why": "Quantum computing against QQQ: +14.9% today (+2.4 sd), 5-day +43.5%, 20-day +22.5%, z +0.9, the 10 sessions before today 1.05x as volatile as the 50 before; a 20-day high",
+   "chart": "4 of 6 members above their 50-day; best QNT +24.6%, worst QUBT +11.4%; spread +2.4 sd today, z +0.9",
+   "numbers": {
+    "today": 0.14882,
+    "sd_20d": 0.06197,
+    "today_sd": 2.40125,
+    "tightness": 1.05007,
+    "ret_5d": 0.43461,
+    "ret_20d": 0.22476,
+    "z_50d": 0.90339,
+    "z_50d_prev": -0.0757,
+    "new_20d_high": true,
+    "new_20d_low": false
+   },
+   "members_reporting_within_5": [],
+   "also": [],
+   "members_flagged": [
+    "INFQ: breakout",
+    "QNT: live_move"
+   ],
+   "score": 2.6,
+   "door": "market_move",
+   "route": "macro_etf_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 15,
+   "display_rank": 19
+  },
+  {
+   "name": "AXTI",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "long",
+   "strength": 1.0,
+   "why": "peer TSEM (Specialty and power semiconductors (2) basket) triggered edgar_6k (long): filed Form 6-K on 2026-12-01; +2.6% today (+0.3 ATR); AXTI has moved only +8.9% (+0.7 ATR) so far",
+   "adjust": {},
+   "hedge": "SMH",
+   "hedge_fit": {
+    "corr_60d": 0.88,
+    "beta_60d": 2.0,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Specialty and power semiconductors (2)"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); +0.7 ATR from the 20-day, RSI 49; volume 0.8x; daily ranges of the 10 sessions before today 1.36x the 50 before; resistance 51.88 (20-day high, +23.8%); support 27.61 (20-day low, -34.1%); ATR 5.70 (13.6%); hedge SMH: correlation +0.88, beta 2.00",
+   "numbers": {
+    "close": 41.89,
+    "ret_1d": 0.08862,
+    "ret_5d": 0.30988,
+    "ret_20d": -0.11885,
+    "atr": 5.69653,
+    "atr_pct": 0.13599,
+    "atr_pct_60d": 0.17448,
+    "gap_sd_120d": 0.0663,
+    "rsi": 48.91588,
+    "dist20_atr": 0.66198,
+    "vol_ratio": 0.77407,
+    "sma50": 54.4212,
+    "sma200": 66.96135,
+    "hi52": 143.16,
+    "lo52": 10.6,
+    "usd_volume": 419734643.58673,
+    "tightness": 1.36251,
+    "trend": "down",
+    "sma50_change_20d": -0.1644,
+    "beta_spy": 3.0,
+    "ret_1d_beta_adj": 0.08539,
+    "price": 41.89,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": 0.08862,
+    "live_move_atr": 0.58821,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-02-18",
+    "when": "after_close",
+    "sessions_away": 52
+   },
+   "also": [],
+   "peer_of": "TSEM",
+   "peer_basket": "Specialty and power semiconductors (2)",
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/928876/000117891326005440/zk2636521.htm"
+   ],
+   "score": 2.517,
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 17,
+   "display_rank": 20
+  },
+  {
+   "name": "STNG",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "strength": 1.09,
+   "why": "filed Form 6-K on 2026-12-02; -3.7% today (-1.1 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1483934/000162828026076750/stng6k-12022026.htm"
+   ],
+   "filed": "2026-12-02",
+   "hedge": "XLE",
+   "hedge_fit": {
+    "corr_60d": 0.54,
+    "beta_60d": 0.82,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Oil tankers"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day above the 200-day and falling (trend mixed); -1.0 ATR from the 20-day, RSI 38; volume 0.9x; daily ranges of the 10 sessions before today 0.76x the 50 before; resistance 77.92 (200-day, +1.0%); support 76.38 (20-day low, -1.0%); ATR 2.81 (3.6%); hedge XLE: correlation +0.54, beta 0.82",
+   "numbers": {
+    "close": 77.13,
+    "ret_1d": -0.0372,
+    "ret_5d": -0.03176,
+    "ret_20d": -0.0849,
+    "atr": 2.81261,
+    "atr_pct": 0.03647,
+    "atr_pct_60d": 0.03741,
+    "gap_sd_120d": 0.01303,
+    "rsi": 38.45131,
+    "dist20_atr": -1.0398,
+    "vol_ratio": 0.87635,
+    "sma50": 82.81552,
+    "sma200": 77.92051,
+    "hi52": 94.7407,
+    "lo52": 47.65061,
+    "usd_volume": 48872226.42649,
+    "tightness": 0.75991,
+    "trend": "mixed",
+    "sma50_change_20d": -0.00781,
+    "beta_spy": 0.39,
+    "ret_1d_beta_adj": -0.03762,
+    "price": 77.13,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.0372,
+    "live_move_atr": -1.07794,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-02-11",
+    "when": "before_open",
+    "sessions_away": 47
+   },
+   "also": [],
+   "score": 3.182,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "screen_rank": 5,
+   "display_rank": 21
+  },
+  {
+   "name": "SONY",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "strength": 1.04,
+   "why": "filed Form 6-K on 2026-12-03; -2.5% today (-1.0 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/313838/000110465926134157/tm2631085d1_6k.htm"
+   ],
+   "filed": "2026-12-03",
+   "hedge": "KIE",
+   "hedge_fit": {
+    "corr_60d": 0.48,
+    "beta_60d": 0.71,
+    "chosen": "the best match of 43 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Japanese large-cap ADRs"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); -1.2 ATR from the 20-day, RSI 47; volume 1.7x; daily ranges of the 10 sessions before today 1.17x the 50 before; resistance 28.65 (20-day high, +8.4%); support 25.63 (50-day, -3.0%); ATR 0.64 (2.4%); hedge KIE: correlation +0.48, beta 0.71",
+   "numbers": {
+    "close": 26.425,
+    "ret_1d": -0.02455,
+    "ret_5d": -0.07248,
+    "ret_20d": 0.0183,
+    "atr": 0.64389,
+    "atr_pct": 0.02437,
+    "atr_pct_60d": 0.02131,
+    "gap_sd_120d": 0.01608,
+    "rsi": 46.70784,
+    "dist20_atr": -1.20013,
+    "vol_ratio": 1.68416,
+    "sma50": 25.6281,
+    "sma200": 22.77948,
+    "hi52": 28.83,
+    "lo52": 19.32,
+    "usd_volume": 155041733.9942,
+    "tightness": 1.17078,
+    "trend": "up",
+    "sma50_change_20d": 0.05202,
+    "beta_spy": 0.0,
+    "ret_1d_beta_adj": -0.02455,
+    "price": 26.425,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.02455,
+    "live_move_atr": -1.04227,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-02-04",
+    "when": "before_open",
+    "sessions_away": 42
+   },
+   "also": [],
+   "score": 3.174,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "screen_rank": 4,
+   "display_rank": 22
+  },
+  {
+   "name": "BHVN",
+   "kind": "stock",
+   "setup": "edgar_8k_catalyst",
+   "direction": "short",
+   "strength": 1.0,
+   "why": "filed 8-K on 2026-12-03: new material agreement (8-K 1.01); -5.2% today (-0.8 ATR)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1935979/000193597926000099/bhvn-20261201.htm"
+   ],
+   "filed": "2026-12-03",
+   "hedge": "XBI",
+   "hedge_fit": {
+    "corr_60d": 0.55,
+    "beta_60d": 1.39,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Mid and small-cap biotech (4)"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50 and 200-day; 50-day above the 200-day and falling (trend mixed); +0.5 ATR from the 20-day, RSI 53; volume 0.9x; daily ranges of the 10 sessions before today 1.01x the 50 before; resistance 16.15 (20-day high, +9.9%); support 13.61 (50-day, -7.4%); ATR 0.99 (6.7%); hedge XBI: correlation +0.55, beta 1.39",
+   "numbers": {
+    "close": 14.69,
+    "ret_1d": -0.05165,
+    "ret_5d": 0.02369,
+    "ret_20d": -0.03609,
+    "atr": 0.98563,
+    "atr_pct": 0.0671,
+    "atr_pct_60d": 0.06699,
+    "gap_sd_120d": 0.04052,
+    "rsi": 53.23086,
+    "dist20_atr": 0.48497,
+    "vol_ratio": 0.92564,
+    "sma50": 13.6062,
+    "sma200": 12.4848,
+    "hi52": 18.24,
+    "lo52": 8.03,
+    "usd_volume": 27843371.64174,
+    "tightness": 1.00856,
+    "trend": "mixed",
+    "sma50_change_20d": -0.00724,
+    "beta_spy": 1.35,
+    "ret_1d_beta_adj": -0.0531,
+    "price": 14.69,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.05165,
+    "live_move_atr": -0.82843,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-03-01",
+    "when": "after_close",
+    "sessions_away": 59
+   },
+   "also": [],
+   "score": 3.117,
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": true,
+   "screen_rank": 1,
+   "display_rank": 23
+  },
+  {
+   "name": "BLBD",
+   "kind": "stock",
+   "setup": "earnings_gap_held",
+   "direction": "short",
+   "strength": 5.36,
+   "why": "reported 2026-12-02 after close, reacted today: gap -22.7% (-5.4 ATR), day -25.7%, -23.5% against KBE, volume 41.4x; trading in the bottom third and still below the middle of that day's range (44.07)",
+   "adjust": {},
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/1589526/000158952626000068/blbd-20261202.htm"
+   ],
+   "hedge": "KBE",
+   "hedge_fit": {
+    "corr_60d": 0.45,
+    "beta_60d": 1.59,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -4.0 ATR from the 20-day, RSI 25; volume 41.4x; daily ranges of the 10 sessions before today 1.37x the 50 before; resistance 46.14 (52-week low, +7.5%); ATR 3.33 (7.8%); hedge KBE: correlation +0.45, beta 1.59",
+   "numbers": {
+    "close": 42.93,
+    "ret_1d": -0.25688,
+    "ret_5d": -0.24165,
+    "ret_20d": -0.29611,
+    "atr": 3.33,
+    "atr_pct": 0.07757,
+    "atr_pct_60d": 0.06124,
+    "gap_sd_120d": 0.02467,
+    "rsi": 25.34782,
+    "dist20_atr": -4.00871,
+    "vol_ratio": 41.40103,
+    "sma50": 56.654,
+    "sma200": 63.58765,
+    "hi52": 83.39,
+    "lo52": 46.14,
+    "usd_volume": 24657147.29347,
+    "tightness": 1.36706,
+    "trend": "down",
+    "sma50_change_20d": -0.03251,
+    "beta_spy": 0.52,
+    "ret_1d_beta_adj": -0.25744,
+    "price": 42.93,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.25688,
+    "live_move_atr": -6.07526,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": null,
+   "also": [
+    "live_move (short)",
+    "breakdown (short)",
+    "stretched (long)"
+   ],
+   "score": 3.894,
+   "door": "disclosure",
+   "route": "earnings",
+   "screen_tier": 2,
+   "fresh": true,
+   "screen_rank": 9,
+   "display_rank": 24
+  },
+  {
+   "name": "CMCSA",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "strength": 1.05,
+   "why": "peer TU (Telecom and cable basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-03; -3.6% today (-1.1 ATR); CMCSA has moved only -2.1% (-0.8 ATR) so far",
+   "adjust": {},
+   "hedge": "KIE",
+   "hedge_fit": {
+    "corr_60d": 0.66,
+    "beta_60d": 1.13,
+    "chosen": "the best match of 42 funds",
+    "weak": false
+   },
+   "baskets": [
+    "Telecom and cable"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50-day, below the 200-day; 50-day below the 200-day and rising (trend mixed); -0.5 ATR from the 20-day, RSI 52; volume 1.3x; daily ranges of the 10 sessions before today 0.80x the 50 before; resistance 24.96 (200-day, +0.8%); support 24.00 (20-day low, -3.1%); ATR 0.65 (2.6%); hedge KIE: correlation +0.66, beta 1.13",
+   "numbers": {
+    "close": 24.7694,
+    "ret_1d": -0.02059,
+    "ret_5d": -0.03733,
+    "ret_20d": -0.00324,
+    "atr": 0.65349,
+    "atr_pct": 0.02638,
+    "atr_pct_60d": 0.02801,
+    "gap_sd_120d": 0.0186,
+    "rsi": 51.79834,
+    "dist20_atr": -0.53722,
+    "vol_ratio": 1.25647,
+    "sma50": 23.18611,
+    "sma200": 24.9613,
+    "hi52": 31.55518,
+    "lo52": 20.48,
+    "usd_volume": 661701787.71095,
+    "tightness": 0.80099,
+    "trend": "mixed",
+    "sma50_change_20d": 0.00754,
+    "beta_spy": 0.0,
+    "ret_1d_beta_adj": -0.02059,
+    "price": 24.7694,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": -0.02059,
+    "live_move_atr": -0.79585,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2027-01-28",
+    "when": "before_open",
+    "sessions_away": 37
+   },
+   "also": [],
+   "peer_of": "TU",
+   "peer_basket": "Telecom and cable",
+   "primary_links": [
+    "https://www.sec.gov/Archives/edgar/data/868675/000110465926133940/tm2631153d1_6k.htm"
+   ],
+   "score": 2.525,
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "screen_rank": 16,
+   "display_rank": 25
+  }
+ ],
+ "more": [
+  {
+   "name": "STM",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": false,
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-03; +5.7% today (+1.0 ATR)"
+  },
+  {
+   "name": "VOD",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "screen_tier": 1,
+   "fresh": false,
+   "direction": "short",
+   "score": 3.237,
+   "why": "filed Form 6-K on 2026-12-03; -3.2% today (-1.4 ATR)"
+  },
+  {
+   "name": "KBR",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.891,
+   "why": "peer BAH (Business data services basket) triggered live_move (long): +10.4% today (+3.2 ATR) at 12:05 PM CT on 3.0x volume, projected to a full day; KBR has moved only +3.0% (+0.8 ATR) so far"
+  },
+  {
+   "name": "TMUS",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.525,
+   "why": "peer TU (Telecom and cable basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-03; -3.6% today (-1.1 ATR); TMUS has moved only -2.9% (-1.0 ATR) so far"
+  },
+  {
+   "name": "BR",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.617,
+   "why": "peer CPRT (Business data services basket) triggered earnings_gap_held (short): reported 2026-12-01 before open, reacted 2 sessions ago: gap -4.9% (-1.6 ATR), day -5.4%, -4.4% against KIE, volume 2.0x, EPS surprise -6%; trading in the bottom third and still below the middle of that day's range (30.63); BR has moved only -2.2% (-0.8 ATR) so far"
+  },
+  {
+   "name": "PVLA",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.517,
+   "why": "peer BHVN (Mid and small-cap biotech (4) basket) triggered edgar_8k_catalyst (short): filed 8-K on 2026-12-03: new material agreement (8-K 1.01); -5.2% today (-0.8 ATR); PVLA has moved only +0.4% (+0.1 ATR) so far"
+  },
+  {
+   "name": "WDC",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.517,
+   "why": "peer SKHY (Memory and storage basket) triggered edgar_6k (long): filed Form 6-K on 2026-12-01; +7.0% today (+0.9 ATR); WDC has moved only +4.5% (+0.6 ATR) so far"
+  },
+  {
+   "name": "PAGS",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.517,
+   "why": "peer SBS (Brazil resources and domestic ADRs basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-01; -3.5% today (-0.9 ATR); PAGS has moved only -2.9% (-0.6 ATR) so far"
+  },
+  {
+   "name": "CTSH",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.79,
+   "why": "peer IBM (IT services basket) triggered live_move (long): +7.3% today (+2.6 ATR) at 12:05 PM CT on 3.2x volume, projected to a full day; CTSH has moved only +1.4% (+0.4 ATR) so far"
+  },
+  {
+   "name": "FRO",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.532,
+   "why": "peer STNG (Oil tankers basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-02; -3.7% today (-1.1 ATR); FRO has moved only -3.7% (-0.9 ATR) so far"
+  },
+  {
+   "name": "IT",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.79,
+   "why": "peer IBM (IT services basket) triggered live_move (long): +7.3% today (+2.6 ATR) at 12:05 PM CT on 3.2x volume, projected to a full day; IT has moved only -0.4% (-0.1 ATR) so far"
+  },
+  {
+   "name": "NKTR",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.517,
+   "why": "peer BHVN (Mid and small-cap biotech (4) basket) triggered edgar_8k_catalyst (short): filed 8-K on 2026-12-03: new material agreement (8-K 1.01); -5.2% today (-0.8 ATR); NKTR has moved only -1.9% (-0.4 ATR) so far"
+  },
+  {
+   "name": "TAK",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "short",
+   "score": 2.524,
+   "why": "peer SONY (Japanese large-cap ADRs basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-03; -2.5% today (-1.0 ATR); TAK has moved only +0.3% (+0.2 ATR) so far"
+  },
+  {
+   "name": "BAH",
+   "kind": "stock",
+   "setup": "live_move",
+   "door": "market_move",
+   "route": "volume_shock",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.941,
+   "why": "+10.4% today (+3.2 ATR) at 12:05 PM CT on 3.0x volume, projected to a full day"
+  },
+  {
+   "name": "SITM",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "door": "disclosure",
+   "route": "peer_readthrough",
+   "screen_tier": 3,
+   "fresh": true,
+   "direction": "long",
+   "score": 2.517,
+   "why": "peer TSEM (Specialty and power semiconductors (2) basket) triggered edgar_6k (long): filed Form 6-K on 2026-12-01; +2.6% today (+0.3 ATR); SITM has moved only +5.7% (+0.7 ATR) so far"
+  }
+ ],
+ "held_back": [
+  {
+   "name": "S",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "strength": 0.9976583556031894,
+   "why": "trading at 27.04, above the 52-week closing high 26.27, on 2.6x volume (+5.5%, +1.0 ATR); from a loose base: daily ranges of the 10 sessions before today 1.16x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "adjust": {},
+   "hedge": "IGV",
+   "hedge_fit": {
+    "corr_60d": 0.78,
+    "beta_60d": 1.67,
+    "chosen": "its basket's hedge",
+    "weak": false
+   },
+   "baskets": [
+    "Cybersecurity"
+   ],
+   "chart": "today so far, 215 minutes into the session, with volume projected to a full day; above the 50 and 200-day; 50-day above the 200-day and rising (trend up); +2.3 ATR from the 20-day, RSI 64; volume 2.6x; daily ranges of the 10 sessions before today 1.16x the 50 before; support 26.60 (52-week high, -1.6%); ATR 1.46 (5.4%); hedge IGV: correlation +0.78, beta 1.67",
+   "numbers": {
+    "close": 27.04,
+    "ret_1d": 0.05501,
+    "ret_5d": 0.12246,
+    "ret_20d": 0.15113,
+    "atr": 1.45736,
+    "atr_pct": 0.0539,
+    "atr_pct_60d": 0.04449,
+    "gap_sd_120d": 0.01984,
+    "rsi": 64.19989,
+    "dist20_atr": 2.28598,
+    "vol_ratio": 2.55093,
+    "sma50": 23.9212,
+    "sma200": 18.75495,
+    "hi52": 26.6,
+    "lo52": 11.81,
+    "usd_volume": 256177512.19196,
+    "tightness": 1.15953,
+    "trend": "up",
+    "sma50_change_20d": 0.03655,
+    "beta_spy": 1.57,
+    "ret_1d_beta_adj": 0.05332,
+    "price": 27.04,
+    "price_at": "2026-12-03T13:05:00-05:00",
+    "live_phase": "regular",
+    "live_move": 0.05501,
+    "live_move_atr": 0.99766,
+    "live_bars": 0,
+    "session_minutes": 215
+   },
+   "next_earnings": {
+    "date": "2026-12-03",
+    "when": "after_close",
+    "sessions_away": 1
+   },
+   "also": [],
+   "held_back": "reports 2026-12-03 after close, inside the next session"
+  }
+ ],
+ "in_book": [
+  {
+   "name": "CSIQ",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "score": 3.174,
+   "why": "filed Form 6-K on 2026-12-03; -15.4% today (-1.0 ATR)",
+   "in_book": "the book closed it on 2026-12-01 (2026-11-23-S03: time limit: session 5 of 5)"
+  },
+  {
+   "name": "ARGX",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-02; +3.3% today (+0.9 ATR)",
+   "in_book": "the book holds it (2026-12-03-S05)"
+  },
+  {
+   "name": "CM",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.215,
+   "why": "filed Form 6-K on 2026-12-03; +3.1% today (+1.3 ATR)",
+   "in_book": "the book holds it (2026-12-03-S07)"
+  },
+  {
+   "name": "HRL",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 3.137,
+   "why": "reported 2026-12-03 before open, reacted today: gap -10.2% (-3.6 ATR), day -12.1%, -9.9% against KIE, volume 5.3x; trading in the middle of its range",
+   "in_book": "the book holds it (2026-12-03-S09)"
+  },
+  {
+   "name": "SNOW",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.761,
+   "why": "reported 2026-12-02 after close, reacted today: gap +2.6% (+0.5 ATR), day -4.0%, -6.8% against IGV, volume 4.3x; reported without a large gap",
+   "in_book": "the book holds it (2026-12-03-S01)"
+  },
+  {
+   "name": "CPRT",
+   "kind": "stock",
+   "setup": "earnings_gap_held",
+   "direction": "short",
+   "score": 3.267,
+   "why": "reported 2026-12-01 before open, reacted 2 sessions ago: gap -4.9% (-1.6 ATR), day -5.4%, -4.4% against KIE, volume 2.0x, EPS surprise -6%; trading in the bottom third and still below the middle of that day's range (30.63)",
+   "in_book": "the book holds it (2026-12-01-S05)"
+  },
+  {
+   "name": "OKTA",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.633,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap -1.7% (-0.2 ATR), day +2.0%, +1.1% against CIBR, volume 1.6x; reported without a large gap",
+   "in_book": "the book closed it on 2026-12-02 (2026-12-02-S02: review: The first session has rejected the after-hours drop: Okta is at 216.46 at 12:10 PM CT, 4.9% above the 12-01 close of 206.28 that the wrong-if names, and at least five brokers raised targets after the print (BTIG to $228, Baird to $245, Mizuho to $210, UBS to $230, Canaccord to $215; a Benzinga roundup dated 12-02, seen as a snippet). The closing test is not formally in until 3:00 PM CT, but the drift this short was built on is not there and brokers moved against it.)"
+  },
+  {
+   "name": "FIVE",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.829,
+   "why": "reported 2026-12-02 after close, reacted today: gap +4.7% (+1.0 ATR), day +7.0%, +8.1% against XRT, volume 3.5x; reported without a large gap",
+   "in_book": "the book holds it (2026-12-03-S02)"
+  },
+  {
+   "name": "LI",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "score": 2.612,
+   "why": "peer NIO (China electric vehicles basket) triggered earnings_gap_faded (short): reported 2026-12-01 before open, reacted 2 sessions ago: gap -4.5% (-0.8 ATR), day -7.3%, -8.7% against COPX, volume 1.9x, EPS surprise +1241%; beat estimates and still fell against COPX (good news sold); LI has moved only -0.9% (-0.2 ATR) so far",
+   "in_book": "the book closed it on 2026-12-02 (2026-11-27-S01: time limit: session 4 of 4)"
+  },
+  {
+   "name": "DY",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "long",
+   "score": 2.517,
+   "why": "peer MTZ (Engineering and infrastructure contractors basket) triggered edgar_8k_catalyst (long): filed 8-K on 2026-12-01: new material agreement (8-K 1.01); +4.3% today (+0.6 ATR); DY has moved only -0.5% (-0.1 ATR) so far",
+   "in_book": "the book closed it on 2026-12-01 (2026-11-24-S04: time limit: session 4 of 4)"
+  },
+  {
+   "name": "MDT",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "score": 3.017,
+   "why": "peer DXCM (Medical devices basket) triggered live_move (short): -14.0% today (-4.1 ATR) at 12:05 PM CT on 4.9x volume, projected to a full day; MDT has moved only -1.8% (-0.7 ATR) so far",
+   "in_book": "the book holds it (2026-11-30-S02)"
+  },
+  {
+   "name": "CHKP",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "score": 2.403,
+   "why": "trading at 172.85, above the 20-day high 170.57, on 1.6x volume (+6.2%, +1.8 ATR); from a loose base: daily ranges of the 10 sessions before today 1.02x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "in_book": "the book holds it (2026-12-01-S09)"
+  }
+ ],
+ "judged_recently": [
+  {
+   "name": "SBS",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; -3.5% today (-0.9 ATR)",
+   "judged": "the midday pass for 2026-12-01 judged it (pass) and it has moved -1.2 ATR since, under 1.5"
+  },
+  {
+   "name": "TSEM",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; +2.6% today (+0.3 ATR)",
+   "judged": "the morning pass for 2026-12-01 judged it (pass) and it has moved +0.5 ATR since, under 1.5"
+  },
+  {
+   "name": "IBN",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "score": 3.19,
+   "why": "filed Form 6-K on 2026-12-01; -2.4% today (-1.1 ATR)",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved -0.7 ATR since, under 1.5"
+  },
+  {
+   "name": "AGI",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; +4.0% today (+0.9 ATR)",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved +0.7 ATR since, under 1.5"
+  },
+  {
+   "name": "IESC",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "score": 3.709,
+   "why": "Form 4 discretionary buy (Fouts John Louis; new stake) totalling $485,475 (latest filed 2026-12-02)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.4 ATR since, under 1.5"
+  },
+  {
+   "name": "MTDR",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "score": 3.092,
+   "why": "Form 4 discretionary buy (Foran Joseph Wm; Chairman and CEO, +10.2% stake) totalling $115,066 (latest filed 2026-12-02)",
+   "judged": "the night pass for 2026-12-03 judged it (pass) and it has moved -0.9 ATR since, under 1.5"
+  },
+  {
+   "name": "EQX",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; +3.3% today (+0.6 ATR)",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved +0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "MTZ",
+   "kind": "stock",
+   "setup": "edgar_8k_catalyst",
+   "direction": "long",
+   "score": 3.117,
+   "why": "filed 8-K on 2026-12-01: new material agreement (8-K 1.01); +4.3% today (+0.6 ATR)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "PARR",
+   "kind": "stock",
+   "setup": "edgar_8k",
+   "direction": "short",
+   "score": 3.433,
+   "why": "filed 8-K on 2026-12-03: termination of a material agreement (8-K 1.02)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.4 ATR since, under 1.5"
+  },
+  {
+   "name": "NG",
+   "kind": "stock",
+   "setup": "edgar_13d",
+   "direction": "long",
+   "score": 3.433,
+   "why": "filed initial activist Schedule 13D on 2026-12-02",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.4 ATR since, under 1.5"
+  },
+  {
+   "name": "ORA",
+   "kind": "stock",
+   "setup": "edgar_8k_catalyst",
+   "direction": "long",
+   "score": 3.213,
+   "why": "filed 8-K on 2026-12-02: new material agreement (8-K 1.01); +5.3% today (+1.6 ATR)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +1.2 ATR since, under 1.5"
+  },
+  {
+   "name": "CNM",
+   "kind": "stock",
+   "setup": "edgar_8k_catalyst",
+   "direction": "short",
+   "score": 3.117,
+   "why": "filed 8-K on 2026-12-03: new material agreement (8-K 1.01); -3.4% today (-0.9 ATR)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.5 ATR since, under 1.5"
+  },
+  {
+   "name": "F",
+   "kind": "stock",
+   "setup": "edgar_8k",
+   "direction": "short",
+   "score": 3.433,
+   "why": "filed 8-K on 2026-12-01: exit or restructuring costs (8-K 2.05)",
+   "judged": "the night pass for 2026-12-03 judged it (pass) and it has moved -0.8 ATR since, under 1.5"
+  },
+  {
+   "name": "NICE",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "short",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-03; -2.5% today (-0.6 ATR)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "SKHY",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; +7.0% today (+0.9 ATR)",
+   "judged": "the night pass for 2026-12-03 judged it (pass) and it has moved +0.6 ATR since, under 1.5"
+  },
+  {
+   "name": "ERO",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; +4.9% today (+0.6 ATR)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.4 ATR since, under 1.5"
+  },
+  {
+   "name": "EXK",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; +4.3% today (+0.6 ATR)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "NOK",
+   "kind": "stock",
+   "setup": "edgar_6k",
+   "direction": "long",
+   "score": 3.167,
+   "why": "filed Form 6-K on 2026-12-01; +3.6% today (+0.7 ATR)",
+   "judged": "the midday pass for 2026-12-02 judged it (pass) and it has moved +0.7 ATR since, under 1.5"
+  },
+  {
+   "name": "PVH",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.633,
+   "why": "reported 2026-12-03 before open, reacted today: gap +0.1% (+0.0 ATR), day +1.6%, +1.9% against XLY, volume 2.8x; reported without a large gap",
+   "judged": "the morning pass for 2026-12-03 judged it (take) and it has moved +1.4 ATR since, under 1.5"
+  },
+  {
+   "name": "KR",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.659,
+   "why": "reported 2026-12-03 before open, reacted today: gap -2.5% (-0.9 ATR), day +1.4%, +1.8% against XLP, volume 1.6x; reported without a large gap",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.9 ATR since, under 1.5"
+  },
+  {
+   "name": "CRM",
+   "kind": "stock",
+   "setup": "earnings_gap_faded",
+   "direction": "long",
+   "score": 3.012,
+   "why": "reported 2026-12-02 after close, reacted today: gap -10.4% (-2.5 ATR), day -6.9%, -4.7% against KIE, volume 4.6x; trading in the top third, against the gap",
+   "judged": "the night pass for 2026-12-03 judged it (pass) and it has moved +0.9 ATR since, under 1.5"
+  },
+  {
+   "name": "RY",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.662,
+   "why": "reported 2026-12-03 before open, reacted today: gap -2.9% (-1.5 ATR), day -1.3%, -1.4% against EFA, volume 1.4x; reported without a large gap",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "NIO",
+   "kind": "stock",
+   "setup": "earnings_gap_faded",
+   "direction": "short",
+   "score": 2.862,
+   "why": "reported 2026-12-01 before open, reacted 2 sessions ago: gap -4.5% (-0.8 ATR), day -7.3%, -8.7% against COPX, volume 1.9x, EPS surprise +1241%; beat estimates and still fell against COPX (good news sold)",
+   "judged": "the morning pass for 2026-12-01 judged it (pass) and it has moved -1.0 ATR since, under 1.5"
+  },
+  {
+   "name": "NTAP",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.715,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap -6.6% (-1.1 ATR), day -6.8%, -5.9% against XLK, volume 1.9x; reported without a large gap",
+   "judged": "the midday pass for 2026-12-02 judged it (take) and it has moved +0.9 ATR since, under 1.5"
+  },
+  {
+   "name": "SAIC",
+   "kind": "stock",
+   "setup": "earnings_gap_held",
+   "direction": "long",
+   "score": 3.273,
+   "why": "reported 2026-12-03 before open, reacted today: gap +5.0% (+1.6 ATR), day +14.3%, +4.9% against CIBR, volume 3.7x; trading in the top third and still above the middle of that day's range (166.87)",
+   "judged": "the morning pass for 2026-12-03 judged it (take) and it has moved +0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "CRDO",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.633,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap -6.7% (-0.5 ATR), day -3.4%, -0.9% against SMH, volume 2.2x; reported without a large gap",
+   "judged": "the midday pass for 2026-12-02 judged it (pass) and it has moved +0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "HQY",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.761,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap +6.5% (+1.8 ATR), day +5.3%, +4.7% against XLF, volume 1.7x; trading in the middle of its range",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved +0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "TREX",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.633,
+   "why": "filed 8-K Item 2.02 (earnings release) on 2026-12-01; -0.1% today (-0.0 ATR)",
+   "judged": "the midday pass for 2026-12-01 judged it (pass) and it has moved -0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "AI",
+   "kind": "stock",
+   "setup": "earnings_gap_held",
+   "direction": "short",
+   "score": 3.537,
+   "why": "reported 2026-12-02 after close, reacted today: gap -18.9% (-3.2 ATR), day -30.1%, -28.4% against XLC, volume 17.3x; trading in the bottom third and still below the middle of that day's range (8.33)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved -0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "CBRL",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.633,
+   "why": "reported 2026-12-02 before open, reacted yesterday: gap -1.9% (-0.5 ATR), day -1.2%, -0.6% against XRT, volume 2.1x; reported without a large gap",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved -0.0 ATR since, under 1.5"
+  },
+  {
+   "name": "TD",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.886,
+   "why": "reported 2026-12-03 before open, reacted today: gap -2.4% (-1.2 ATR), day -4.0%, -4.1% against EFA, volume 1.4x; reported without a large gap",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved -0.0 ATR since, under 1.5"
+  },
+  {
+   "name": "BNS",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.633,
+   "why": "reported 2026-12-02 before open, reacted yesterday: gap -2.2% (-1.1 ATR), day -0.1%, -0.9% against EFA, volume 2.4x; reported without a large gap",
+   "judged": "the midday pass for 2026-12-02 judged it (pass) and it has moved +0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "MRVL",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.633,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap -5.9% (-0.6 ATR), day +0.2%, +2.7% against SMH, volume 1.5x; reported without a large gap",
+   "judged": "the night pass for 2026-12-02 judged it (pass) and it has moved +1.2 ATR since, under 1.5"
+  },
+  {
+   "name": "DCI",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.921,
+   "why": "reported 2026-12-02 before open, reacted yesterday: gap +8.9% (+3.4 ATR), day +6.3%, +5.8% against XLI, volume 1.7x; trading in the middle of its range",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved +0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "BF B",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "short",
+   "score": 2.633,
+   "why": "reported 2026-12-03 before open, reacted today: gap -3.2% (-1.0 ATR), day -1.8%, -1.4% against XLP, volume 4.1x; reported without a large gap",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.6 ATR since, under 1.5"
+  },
+  {
+   "name": "RBRK",
+   "kind": "stock",
+   "setup": "earnings_gap_faded",
+   "direction": "short",
+   "score": 2.932,
+   "why": "reported 2026-11-30 after close, reacted 2 sessions ago: gap -15.4% (-2.2 ATR), day -13.6%, -13.7% against CIBR, volume 4.9x, EPS surprise +228%; beat estimates and still fell against CIBR (good news sold)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.8 ATR since, under 1.5"
+  },
+  {
+   "name": "BMO",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "direction": "long",
+   "score": 2.784,
+   "why": "reported 2026-12-02 before open, reacted yesterday: gap -0.1% (-0.0 ATR), day +4.1%, +3.3% against EFA, volume 1.2x; reported without a large gap",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved +0.4 ATR since, under 1.5"
+  },
+  {
+   "name": "MDB",
+   "kind": "stock",
+   "setup": "earnings_gap_held",
+   "direction": "short",
+   "score": 3.339,
+   "why": "reported 2026-12-01 after close, reacted yesterday: gap -12.1% (-2.0 ATR), day -19.4%, -20.0% against IGV, volume 6.3x; trading in the bottom third and still below the middle of that day's range (287.13)",
+   "judged": "the night pass for 2026-12-03 judged it (pass) and it has moved -0.3 ATR since, under 1.5"
+  },
+  {
+   "name": "ABEV",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "score": 2.517,
+   "why": "peer SBS (Brazil resources and domestic ADRs basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-01; -3.5% today (-0.9 ATR); ABEV has moved only -0.8% (-0.3 ATR) so far",
+   "judged": "the midday pass for 2026-12-01 judged it (pass) and it has moved -0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "EXPO",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "long",
+   "score": 2.891,
+   "why": "peer BAH (Business data services basket) triggered live_move (long): +10.4% today (+3.2 ATR) at 12:05 PM CT on 3.0x volume, projected to a full day; EXPO has moved only -0.7% (-0.3 ATR) so far",
+   "judged": "the night pass for 2026-12-01 judged it (pass) and it has moved +0.8 ATR since, under 1.5"
+  },
+  {
+   "name": "Latin American banks",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.42,
+   "why": "Latin American banks against EEM: -2.6% today (-1.3 sd), 5-day -8.0%, 20-day -9.6%, z -2.6, the 10 sessions before today 1.36x as volatile as the 50 before; a 20-day low",
+   "judged": "the midday pass for 2026-12-01 judged it (pass) on the same setup"
+  },
+  {
+   "name": "TM",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "score": 2.524,
+   "why": "peer SONY (Japanese large-cap ADRs basket) triggered edgar_6k (short): filed Form 6-K on 2026-12-03; -2.5% today (-1.0 ATR); TM has moved only -0.3% (-0.2 ATR) so far",
+   "judged": "the night pass for 2026-12-03 judged it (pass) and it has moved -0.4 ATR since, under 1.5"
+  },
+  {
+   "name": "Gas utilities",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.434,
+   "why": "Gas utilities against XLU: -1.0% today (-1.4 sd), 5-day -3.3%, 20-day -4.8%, z -2.9, the 10 sessions before today 1.47x as volatile as the 50 before; a 20-day low",
+   "judged": "the night pass for 2026-12-03 judged it (pass) on the same setup"
+  },
+  {
+   "name": "Mid-cap oil and gas producers",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.488,
+   "why": "Mid-cap oil and gas producers against XLE: -2.1% today (-1.7 sd), 5-day -3.9%, 20-day -3.1%, z -2.0, the 10 sessions before today 0.55x as volatile as the 50 before; a 20-day low",
+   "judged": "the night pass for 2026-12-03 judged it (pass) on the same setup"
+  },
+  {
+   "name": "CDE",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "long",
+   "score": 2.517,
+   "why": "peer EXK (Silver miners basket) triggered edgar_6k (long): filed Form 6-K on 2026-12-01; +4.3% today (+0.6 ATR); CDE has moved only +2.5% (+0.4 ATR) so far",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved +0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "TXN",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "long",
+   "score": 2.517,
+   "why": "peer STM (Analog and auto chips basket) triggered edgar_6k (long): filed Form 6-K on 2026-12-03; +5.7% today (+1.0 ATR); TXN has moved only +3.4% (+0.6 ATR) so far",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.5 ATR since, under 1.5"
+  },
+  {
+   "name": "IBIT",
+   "kind": "etf",
+   "setup": "live_move",
+   "direction": "short",
+   "score": 2.833,
+   "why": "-11.6% today (-2.6 ATR) at 12:05 PM CT on 15.6x volume, projected to a full day",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved +0.1 ATR since, under 1.5"
+  },
+  {
+   "name": "Office REITs",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.375,
+   "why": "Office REITs against XLRE: -1.1% today (-1.1 sd), 5-day -3.1%, 20-day -3.9%, z -1.9, the 10 sessions before today 0.93x as volatile as the 50 before; a 20-day low",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) on the same setup"
+  },
+  {
+   "name": "Mid-cap regional banks",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.4,
+   "why": "Mid-cap regional banks against XLF: -0.9% today (-1.2 sd), 5-day -3.9%, 20-day -6.7%, z -2.4, the 10 sessions before today 0.83x as volatile as the 50 before; a 20-day low",
+   "judged": "the midday pass for 2026-12-01 judged it (pass) on the same setup"
+  },
+  {
+   "name": "DDOG",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "score": 2.689,
+   "why": "peer MDB (AI software basket) triggered earnings_gap_held (short): reported 2026-12-01 after close, reacted yesterday: gap -12.1% (-2.0 ATR), day -19.4%, -20.0% against IGV, volume 6.3x; trading in the bottom third and still below the middle of that day's range (287.13); DDOG has moved only +4.4% (+0.7 ATR) so far",
+   "judged": "the midday pass for 2026-12-02 judged it (pass) and it has moved +1.0 ATR since, under 1.5"
+  },
+  {
+   "name": "Regional banks",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.462,
+   "why": "Regional banks against XLF: -1.0% today (-1.6 sd), 5-day -3.5%, 20-day -4.5%, z -2.6, the 10 sessions before today 0.59x as volatile as the 50 before; a 20-day low",
+   "judged": "the midday pass for 2026-12-01 judged it (take) on the same setup"
+  },
+  {
+   "name": "XPEV",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "short",
+   "score": 2.612,
+   "why": "peer NIO (China electric vehicles basket) triggered earnings_gap_faded (short): reported 2026-12-01 before open, reacted 2 sessions ago: gap -4.5% (-0.8 ATR), day -7.3%, -8.7% against COPX, volume 1.9x, EPS surprise +1241%; beat estimates and still fell against COPX (good news sold); XPEV has moved only -1.1% (-0.2 ATR) so far",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved -0.2 ATR since, under 1.5"
+  },
+  {
+   "name": "Big banks",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.489,
+   "why": "Big banks against XLF: -0.7% today (-1.7 sd), 5-day -1.8%, 20-day -4.1%, z -2.0, the 10 sessions before today 0.52x as volatile as the 50 before; a 20-day low",
+   "judged": "the night pass for 2026-12-03 judged it (pass) on the same setup"
+  },
+  {
+   "name": "Mid-cap regional banks (2)",
+   "kind": "basket",
+   "setup": "basket_breakdown",
+   "direction": "short",
+   "score": 2.544,
+   "why": "Mid-cap regional banks (2) against XLF: -1.2% today (-2.1 sd), 5-day -4.4%, 20-day -7.2%, z -2.7, the 10 sessions before today 0.56x as volatile as the 50 before; a 20-day low",
+   "judged": "the night pass for 2026-12-03 judged it (pass) on the same setup"
+  },
+  {
+   "name": "REGN",
+   "kind": "stock",
+   "setup": "peer_readthrough",
+   "direction": "long",
+   "score": 3.017,
+   "why": "peer BIIB (Large-cap biotech basket) triggered live_move (long): +16.5% today (+5.3 ATR) at 12:05 PM CT on 6.1x volume, projected to a full day; REGN has moved only -0.7% (-0.2 ATR) so far",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved -0.6 ATR since, under 1.5"
+  },
+  {
+   "name": "NOC",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "score": 2.334,
+   "why": "trading at 584.45, above the 20-day high 567.38, on 1.5x volume (+3.3%, +1.4 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.88x the 50 before; 50-day below the 200-day and rising (trend mixed)",
+   "judged": "the morning pass for 2026-12-01 judged it (pass) and it has moved +1.5 ATR since, under 1.5"
+  },
+  {
+   "name": "GMAB",
+   "kind": "stock",
+   "setup": "breakout",
+   "direction": "long",
+   "score": 2.16,
+   "why": "trading at 59.63, above the 52-week closing high 58.90, on 1.7x volume (+1.2%, +0.4 ATR); from an ordinary base: daily ranges of the 10 sessions before today 0.84x the 50 before; 50-day above the 200-day and rising (trend up)",
+   "judged": "the morning pass for 2026-12-03 judged it (pass) and it has moved -0.4 ATR since, under 1.5"
+  },
+  {
+   "name": "NWL",
+   "kind": "stock",
+   "setup": "stretched",
+   "direction": "short",
+   "score": 1.176,
+   "why": "stretched up: RSI 70, +3.2 ATR from the 20-day, no turn yet",
+   "judged": "the morning pass for 2026-12-02 judged it (pass) and it has moved +0.8 ATR since, under 1.5"
+  },
+  {
+   "name": "LVS",
+   "kind": "stock",
+   "setup": "stretched",
+   "direction": "long",
+   "score": 1.176,
+   "why": "stretched down: RSI 34, -3.2 ATR from the 20-day, no turn yet",
+   "judged": "the midday pass for 2026-12-02 judged it (take) and it has moved -1.1 ATR since, under 1.5"
+  }
+ ],
+ "earnings_ahead": [
+  {
+   "symbol": "VEEV",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [],
+   "usd_volume": 374390854
+  },
+  {
+   "symbol": "PATH",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Mid and small-cap software"
+   ],
+   "usd_volume": 325447313
+  },
+  {
+   "symbol": "ULTA",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Home improvement and specialty retail"
+   ],
+   "usd_volume": 268913420
+  },
+  {
+   "symbol": "S",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Cybersecurity"
+   ],
+   "usd_volume": 256177512
+  },
+  {
+   "symbol": "DOCU",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Seat-based software"
+   ],
+   "usd_volume": 174958978
+  },
+  {
+   "symbol": "GWRE",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Design and analytics software"
+   ],
+   "usd_volume": 140731631
+  },
+  {
+   "symbol": "COO",
+   "date": "2026-12-03",
+   "when": "after_close",
+   "sessions_away": 1,
+   "baskets": [
+    "Dental and medical supplies"
+   ],
+   "usd_volume": 127444272
+  },
+  {
+   "symbol": "AZO",
+   "date": "2026-12-08",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Auto parts retail"
+   ],
+   "usd_volume": 502705879
+  },
+  {
+   "symbol": "GME",
+   "date": "2026-12-08",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [],
+   "usd_volume": 162952089
+  },
+  {
+   "symbol": "TOL",
+   "date": "2026-12-07",
+   "when": "after_close",
+   "sessions_away": 3,
+   "baskets": [
+    "Homebuilders"
+   ],
+   "usd_volume": 132239520
+  },
+  {
+   "symbol": "OLLI",
+   "date": "2026-12-08",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [],
+   "usd_volume": 120291922
+  },
+  {
+   "symbol": "CNM",
+   "date": "2026-12-08",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Building and industrial distributors"
+   ],
+   "usd_volume": 90091067
+  },
+  {
+   "symbol": "THO",
+   "date": "2026-12-08",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Powersports, marine and outdoor leisure"
+   ],
+   "usd_volume": 63121307
+  },
+  {
+   "symbol": "UEC",
+   "date": "2026-12-08",
+   "when": "before_open",
+   "sessions_away": 3,
+   "baskets": [
+    "Nuclear fuel and new reactors"
+   ],
+   "usd_volume": 62869076
+  },
+  {
+   "symbol": "SNPS",
+   "date": "2026-12-08",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Design and analytics software"
+   ],
+   "usd_volume": 673117497
+  },
+  {
+   "symbol": "LULU",
+   "date": "2026-12-08",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Apparel and footwear"
+   ],
+   "usd_volume": 268717434
+  },
+  {
+   "symbol": "CASY",
+   "date": "2026-12-08",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [],
+   "usd_volume": 243125164
+  },
+  {
+   "symbol": "CHWY",
+   "date": "2026-12-09",
+   "when": "before_open",
+   "sessions_away": 4,
+   "baskets": [],
+   "usd_volume": 151932526
+  },
+  {
+   "symbol": "AVAV",
+   "date": "2026-12-08",
+   "when": "after_close",
+   "sessions_away": 4,
+   "baskets": [
+    "Drones and defense tech"
+   ],
+   "usd_volume": 126815045
+  },
+  {
+   "symbol": "AVGO",
+   "date": "2026-12-09",
+   "when": "after_close",
+   "sessions_away": 5,
+   "baskets": [
+    "Processor chips"
+   ],
+   "usd_volume": 9485073490
+  },
+  {
+   "symbol": "ADBE",
+   "date": "2026-12-09",
+   "when": "after_close",
+   "sessions_away": 5,
+   "baskets": [
+    "Seat-based software"
+   ],
+   "usd_volume": 859816246
+  },
+  {
+   "symbol": "CIEN",
+   "date": "2026-12-10",
+   "when": "before_open",
+   "sessions_away": 5,
+   "baskets": [
+    "AI networking and optics"
+   ],
+   "usd_volume": 747143892
+  },
+  {
+   "symbol": "MTN",
+   "date": "2026-12-09",
+   "when": "after_close",
+   "sessions_away": 5,
+   "baskets": [],
+   "usd_volume": 80409716
+  }
+ ],
+ "calendar_ahead": [],
+ "regime": [
+  "Breadth crossed 50%: 51% to 49% of our names above their 50-day",
+  "Sector correlation moved from 0.51 to 0.60 in five sessions"
+ ],
+ "edgar": {
+  "ok": true,
+  "at": "2026-12-03T18:01:54+00:00",
+  "window": [
+   "2026-12-01",
+   "2026-12-03"
+  ],
+  "matched_ciks": 1375,
+  "counts": {
+   "8k_material": 7,
+   "8k_catalyst": 14,
+   "8k_earnings": 25,
+   "6k": 101,
+   "13d": 1,
+   "late": 0,
+   "form4_buys": 2,
+   "form4_10b5_1_skipped": 2
+  },
+  "truncated": [
+   "4_xml(506)"
+  ]
+ },
+ "session": "2026-12-03",
+ "slot": "midday",
+ "live": true,
+ "phase": "regular",
+ "prices_at": "2026-12-03T13:05:00-05:00",
+ "session_minutes": 215,
+ "priced": 1438
+}
