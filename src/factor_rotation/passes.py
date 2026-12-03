@@ -318,6 +318,8 @@ def _post_pass_archive(session, slot: str) -> None:
         try:
             from . import screen_delta
             screen_delta.record_delta(session, slot)
+            if os.environ.get("FR_DELTA_RESEARCH", "1") != "0":
+                screen_delta.research_delta(session, slot)
         except Exception as e:  # noqa: BLE001
             log.warning("post_pass_delta_failed session=%s slot=%s error=%r", sess_str, slot, e)
     if os.environ.get("FR_SHADOW_V8_JURY", "1") != "0":

@@ -218,6 +218,54 @@ class TestScreenLab(unittest.TestCase):
         self.assertIn("Read(**/screens/delta/**)", passes.DISALLOWED)
         self.assertIn("Read(**/research/delta/**)", passes.DISALLOWED)
 
+    def test_research_delta_matches_live_agent_schema_and_caches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jroot = Path(tmp) / "journal"
+            proot = Path(tmp) / "packets"
+            ddir = jroot / "screens" / "delta"
+            ddir.mkdir(parents=True)
+            (ddir / "2026-12-03-morning.json").write_text(json.dumps({
+                "session": "2026-12-03",
+                "pass": "morning",
+                "delta": [
+                    {"symbol": "OKTA", "setup": "earnings_report", "direction": "long", "hedge_etf": "CIBR",
+                     "mark_price": 232.17, "ret_1d": 0.08, "resid_atr": 2.4, "vol_ratio": 3.1, "atr_pct": 0.04, "market_cap": 35e9},
+                    {"symbol": "CBRL", "setup": "earnings_report", "direction": "short", "hedge_etf": "XRT",
+                     "mark_price": 72.26, "ret_1d": -0.09, "resid_atr": 2.6, "vol_ratio": 4.2, "atr_pct": 0.05, "market_cap": 1.7e9},
+                ],
+            }))
+            calls: list[str] = []
+
+            def fake_agent(brief, *, packet_dir, model, effort):
+                self.assertEqual(model, "claude-sonnet-5-5")
+                self.assertEqual(effort, "medium")
+                sym = brief.splitlines()[0].split(":", 1)[1].strip()
+                calls.append(sym)
+                return {"report": f"Full story for {sym}.", "cost_usd": 0.04, "turns": 5, "seconds": 12.0}
+
+            res1 = screen_delta.research_delta(
+                "2026-12-03", "morning",
+                journal_root=jroot, packet_root=proot, agent_runner=fake_agent,
+            )
+            self.assertTrue(res1["ok"])
+            self.assertEqual(res1["researched"], 2)
+            self.assertEqual(set(calls), {"OKTA", "CBRL"})
+            saved = json.loads(Path(res1["path"]).read_text())
+            self.assertEqual(saved["session"], "2026-12-03")
+            self.assertEqual(saved["pass"], "morning")
+            agents = saved["runs"][0]["agents"]
+            self.assertEqual([a["names"][0] for a in agents], ["OKTA", "CBRL"])
+            self.assertEqual(agents[0]["report"], "Full story for OKTA.")
+
+            # Second call is idempotent: skips cached symbols cleanly at $0 cost
+            res2 = screen_delta.research_delta(
+                "2026-12-03", "morning",
+                journal_root=jroot, packet_root=proot, agent_runner=fake_agent,
+            )
+            self.assertEqual(res2["researched"], 0)
+            self.assertEqual(res2["cached"], 2)
+            self.assertEqual(len(calls), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

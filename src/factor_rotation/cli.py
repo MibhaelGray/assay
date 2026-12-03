@@ -80,11 +80,13 @@ def main(argv: list[str] | None = None) -> None:
                    help="also build a v7 quant-ranked, catalyst-first, deadweight-free preview under data/screens_v7/ (leaves v6 screen untouched)")
 
     c = sub.add_parser("screen-lab", help="5-year Screener Policy Lab & Live Delta Super-Pool (screen_lab.py, screen_delta.py)")
-    c.add_argument("action", choices=["build", "run", "delta", "score-delta"],
-                   help="build: event ledger; run: 5y tournament; delta: record Live Delta Super-Pool; score-delta: score archived deltas")
-    c.add_argument("slot", nargs="?", default="morning", help="delta only: pass slot (night, morning, midday, late; default: morning)")
-    c.add_argument("--session", default=None, help="delta only: session date YYYY-MM-DD (default: today)")
+    c.add_argument("action", choices=["build", "run", "delta", "research-delta", "score-delta"],
+                   help="build: event ledger; run: 5y tournament; delta: record Delta Super-Pool; research-delta: run Sonnet 5.5 research cards on Delta stocks; score-delta: score archived deltas")
+    c.add_argument("slot", nargs="?", default="morning", help="delta / research-delta: pass slot (night, morning, midday, late; default: morning)")
+    c.add_argument("--session", default=None, help="delta / research-delta: session date YYYY-MM-DD (default: today)")
     c.add_argument("--max-delta", type=int, default=10, help="delta only: max Delta stocks to archive (default: 10)")
+    c.add_argument("--max-names", type=int, default=None, help="research-delta only: cap number of Delta stocks researched")
+    c.add_argument("--force", action="store_true", help="research-delta only: re-research already cached Delta symbols")
     c.add_argument("--no-options", action="store_true", help="delta only: skip options IV snapshot for Delta stocks")
     c.add_argument("--since", default=None, help="start date YYYY-MM-DD (default: 2022-01-01 for build, full ledger for run)")
     c.add_argument("--until", default=None, help="end date YYYY-MM-DD (build only)")
@@ -471,6 +473,17 @@ def main(argv: list[str] | None = None) -> None:
                     print(f"  {i:>2}. {d['symbol']:<6} {d['setup']:<13} {d['direction']:<5} hedge={d['hedge_etf']:<4} "
                           f"mark={d['mark_price']:>7.2f}({d.get('mark_source','?')[:4]}) {cap:<7} "
                           f"law5y={d['law5y_score']:+5.2f} [{ch}]{dh}")
+        elif a.action == "research-delta":
+            sess = date.fromisoformat(a.session) if a.session else _today()
+            res = screen_delta.research_delta(sess, a.slot, max_names=a.max_names, force=a.force)
+            if a.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"delta research {res['session']}-{res['pass']}: {res['researched']} researched, {res['cached']} cached "
+                      f"(packets={res.get('packets', 0)}, failed={len(res['failed'])}, cost=${res['cost_usd']:.2f}) "
+                      f"in {res['seconds']}s -> {res['path']}")
+                for f in res["failed"]:
+                    print(f"  ! {f['symbol']}: {f['error']}")
         elif a.action == "score-delta":
             res = screen_delta.score_deltas()
             print(json.dumps(res, indent=2) if a.json else (
