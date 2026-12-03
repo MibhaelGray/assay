@@ -1163,18 +1163,17 @@ Hard rules:
 """.strip()
 
 _STAGE2_SCHEMA = """
-You are Stage 2 (Portfolio Manager & Cross-Pass Ranker). Every candidate was already evaluated independently in Stage 1 with zero context rot or list-order bias.
+You are Stage 2 (Cross-Pass Ranker & Portfolio Deduplicator). Every candidate was already evaluated independently in Stage 1 with zero context rot or list-order bias.
 Review ALL Stage-1 summary cards side-by-side to:
 1. Assign strict unique ranks `1` (best) to `N` (worst), with higher `conviction` strictly ranked above lower `conviction`.
-2. Deduplicate overlapping/correlated theme bets: keep the single cleanest expression of a theme and pass redundant clones.
-3. Challenge crowded or exhausted chases (especially names that already ran >2 ATR ahead of peers or sit at elevated 60d ATR pctl >= 90%); downgrade borderline consensus traps from c4 to c3 or pass.
-4. Keep genuinely strong, fresh Stage-1 takes and passes intact unless cross-pass comparison reveals a clear reason to adjust `conviction`, `p_win`, or `decision`.
+2. Downgrade overlapping/duplicate bets (keep the single cleanest expression of a theme; pass redundant clones).
+3. Keep strong Stage-1 takes and passes intact unless cross-pass comparison reveals a clear reason to adjust borderline `conviction`, `p_win`, or `decision`.
 
 Output ONLY a single JSON object (no markdown fences or prose):
 {
   "summary": "one concise sentence on the tape and your final read",
   "proposals": [
-    {"candidate": "<exact candidate name>", "rank": 1, "decision": "take", "conviction": 3, "p_win": 62, "reason": "concise final reason"}
+    {"candidate": "<exact candidate name>", "rank": 1, "decision": "take", "conviction": 4, "p_win": 64, "reason": "concise final reason"}
   ]
 }
 Hard rules: include EVERY candidate once, unique `rank` 1..N monotonic with `conviction`, `decision` == "take" iff `conviction >= 3`, integer `p_win` 5..95.
