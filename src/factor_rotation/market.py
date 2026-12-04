@@ -61,7 +61,11 @@ def _factors(brief: dict) -> list[dict]:
 
 def _regime(as_of: date) -> list[dict]:
     bars = load(idea_universe())
+    if bars.empty or "date" not in bars.columns:
+        return []
     bars = bars[bars["date"].dt.date <= as_of]
+    if bars.empty:
+        return []
     close = bars.pivot_table(index="date", columns="symbol", values="close").sort_index()
     above = (close > close.rolling(50).mean()).where(close.rolling(50).count() >= 50)
     breadth = above.mean(axis=1)
