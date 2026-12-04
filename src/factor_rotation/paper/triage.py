@@ -22,7 +22,7 @@ from typing import Any
 
 from .. import journal, storage
 from ..config import NY
-from . import options, replay, side
+from . import options, packets, replay, side
 
 log = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ def deterministic_prefilter(
 
 def _packet_snippet(session: str, slot: str, name: str, max_chars: int = 500) -> str:
     """Read the opening snippet of a pre-fetched SEC packet (`data/pass-packets/<session>-<slot>/<name>.md`) if present."""
-    p = Path("data/pass-packets") / f"{session}-{slot}" / f"{name}.md"
+    p = Path("data/pass-packets") / f"{session}-{slot}" / f"{packets._safe_name(name)}.md"
     if not p.exists():
         return ""
     try:
