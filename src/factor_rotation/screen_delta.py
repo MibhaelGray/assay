@@ -618,14 +618,18 @@ def _run_delta_agent(
 ) -> dict[str, Any]:
     """Run one isolated headless Claude Sonnet 5.5 research agent (WebSearch + WebFetch + packet + edgar/quotes only)."""
     exe = passes.binary()
+    api_key = os.environ.get("FR_SHADOW_API_KEY")
     token = os.environ.get("FR_CLAUDE_TOKEN")
-    if not exe or not token:
-        raise RuntimeError("Claude Code binary not found" if not exe else "FR_CLAUDE_TOKEN is not set in .env")
+    if not exe or (not api_key and not token):
+        raise RuntimeError("Claude Code binary not found" if not exe else "neither FR_SHADOW_API_KEY nor FR_CLAUDE_TOKEN is set in .env")
     env = {
         k: v for k, v in os.environ.items()
-        if k not in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT")
+        if k not in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
     }
-    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    if api_key:
+        env["ANTHROPIC_API_KEY"] = api_key
+    else:
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
     env["CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION"] = "15"
     allowed = [

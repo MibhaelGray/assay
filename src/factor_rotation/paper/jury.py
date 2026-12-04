@@ -15,12 +15,15 @@ from __future__ import annotations
 
 import concurrent.futures
 import json
+import os
+import subprocess
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .. import journal, storage
+from .. import journal, passes, storage
 from ..config import NY
 from . import features, replay, rules
 
@@ -31,6 +34,44 @@ PREFILTER_DROP_SETUPS = frozenset({
     "stretched", "basket_stretched", "factor_stretched",
     "breakout", "basket_breakout", "basket_big_move", "peer_readthrough",
 })
+
+
+def _shadow_claude_runner(prompt: str, *, model: str, effort: str, timeout: int = replay.DEFAULT_TIMEOUT) -> dict[str, Any]:
+    """Use `FR_SHADOW_API_KEY` (Console API credits) when set, else fall back to `replay._claude_runner` (OAuth)."""
+    api_key = os.environ.get("FR_SHADOW_API_KEY")
+    if not api_key:
+        return replay._claude_runner(prompt, model=model, effort=effort, timeout=timeout)
+    exe = passes.binary()
+    if not exe:
+        raise RuntimeError("Claude Code binary not found")
+    env = {
+        k: v for k, v in os.environ.items()
+        if k not in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_OAUTH_TOKEN")
+    }
+    env["ANTHROPIC_API_KEY"] = api_key
+    env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+    cmd = [
+        exe, "-p",
+        "--model", model,
+        "--effort", effort,
+        "--output-format", "json",
+        "--tools", "",
+        "--strict-mcp-config",
+        "--setting-sources", "",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+        "--max-turns", "1",
+        "--permission-mode", "dontAsk",
+        "--system-prompt", replay._SYSTEM_PROMPT,
+    ]
+    with tempfile.TemporaryDirectory(prefix="fr-jury-") as empty_dir:
+        done = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, cwd=empty_dir)
+    if done.returncode != 0 and not done.stdout.strip():
+        raise RuntimeError(f"claude exited {done.returncode}: {done.stderr[-250:].strip()}")
+    reply = json.loads(done.stdout)
+    if reply.get("is_error"):
+        raise RuntimeError(f"claude error: {str(reply.get('result'))[:200]}")
+    return {"text": reply.get("result") or "", "cost_usd": reply.get("total_cost_usd")}
 
 
 def _run_one_ballot(
@@ -58,7 +99,7 @@ def _run_one_ballot(
         f"{header_md}\n\n---\n\n## Judging Instructions\n\n"
         f"{rubric}\n\n{replay._COMPACT_SCHEMA_INSTRUCTIONS}\n\n---\n\n## Candidates\n\n{body}"
     )
-    call = runner or replay._claude_runner
+    call = runner or _shadow_claude_runner
     cand_names = [nm for nm, _ in blocks]
     cand_by_name = {c["name"]: c for c in screen.get("candidates") or []}
     last_err: Exception | None = None
