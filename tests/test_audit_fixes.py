@@ -667,6 +667,26 @@ class Audit1127(unittest.TestCase):
         self.assertEqual(seen["start"], 4)
         self.assertEqual(_entries._id_number("2026-11-25-S03"), 3)
 
+    def test_make_trades_handles_proposal_with_null_signal(self):
+        from datetime import date as _date
+        from unittest import mock as _mock
+        from factor_rotation.paper import book as _book, entries as _entries, rules as _rules
+
+        state = {"trades": [], "marks": {"midday": {"prices": {"HQY": 100.0, "XLF": 50.0}}}}
+        take = {"id": "2026-12-02-P26", "long": ["HQY"], "short": ["XLF"], "signal": None}
+        built = [{"id": "2026-12-02-A01", "proposal_id": "2026-12-02-P26",
+                  "legs": [{"symbol": "HQY", "side": "long", "shares": 100, "ref_price": 100.0},
+                           {"symbol": "XLF", "side": "short", "shares": 200, "ref_price": 50.0}]}]
+        record = {"new": [], "skipped": []}
+        with _mock.patch.object(_book, "capital", return_value=1_000_000), \
+                _mock.patch.object(_rules, "proposal_trades", return_value=(built, [])), \
+                _mock.patch.object(_rules, "apply_caps", return_value=(built, [])):
+            made = _entries.make_trades(_book.MAIN, "midday", [take], _date(2026, 12, 2),
+                                        state, [], lambda symbols: {"HQY": 5e7, "XLF": 1e9}, record, None)
+        self.assertEqual(len(made), 1)
+        self.assertEqual(made[0]["pass"], "midday")
+        self.assertNotIn("atr_pct", made[0])
+
     def test_an_overnight_sweep_with_no_spy_quote_counts_as_no_sweep(self):
         from factor_rotation import screen as _screen
         good = {"bid": 99.9, "ask": 100.1, "last": 100.0, "volume": 5000.0}
