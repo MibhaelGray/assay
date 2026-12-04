@@ -27,7 +27,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from .. import edgar, journal, screen
+from .. import caps as caps_mod, edgar, journal, screen
 from ..config import NY
 from . import options, replay, side, triage
 
@@ -105,15 +105,14 @@ EDGAR_ITEM_BOOST: dict[str, float] = {
 
 
 def _load_market_caps() -> dict[str, float]:
-    p = Path("data/market_caps.json")
-    if not p.exists():
-        return {}
-    try:
-        doc = json.loads(p.read_text())
-        raw = doc.get("caps") if isinstance(doc, dict) and "caps" in doc else doc
-        return {k: float(v) for k, v in (raw or {}).items() if isinstance(v, (int, float)) and v > 0}
-    except (OSError, ValueError):
-        return {}
+    doc = caps_mod.load()
+    raw = doc.get("caps") if isinstance(doc, dict) else {}
+    out: dict[str, float] = {}
+    for sym, info in (raw or {}).items():
+        val = info.get("cap") if isinstance(info, dict) else info
+        if isinstance(val, (int, float)) and val > 0:
+            out[sym] = float(val)
+    return out
 
 
 def quant_priority_score(

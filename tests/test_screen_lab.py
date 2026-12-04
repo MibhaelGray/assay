@@ -266,6 +266,46 @@ class TestScreenLab(unittest.TestCase):
             self.assertEqual(res2["cached"], 2)
             self.assertEqual(len(calls), 2)
 
+    def test_space_tickers_roundtrip_in_bars_matrix_and_score_deltas(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bdir = root / "bars_daily"
+            ddir = root / "delta"
+            bdir.mkdir()
+            ddir.mkdir()
+            dates = pd.bdate_range("2026-06-01", periods=90)
+            for fname, px in (("symbol=SPY.parquet", 500.0), ("symbol=BF_B.parquet", 30.0)):
+                df = pd.DataFrame({
+                    "date": dates,
+                    "open": px,
+                    "high": px * 1.01,
+                    "low": px * 0.99,
+                    "close": [px * (1.0 + 0.002 * i) for i in range(len(dates))],
+                    "volume": 1_000_000.0,
+                })
+                df.to_parquet(bdir / fname)
+
+            sess = dates[-10].date().isoformat()
+            (ddir / f"{sess}-night.json").write_text(json.dumps({
+                "session": sess,
+                "pass": "night",
+                "delta": [{
+                    "symbol": "BF B", "setup": "earnings_report", "direction": "long",
+                    "in_v6_universe": True, "hedge_etf": "SPY",
+                    "mark_price": 30.0, "hedge_price": 500.0,
+                }],
+            }))
+            with patch.object(screen_lab, "BARS_DIR", bdir), \
+                    patch.object(screen_delta, "DELTA_SCREENS_DIR", ddir):
+                _, frames = screen_lab._load_bars_matrix(min_rows=80)
+                self.assertIn("BF B", frames)
+                self.assertNotIn("BF_B", frames)
+                scored = screen_delta.score_deltas()
+            self.assertEqual(scored["scored"], 1)
+            self.assertEqual(scored["rows"][0]["symbol"], "BF B")
+
 
 if __name__ == "__main__":
     unittest.main()

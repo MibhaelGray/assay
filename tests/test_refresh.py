@@ -146,6 +146,27 @@ class CollectRecent(unittest.TestCase):
         self.assertEqual(out["full"], [])
         write.assert_called_once()
 
+    def test_collect_recent_aborts_after_probe_when_offline(self):
+        syms = [f"S{i:02d}" for i in range(12)]
+        with mock.patch("yfinance.download", return_value=pd.DataFrame()) as down, \
+                mock.patch.object(bars, "collect") as full:
+            out = bars.collect_recent(syms)
+        self.assertEqual(down.call_count, 1)
+        self.assertEqual(len(down.call_args.args[0]), 3)
+        full.assert_not_called()
+        self.assertEqual(out["full"], [])
+        self.assertEqual(out["failed"], syms)
+
+    def test_quotes_stops_after_dns_error(self):
+        class DNSError(Exception):
+            pass
+
+        syms = [f"S{i:03d}" for i in range(bars.QUOTE_CHUNK + 5)]
+        with mock.patch("yfinance.data.YfData.get_raw_json", side_effect=DNSError("no dns")) as get_json:
+            out = bars._quotes(syms)
+        self.assertEqual(out, {})
+        self.assertEqual(get_json.call_count, 1)
+
 
 def quote(symbol="AAA", price=103.0, day="2026-11-10", **over):
     stamp = pd.Timestamp(f"{day} 11:00", tz="America/New_York").timestamp()

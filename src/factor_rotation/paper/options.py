@@ -71,7 +71,7 @@ def _num(v, digits: int = 4) -> float | None:
 
 def _rv20(symbol: str, as_of: date) -> tuple[float | None, float | None]:
     """(last_close, 20d annualized realized volatility) strictly <= as_of from local daily bars."""
-    p = Path("data/bars_daily") / f"symbol={symbol}.parquet"
+    p = Path("data/bars_daily") / f"symbol={symbol.replace(' ', '_')}.parquet"
     if not p.exists():
         return None, None
     try:
