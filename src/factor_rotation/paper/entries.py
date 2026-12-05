@@ -247,29 +247,63 @@ def _daily_move(trade: dict) -> float | None:
     return None
 
 
+def _core(trade: dict) -> set[str]:
+    """The symbols on the trade's own side (the names it is long for a long, short for a short), not its hedge."""
+    side = "short" if trade.get("direction") == "short" else "long"
+    return {l["symbol"] for l in trade["legs"] if l["side"] == side}
+
+
+def _chased_before(trade: dict, state: dict) -> dict | None:
+    """An earlier trade this session, in the same direction on a same name, that the chasing guard passed on.
+    A later pass taking the name again is a retake: it is measured from that trade's mark, not its own."""
+    core = _core(trade)
+    for o in state.get("trades") or []:
+        if o is trade or o.get("id") == trade.get("id") or "not chasing" not in (o.get("stood_down") or ""):
+            continue
+        if o.get("direction") == trade.get("direction") and core & _core(o):
+            return o
+    return None
+
+
 def _chased(trade: dict, state: dict, books: dict, now: datetime) -> str | None:
     """When a deferred or delayed trade is ready to enter, check whether the spread already ran > MAX_CHASE_ATR
-    in our direction since the pass was marked. Returns the reason to stand it down, or None."""
-    m = (state.get("marks") or {}).get(trade.get("pass"))
-    if not m or not m.get("prices"):
-        return None
-    mark_at = datetime.fromisoformat(m["at"]) if m.get("at") else None
-    delayed = bool(trade.get("deferred_from") or trade.get("defer_regular")
-                   or (mark_at is not None and now - mark_at >= DRIFT_GUARD_AFTER))
-    if not delayed:
-        return None
+    in our direction since the pass was marked. A retake of a trade the guard already passed on this session
+    is always checked, from the earlier trade's mark, so a new pass's new price can't undo the pass.
+    Returns the reason to stand it down, or None."""
+    marks = state.get("marks") or {}
+    prior = _chased_before(trade, state)
+    if prior:
+        entry = {l["symbol"]: l["ref_price"] for l in prior["legs"] if l.get("ref_price")}
+        entry.update(((marks.get(prior.get("pass")) or {}).get("prices")) or {})
+    else:
+        m = marks.get(trade.get("pass"))
+        if not m or not m.get("prices"):
+            return None
+        mark_at = datetime.fromisoformat(m["at"]) if m.get("at") else None
+        delayed = bool(trade.get("deferred_from") or trade.get("defer_regular")
+                       or (mark_at is not None and now - mark_at >= DRIFT_GUARD_AFTER))
+        if not delayed:
+            return None
+        entry = m["prices"]
     daily = _daily_move(trade)
     if not daily:
         return None
-    entry = m["prices"]
     longs = [l["symbol"] for l in trade["legs"] if l["side"] == "long"]
     shorts = [l["symbol"] for l in trade["legs"] if l["side"] == "short"]
+    priced = lambda s: s in entry and s in books and bool(entry[s])  # noqa: E731
+    if prior and not all(priced(s) for s in [*longs, *shorts]):
+        # The retake's hedge may be one the earlier trade never marked: measure its own side alone.
+        core = _core(trade)
+        longs, shorts = [s for s in longs if s in core], [s for s in shorts if s in core]
     legs = [*longs, *shorts]
-    if any(s not in entry or s not in books or not entry[s] for s in legs):
+    if not legs or not all(priced(s) for s in legs):
         return None
     w = journal._weights({"long": longs or None, "short": shorts or None})
     move = sum(w[s] * (((books[s][0] + books[s][1]) / 2) / entry[s] - 1) for s in legs)
     if move > MAX_CHASE_ATR * daily:
+        if prior:
+            return (f"moved {move:+.1%} ({move / daily:+.1f} ATR) in our direction since {prior['id']} was marked, "
+                    f"which was passed on as chased; not chasing a retake")
         return f"moved {move:+.1%} ({move / daily:+.1f} ATR) in our direction before entry; not chasing"
     return None
 

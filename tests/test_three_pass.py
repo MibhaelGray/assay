@@ -451,6 +451,31 @@ class Enter(Taking):
         self.assertEqual((b.sent, r["passed"]), ([], [f"{DAY}-S01"]))
         self.assertIn("not chasing", r["warnings"][0])
 
+    def retake(self, aaa):
+        """The night take on AAA is passed on as chased at 8:35 AM CT; the morning pass, marked with AAA at `aaa`,
+        takes AAA long again and the order job runs at once."""
+        self.night_take(verdict("AAA", 1))  # atr_pct=0.02, marked at AAA=50, HHH=100
+        b = Broker()
+        self.enter(SUNDAY_NIGHT, b, books={"AAA": (49.0, 51.0), "HHH": (99.95, 100.05)})
+        self.enter(datetime(2026, 11, 9, 9, 35, tzinfo=NY), b, books={"AAA": (51.45, 51.55), "HHH": (99.95, 100.05)})
+        self.prices["AAA"] = aaa
+        self.screen("morning", "AAA")
+        self.record("morning", MORNING, verdict("AAA", 1))
+        return b, self.enter(MORNING, b, books={"AAA": (aaa - 0.05, aaa + 0.05), "HHH": (99.95, 100.05)})
+
+    def test_a_retake_of_a_chased_trade_is_measured_from_the_first_mark(self):
+        # The morning pass's own mark is 51.50, so the retake hasn't moved since it; from the night's 50 it is +3%
+        b, r = self.retake(51.5)
+        self.assertEqual((b.sent, r["passed"]), ([], [f"{DAY}-S02"]))
+        self.assertIn(f"since {DAY}-S01 was marked", r["warnings"][0])
+        self.assertIn("not chasing a retake", r["warnings"][0])
+
+    def test_a_retake_enters_once_the_move_has_come_back_inside_the_guard(self):
+        # Back to 50.50, +1% from the night's mark (0.5 ATR): the retake enters
+        b, r = self.retake(50.5)
+        self.assertEqual(r["passed"], [])
+        self.assertEqual({o["symbol"] for o in b.sent if o["trade_id"] == f"{DAY}-S02"}, {"AAA", "HHH"})
+
     def test_no_overnight_market_queues_for_regular_hours_but_a_gateway_fault_waits(self):
         nothing = {"AAA": "the gateway sent no bid or ask within 8 seconds and gave no reason"}
         refused = {"AAA": "the live IBKR login is in use somewhere else (IBKR error 10197)"}
