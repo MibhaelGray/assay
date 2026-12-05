@@ -489,7 +489,7 @@ def score_deltas() -> dict[str, Any]:
 
     def _closes(sym: str) -> pd.Series | None:
         if sym not in bar_cache:
-            p = screen_lab.BARS_DIR / f"symbol={sym}.parquet"
+            p = screen_lab.BARS_DIR / f"symbol={sym.replace(' ', '_')}.parquet"
             if not p.exists():
                 bar_cache[sym] = pd.Series(dtype=float)
             else:

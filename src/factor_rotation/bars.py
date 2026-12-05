@@ -221,7 +221,15 @@ def collect_recent(symbols: list[str], days: int = 5) -> dict:
         columns = set(data.columns.get_level_values(0)) if not data.empty else set()
         return {t: f for t in names if t in columns and not (f := _frame(tickers[t], data[t], repair=False)).empty}
 
-    got = pull(list(tickers))
+    all_tickers = list(tickers)
+    if len(all_tickers) >= 10:
+        probe = pull(all_tickers[:3])
+        if not probe:
+            log.warning("recent_bars_aborted_offline symbols=%d", len(symbols))
+            return {"symbols": len(symbols), "full": [], "failed": list(symbols), "suspect": []}
+        got = probe | pull(all_tickers[3:])
+    else:
+        got = pull(all_tickers)
     if late := [t for t in tickers if t not in got]:
         got |= pull(late)
 
@@ -265,6 +273,8 @@ def _quotes(tickers: list[str], fields: str = QUOTE_FIELDS) -> dict[str, dict]:
             out.update({q["symbol"]: q for q in body["quoteResponse"]["result"]})
         except Exception as e:
             log.warning("bulk_quote_failed batch=%d error=%r", i // QUOTE_CHUNK, e)
+            if type(e).__name__ == "DNSError":
+                break
     return out
 
 

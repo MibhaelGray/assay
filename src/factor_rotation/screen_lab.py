@@ -147,7 +147,7 @@ def _load_bars_matrix(min_rows: int = 120) -> tuple[pd.DatetimeIndex, dict[str, 
 
     frames: dict[str, pd.DataFrame] = {"SPY": spy_df}
     for p in sorted(BARS_DIR.glob("symbol=*.parquet")):
-        sym = p.stem.removeprefix("symbol=")
+        sym = p.stem.removeprefix("symbol=").replace("_", " ")
         if sym == "SPY":
             continue
         try:

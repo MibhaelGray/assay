@@ -409,6 +409,37 @@ class TestAsymmetricTwoStageDesk(unittest.TestCase):
                     self.assertEqual(p["decision"], "pass")
                     self.assertTrue(p["pass_case"]["why_not"])
 
+    def test_options_rv20_triage_packet_and_v7_market_caps(self):
+        import os
+        from factor_rotation.paper import options, screen_v7, triage
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bdir = root / "data" / "bars_daily"
+            bdir.mkdir(parents=True)
+            dates = pd.bdate_range("2026-10-01", periods=30)
+            closes = [30.0 + (i % 4) * 0.5 for i in range(len(dates))]
+            pd.DataFrame({"date": dates, "close": closes}).to_parquet(bdir / "symbol=BF_B.parquet")
+            pdir = root / "data" / "pass-packets" / "2026-12-04-night"
+            pdir.mkdir(parents=True)
+            (pdir / "BF_B.md").write_text("Brown-Forman 8-K summary")
+
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(root)
+                px, rv = options._rv20("BF B", date(2026, 12, 4))
+                self.assertAlmostEqual(px, closes[-1])
+                self.assertIsNotNone(rv)
+                self.assertGreater(rv, 0.0)
+                self.assertIn("Brown-Forman", triage._packet_snippet("2026-12-04", "night", "BF B"))
+            finally:
+                os.chdir(old_cwd)
+
+        fake_caps = {"caps": {"AAA": {"cap": 2_500_000_000, "as_of": "2026-12-04"}, "BBB": 8_000_000_000}}
+        with patch.object(screen_v7.caps_mod, "load", return_value=fake_caps):
+            loaded = screen_v7._load_market_caps()
+        self.assertEqual(loaded, {"AAA": 2_500_000_000.0, "BBB": 8_000_000_000.0})
+
 
 if __name__ == "__main__":
     unittest.main()
