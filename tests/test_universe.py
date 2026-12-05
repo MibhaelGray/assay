@@ -64,9 +64,9 @@ class SmallMidList(unittest.TestCase):
                               now=now or {}, have=set(have))
 
     def test_the_band_the_floor_the_price_and_the_history(self):
-        rows = [self.row("GOOD", 1.5e9), self.row("BIG", 3.5e9), self.row("TINY", 500e6), self.row("THIN", 1e9),
+        rows = [self.row("GOOD", 1.5e9), self.row("BIG", 11e9), self.row("TINY", 500e6), self.row("THIN", 1e9),
                 self.row("CHEAP", 1e9), self.row("NEW", 1e9), self.row("HELD", 1e9), self.row("NOBARS", 1e9)]
-        vols = {"GOOD": self.vol(30e6, usd20=18e6), "BIG": self.vol(90e6), "TINY": self.vol(90e6), "THIN": self.vol(24e6),
+        vols = {"GOOD": self.vol(20e6, usd20=12e6), "BIG": self.vol(90e6), "TINY": self.vol(90e6), "THIN": self.vol(14e6),
                 "CHEAP": self.vol(90e6, price=4.5), "NEW": self.vol(90e6, sessions=150), "HELD": self.vol(90e6)}
         doc, change = self.build(rows, vols, have={"HELD"})
         self.assertEqual(list(doc["stocks"]), ["GOOD"])                 # the 60-session median decides, not the 20
@@ -85,16 +85,16 @@ class SmallMidList(unittest.TestCase):
     def test_a_name_in_the_list_stays_on_the_looser_bar_and_keeps_its_date(self):
         steady = ["KA", "KB", "KC", "KD"]                                # enough stayers that the rebuild isn't refused
         now = {s: {"index": "smallmid", "added": "2026-10-01"} for s in ("SLIPPED", "GREW", "FADED", "GONE", "JOINED", *steady)}
-        rows = [self.row("SLIPPED", 2e9), self.row("GREW", 3.8e9), self.row("FADED", 2e9), self.row("JOINED", 2e9), self.row("FRESH", 2e9),
-                self.row("LARGE", 3.8e9), *(self.row(s, 2e9) for s in steady)]
-        vols = {"SLIPPED": self.vol(16e6), "GREW": self.vol(40e6), "FADED": self.vol(14e6), "JOINED": self.vol(40e6), "FRESH": self.vol(16e6),
+        rows = [self.row("SLIPPED", 2e9), self.row("GREW", 11e9), self.row("FADED", 2e9), self.row("JOINED", 2e9), self.row("FRESH", 2e9),
+                self.row("LARGE", 11e9), *(self.row(s, 2e9) for s in steady)]
+        vols = {"SLIPPED": self.vol(12e6), "GREW": self.vol(40e6), "FADED": self.vol(9e6), "JOINED": self.vol(40e6), "FRESH": self.vol(12e6),
                 "LARGE": self.vol(40e6), **{s: self.vol(40e6) for s in steady}}
         doc, change = self.build(rows, vols, now=now, have={"JOINED"})
-        self.assertEqual(sorted(doc["stocks"]), ["GREW", *steady, "SLIPPED"])     # $16M and $3.8B keep a name; neither gets one in
+        self.assertEqual(sorted(doc["stocks"]), ["GREW", *steady, "SLIPPED"])     # $12M and $11B keep a name; neither gets one in
         self.assertEqual(doc["stocks"]["SLIPPED"]["added"], "2026-10-01")
         self.assertEqual(change["added"], [])
         self.assertEqual(set(change["left"]), {"FADED", "GONE", "JOINED"})
-        self.assertIn("$14M", change["left"]["FADED"])
+        self.assertIn("$9M", change["left"]["FADED"])
 
     def test_a_rebuild_that_would_gut_the_list_is_refused(self):
         now = {s: {"index": "smallmid"} for s in "ABCDEFGHIJ"}

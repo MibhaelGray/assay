@@ -62,7 +62,7 @@ COLUMNS = [
     ("door", "decision", "disclosure (something was published) or market_move (the price moved)"),
     ("route", "decision", "earnings, edgar_filing, peer_readthrough, volume_shock, macro_etf_shock, chart_control or own"),
     ("door_recorded", "decision", "True when the screen recorded door and route (from 2026-11-25); False when derived from the setup"),
-    ("tier", "decision", "universe tier: smallmid ($600M to $3B, $25M a day; listed from 2026-11-29), etf_basket (fund, basket or factor pair) or large_mid (the rest)"),
+    ("tier", "decision", "universe tier: smallmid ($600M to $10B, $15M a day; originally $600M-$3B / $25M from 2026-11-29, expanded 2026-12-05), etf_basket (fund, basket or factor pair) or large_mid (the rest)"),
     ("tier_recorded", "decision", "True when the tier was stamped as the verdict was recorded (from 2026-11-29); False when read from today's lists"),
     ("market_cap", "decision", "the stock's market value in dollars on the last session before the verdict: the latest pull (about monthly, caps.py) scaled by the stock's price change since it was pulled; blank for funds, baskets, pairs and the judge's own ideas"),
     ("market_cap_recorded", "decision", "True when the value was stamped as the verdict was recorded (from 2026-11-29); False when looked up afterwards (`fr caps --past`: also corrected for shares issued or bought back, where Yahoo keeps a history)"),

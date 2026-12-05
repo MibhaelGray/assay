@@ -45,7 +45,7 @@ EARNINGS_PATH = journal.JOURNAL / "reference" / "earnings.json"
 EDGAR_BACKFILL = Path("data/edgar/backfill/2025-12-01_2026-12-02.json")
 
 HEDGE_SET = tuple(screen.HEDGE_FUNDS)
-MIN_DOLLAR_VOL = 20e6
+MIN_DOLLAR_VOL = 15e6
 MIN_PRICE = 5.0
 HOLD_DAYS = 5
 HIGH_ALPHA_8K_ITEMS = frozenset({"5.01", "1.05", "2.04", "4.01", "1.01", "2.01", "1.02"})

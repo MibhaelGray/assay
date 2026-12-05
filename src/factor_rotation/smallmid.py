@@ -1,14 +1,15 @@
 """The small/mid tier of the screen's universe (smallmid_stocks.json): `fr smallmid`.
 
-The owner, 2026-11-28: add operating companies worth $600M to $3B that trade enough to be entered in regular hours
-inside the book's 0.5% spread cap (rules.py). The volume that takes isn't known yet, so the floor is $25M a day and
-the spread is measured on every verdict as it is judged (paper/spreads.py).
+The owner, 2026-12-05 (expanded from 2026-11-28's $600M-$3B / $25M tier): add US-listed operating companies worth
+$600M to $10B that trade enough to be entered in settled regular hours inside the book's 0.5% spread cap (rules.py).
+Recorded regular-hours spreads stay clean down into the $15M-$25M/day band, and the live spread gate catches any
+individual wide quote.
 
 What gets a name in, and what keeps it in:
 
-    in     market value $600M to $3B, median daily dollar volume of $25M or more over 60 sessions, a close of $5 or
+    in     market value $600M to $10B, median daily dollar volume of $15M or more over 60 sessions, a close of $5 or
            more, and 200 sessions of history (the screen's 200-day average needs them)
-    stays  market value $450M to $4B and a 60-session median of $15M or more
+    stays  market value $450M to $12B and a 60-session median of $10M or more
 
 The 60-session median, not 20: a 20-session window in an earnings month flatters a name's volume (24 of 216 names
 fell under the floor within three sessions of the 2026-11-24 list). The looser bar to stay keeps a name near an
@@ -38,10 +39,10 @@ PATH = Path(__file__).with_name("smallmid_stocks.json")
 LISTING = "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&download=true"
 AGENT = "Mozilla/5.0"
 
-CAP = (600e6, 3e9)           # market value to get in
-KEEP_CAP = (450e6, 4e9)      # and to stay
-FLOOR = 25e6                 # median daily dollar volume over WINDOW sessions to get in
-KEEP_FLOOR = 15e6            # and to stay
+CAP = (600e6, 10e9)          # market value to get in
+KEEP_CAP = (450e6, 12e9)     # and to stay
+FLOOR = 15e6                 # median daily dollar volume over WINDOW sessions to get in
+KEEP_FLOOR = 10e6            # and to stay
 WINDOW = 60
 MIN_PRICE = 5.0
 MIN_SESSIONS = 200
@@ -91,12 +92,11 @@ def current() -> dict[str, dict]:
 
 
 def taken() -> set[str]:
-    """Names the universe already has some other way: the funds, the largest stocks, the index and foreign lists
-    and the themed baskets' members."""
-    from .market import basket_library
-    members = {m["symbol"] for b in basket_library()["baskets"] for m in b["members"]}
+    """Names the universe already has in another fixed stock/fund list: ETFs, mega-cap constituents,
+    index_stocks.json and foreign_stocks.json. Basket membership is orthogonal (a small/mid stock can also
+    sit in a thematic basket without losing its smallmid tier)."""
     listed = {s for s, i in INDEX_STOCK_INFO.items() if i.get("index") != "smallmid"}
-    return {*ETFS, *CONSTITUENTS, *BARS_ONLY, *listed, *members}
+    return {*ETFS, *CONSTITUENTS, *BARS_ONLY, *listed}
 
 
 def volumes(symbols: list[str]) -> dict[str, dict]:
@@ -165,12 +165,12 @@ def build(today: date | None = None, rows: list[dict] | None = None, vols=None, 
     if now and len(stocks) < MAX_SHRINK * len(now):
         raise ValueError(f"the rebuild keeps {len(stocks)} of {len(now)} names; not writing that")
     doc = {
-        "note": "US-listed operating companies worth $600M to $3B with a median daily dollar volume of $25M or more "
-                "over 60 sessions, a close of $5 or more and 200 sessions of history, not already in the universe or a "
-                "themed basket (the owner, 2026-11-28). A name stays while it is worth $450M to $4B and trades $15M "
-                "a day. Funds, trusts, blank-check shells and property trusts are left out. Market value, sector and "
-                "industry from Nasdaq's screener; volume and price from Yahoo daily bars. Rebuilt by `fr smallmid --write` "
-                "(smallmid.py).",
+        "note": "US-listed operating companies worth $600M to $10B with a median daily dollar volume of $15M or more "
+                "over 60 sessions, a close of $5 or more and 200 sessions of history, not already in the index, "
+                "constituent or foreign lists (the owner, 2026-12-05). A name stays while it is worth $450M to $12B "
+                "and trades $10M a day. Funds, trusts, blank-check shells and property trusts are left out. Market "
+                "value, sector and industry from Nasdaq's screener; volume and price from Yahoo daily bars. Rebuilt "
+                "by `fr smallmid --write` (smallmid.py).",
         "updated": today.isoformat(),
         "rules": {"cap": list(CAP), "keep_cap": list(KEEP_CAP), "floor_usd": FLOOR, "keep_floor_usd": KEEP_FLOOR,
                   "window_sessions": WINDOW, "min_price": MIN_PRICE, "min_sessions": MIN_SESSIONS},

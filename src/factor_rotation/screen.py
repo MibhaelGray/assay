@@ -34,7 +34,7 @@ from .config import NY
 from .market import _regime, basket_library
 from .universe import BARS_ONLY, BROAD, ETFS, FACTOR_PAIRS, INDUSTRIES, SECTORS, screen_universe
 
-MIN_DOLLAR_VOLUME = 20e6
+MIN_DOLLAR_VOLUME = 15e6
 OVERNIGHT_CLIENT = 93   # the night screen's spread check: its own gateway connection, apart from the order job's
 OVERNIGHT_ROUNDS = 6    # times the shortlist is refilled after dropping names that can't trade overnight
 SWEEP_CLIENT = 94       # the overnight sweep's own gateway connection
