@@ -195,7 +195,7 @@ def make_trades(which: str, kind: str, takes: list[dict], session: date, state: 
     kept, capped = rules.apply_caps(made, counted, max_gross=cap * rules.MAX_GROSS_SHARE, max_symbol=cap * rules.MAX_SYMBOL_SHARE)
     by_prop = {p["id"]: p for p in takes}
     for t in kept:
-        nums = (by_prop.get(t.get("proposal_id")) or {}).get("signal", {}).get("numbers") or {}
+        nums = ((by_prop.get(t.get("proposal_id")) or {}).get("signal") or {}).get("numbers") or {}
         daily_move = nums.get("atr_pct") or nums.get("sd_20d")
         t.update({"pass": kind, "first_session": first_session(kind, session).isoformat(), "lead": rules.lead_leg(t, traded),
                   **({"atr_pct": round(float(daily_move), 5)} if daily_move else {})})
