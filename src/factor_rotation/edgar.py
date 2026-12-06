@@ -351,7 +351,8 @@ def _match_symbol(ciks: list[str], cik_to_sym: dict[int, str]) -> tuple[str, int
 
 def fetch_recent(symbols: list[str], as_of: date, lookback_days: int = 2, form4_lookback_days: int = 3,
                  fetcher=_get, max_form4_fetch: int = MAX_FORM4_FETCH, *,
-                 include_10b5_1: bool = False, include_sales: bool = False) -> dict:
+                 include_10b5_1: bool = False, include_sales: bool = False,
+                 form4_single_min: float = FORM4_SINGLE_MIN, form4_cluster_min: float = FORM4_CLUSTER_MIN) -> dict:
     """Recent high-signal SEC EDGAR filings for `symbols`, keyed by symbol.
 
     Never raises on missing SEC_USER_AGENT or transient SEC outages: returns {"ok": False, "error": ..., "by_symbol": {}}
@@ -583,7 +584,7 @@ def fetch_recent(symbols: list[str], as_of: date, lookback_days: int = 2, form4_
 
             total_val = sum(r.get("disc_value", r["value"]) for r in disc_rows)
             distinct = {n.upper() for r in disc_rows for n in r["names"]}
-            qualifies = total_val >= FORM4_SINGLE_MIN or (len(distinct) >= 2 and total_val >= FORM4_CLUSTER_MIN)
+            qualifies = total_val >= form4_single_min or (len(distinct) >= 2 and total_val >= form4_cluster_min)
             if not qualifies:
                 continue
             # If insiders dumped more stock on the open market than they bought in the same window, skip live buy trigger.

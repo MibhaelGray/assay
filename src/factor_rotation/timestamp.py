@@ -25,7 +25,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from . import journal
+from . import journal, profiles
 from .config import CT
 
 log = logging.getLogger(__name__)
@@ -74,7 +74,8 @@ def commit(session, name: str, root: Path | None = None, push: bool = True) -> d
         if _git("diff", "--cached", "--quiet", "--", *paths, cwd=top).returncode == 0:
             return {"commit": None}
         now = datetime.now(CT)
-        made = _git("commit", "--quiet", "-m", f"Journal {session}: {name} pass verdicts, committed as the pass ended",
+        tag = "SmallCap Journal" if profiles.is_smallcap() else "Journal"
+        made = _git("commit", "--quiet", "-m", f"{tag} {session}: {name} pass verdicts, committed as the pass ended",
                     "--", *paths, cwd=top)
         if made.returncode:
             return {"error": f"git commit: {(made.stderr or made.stdout).strip()[-200:]}"}

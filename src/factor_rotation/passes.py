@@ -19,7 +19,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import journal, storage, timestamp, transcripts
+from . import journal, profiles, storage, timestamp, transcripts
 from .config import NY  # importing config also loads FR_* settings from .env, the token among them
 
 log = logging.getLogger(__name__)
@@ -32,9 +32,9 @@ AGENT_EFFORT = "medium"   # what the skill tells the judge to start every agent 
 # nearly every agent ran out. This many lets 40 names have 40 or more each (CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION).
 WEB_SEARCHES = 2500
 PROMPTS = Path("deploy/passes")
-DRAFTS = Path("data/pass-drafts")
+DRAFTS = profiles.active().drafts_path
 SHADOW = Path("data/shadow-journal")
-LOGS = Path("data/pass-logs")
+LOGS = profiles.active().logs_path
 APP_BUILDS = Path.home() / "Library" / "Application Support" / "Claude" / "claude-code"
 READING = ["Read", "Glob", "Grep", "WebSearch", "WebFetch", "Agent", "Skill",
            f"Write({DRAFTS}/**)", f"Edit({DRAFTS}/**)", "Bash(uv run fr trading-day)", "Bash(uv run fr paper desk)",
@@ -151,9 +151,11 @@ def run(name: str, shadow: bool = False) -> dict:
                         "recorded": str(journal.JOURNAL / leaves), "message": f"The {name} pass for {sess} is already recorded."}
         except ValueError:
             pass
+    prof = profiles.active()
+    pfx = prof.alert_prefix
     start = datetime.now(CT)
     label = "late" if name.startswith("late") else name
-    watch.send(f"{label.capitalize()} pass started", f"The {label} pass started at {start:%-I:%M %p} CT. It usually takes 15 to 90 minutes.")
+    watch.send(f"{pfx}{label.capitalize()} pass started", f"The {pfx.lower()}{label} pass started at {start:%-I:%M %p} CT. It usually takes 15 to 90 minutes.")
     try:
         out = _run(name, shadow)
     except Exception as e:
@@ -161,11 +163,11 @@ def run(name: str, shadow: bool = False) -> dict:
     took = round((datetime.now(CT) - start).total_seconds() / 60)
     if out.get("ok"):
         if not out.get("already_recorded"):
-            watch.send(f"{label.capitalize()} pass recorded", f"The {label} pass recorded after {took} minutes; "
-                       "its takes go to the order job now.")
+            tail = "its takes go to the order job now." if prof.live_orders else "shadow marks and IBKR spreads are being recorded."
+            watch.send(f"{pfx}{label.capitalize()} pass recorded", f"The {pfx.lower()}{label} pass recorded after {took} minutes; {tail}")
     else:
         why = out.get("error") or "it ended without recording its verdicts"
-        watch.send(f"{label.capitalize()} pass FAILED", f"The {label} pass that started at {start:%-I:%M %p} CT failed after {took} minutes: {why[:200]}. Log: data/pass-logs.")
+        watch.send(f"{pfx}{label.capitalize()} pass FAILED", f"The {pfx.lower()}{label} pass that started at {start:%-I:%M %p} CT failed after {took} minutes: {why[:200]}. Log: {prof.logs_dir}.")
     return out
 
 
@@ -192,9 +194,12 @@ TRANSIENT_RETRY_WAIT = 30       # seconds before retrying a quick crash
 def _run(name: str, shadow: bool = False) -> dict:
     from .paper import proposals
 
+    prof = profiles.active()
+    drafts_dir = DRAFTS if DRAFTS != Path("data/pass-drafts") or prof.name == "swing" else prof.drafts_path
+    logs_dir = LOGS if LOGS != Path("data/pass-logs") or prof.name == "swing" else prof.logs_path
     now = datetime.now(NY)
-    LOGS.mkdir(parents=True, exist_ok=True)
-    log_path = LOGS / f"{now.date()}-{name}{'-shadow' if shadow else ''}.json"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    log_path = logs_dir / f"{now.date()}-{name}{'-shadow' if shadow else ''}.json"
 
     def fail(error: str) -> dict:
         out = {"pass": name, "ok": False, "shadow": shadow, "started": now.isoformat(timespec="seconds"),
@@ -203,13 +208,18 @@ def _run(name: str, shadow: bool = False) -> dict:
             storage.atomic_write_text(log_path, json.dumps(out, indent=1) + "\n")
         return out
 
+    if name not in prof.slots:
+        return fail(f"pass {name!r} is not enabled for profile {prof.name!r} (allowed: {', '.join(prof.slots)})")
     if name == "late":   # a late pass can run more than once a session: each run takes the next free name
         try:
             name = proposals.next_late(now)
-            log_path = LOGS / f"{now.date()}-{name}{'-shadow' if shadow else ''}.json"
+            log_path = logs_dir / f"{now.date()}-{name}{'-shadow' if shadow else ''}.json"
         except ValueError as e:
             return fail(str(e))
     spec = PASSES[name]
+    prompt_file = PROMPTS / f"{prof.prompt_prefix}-{'late' if name.startswith('late') else name}.md"
+    if not prompt_file.exists():
+        prompt_file = PROMPTS / spec["prompt"]
     exe, token = binary(), os.environ.get("FR_CLAUDE_TOKEN")
     if not exe or not token:
         return fail("Claude Code not found" if not exe else "FR_CLAUDE_TOKEN is not set in .env")
@@ -222,20 +232,35 @@ def _run(name: str, shadow: bool = False) -> dict:
     if not shadow and _is_recorded(root, session, name):
         return {"pass": name, "ok": True, "already_recorded": True, "shadow": shadow,
                 "started": now.isoformat(timespec="seconds"), "minutes": 0.0, "recorded": str(root / leaves)}
-    DRAFTS.mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": token, "FR_JOURNAL_DIR": str(root.resolve()),
+    drafts_dir.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": token, "FR_PROFILE": prof.name,
+           "FR_JOURNAL_DIR": str(root.resolve()),
            "FR_JUDGE_MODEL": MODEL, "FR_JUDGE_EFFORT": EFFORT, "CLAUDE_CODE_SUBAGENT_MODEL": AGENT_MODEL,
            "FR_AGENT_EFFORT": AGENT_EFFORT,
            "CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": str(WEB_SEARCHES),
            # The owner's Claude auto-memory for this project was being put in front of the judge and every research
            # agent (found 2026-11-27): notes on results and past trades. A pass reads none of it.
            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-           **({"FR_PAPER_SEND": "0"} if shadow else {})}
+           **({"FR_PAPER_SEND": "0"} if (shadow or not prof.live_orders) else {})}
+    extra_reading: list[str] = []
+    if prof.name != "swing":
+        extra_reading = [
+            f"Write({drafts_dir}/**)", f"Edit({drafts_dir}/**)",
+            f"Read({prof.packets_path}/**)", f"Read({root}/**)",
+        ]
+    reading_tools = [*READING, *extra_reading]
+    allow_tools = [
+        f"Bash(uv run fr screen --live {name})", f"Bash(uv run fr paper judge {name})",
+        f"Bash(uv run fr paper propose {drafts_dir}/{name}.json)",
+        f"Bash(uv run fr paper postmortem {drafts_dir}/postmortem.json)", "Bash(uv run fr paper depth)",
+        "Bash(uv run fr paper hedges:*)", "Bash(uv run fr paper status)",
+    ]
     writes = [f"Write(/{root.resolve()}/research/**)", f"Edit(/{root.resolve()}/research/**)"]   # "//" marks an absolute path
     cmd = [exe, "-p", "--model", MODEL, "--effort", EFFORT, "--output-format", "json", "--permission-mode", "dontAsk",
-           "--allowedTools", *READING, *spec["allow"], *writes,
+           "--allowedTools", *reading_tools, *allow_tools, *writes,
            "--disallowedTools", *DISALLOWED]
-    prompt = (PROMPTS / spec["prompt"]).read_text() + HEADLESS
+    headless_text = HEADLESS.replace("data/pass-drafts", str(drafts_dir)) if str(drafts_dir) != "data/pass-drafts" else HEADLESS
+    prompt = prompt_file.read_text() + headless_text
     if name in proposals.LATE[1:]:
         prompt = AGAIN.format(name=name) + prompt
 
@@ -297,11 +322,30 @@ def _run(name: str, shadow: bool = False) -> dict:
 
 
 def _post_pass_archive(session, slot: str) -> None:
-    """Best-effort post-pass archival: 5m microstructure, options IV, and optional v8_jury shadow.
+    """Best-effort post-pass archival: shadow marks/spreads (for shadow-scored profiles like smallcap),
+    5m microstructure, options IV, and optional v8_jury shadow.
 
     Runs strictly AFTER live verdicts are recorded and committed, and never fails a pass.
     """
+    prof = profiles.active()
     sess_str = session.isoformat()
+    if not prof.live_orders:
+        try:
+            from .paper import entries
+            entries.record_shadow_marks(session, slot)
+        except Exception as e:  # noqa: BLE001
+            log.warning("post_pass_shadow_marks_failed session=%s slot=%s error=%r", sess_str, slot, e)
+        try:
+            import asyncio
+            from .paper import spreads
+            asyncio.run(spreads.keep())
+        except Exception as e:  # noqa: BLE001
+            log.warning("post_pass_shadow_spreads_failed session=%s slot=%s error=%r", sess_str, slot, e)
+        try:
+            from .paper import side
+            side.record()
+        except Exception as e:  # noqa: BLE001
+            log.warning("post_pass_shadow_side_failed session=%s slot=%s error=%r", sess_str, slot, e)
     try:
         from .paper import features
         features.extract_pass_features(sess_str, slot)

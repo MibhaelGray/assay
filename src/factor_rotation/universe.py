@@ -88,11 +88,14 @@ INDEX_STOCKS = sorted(s for s in INDEX_STOCK_INFO if s not in CONSTITUENTS)
 
 
 def cap_tier(name: str, kind: str = "stock") -> str:
-    """The universe tier a verdict's name belongs to, for scoring the tiers apart: smallmid (the $600M to $10B
-    tier), etf_basket (a fund, a basket or a factor pair) or large_mid (everything else: the S&P 500 and 400, the
-    big foreign listings, and any name from outside the lists)."""
+    """The universe tier a verdict's name belongs to, for scoring the tiers apart: smallcap (when running the
+    dedicated small-cap profile), smallmid (the $600M to $10B tier), etf_basket (a fund, a basket or a factor pair)
+    or large_mid (everything else: the S&P 500 and 400, the big foreign listings, and any name from outside the lists)."""
+    from . import profiles
     if kind in ("etf", "basket", "factor") or name in ETFS:
         return "etf_basket"
+    if profiles.is_smallcap():
+        return "smallcap"
     return "smallmid" if name in SMALLMID_STOCKS else "large_mid"
 
 

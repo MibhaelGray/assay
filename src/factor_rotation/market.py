@@ -122,7 +122,8 @@ BASKETS = journal.JOURNAL / "reference" / "baskets.json"
 
 
 def basket_library() -> dict:
-    return json.loads(BASKETS.read_text()) if BASKETS.exists() else {"baskets": []}
+    p = BASKETS if BASKETS.exists() else journal.ref_path("baskets.json")
+    return json.loads(p.read_text()) if p.exists() else {"baskets": []}
 
 
 def _day_move(closes: pd.Series, stored: float | None) -> float | None:

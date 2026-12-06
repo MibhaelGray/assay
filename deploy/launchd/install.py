@@ -47,6 +47,14 @@ SCHEDULE = {
     "pass-morning": ["09:45"],
     "pass-midday": ["13:00"],
 }
+# Optional small-cap profile schedule (opt-in via `python3 deploy/launchd/install.py --smallcap`).
+# Regular hours only (skips noisy small-cap overnight venues), staggered after the main swing book jobs.
+SMALLCAP_SCHEDULE = {
+    "smallcap-morning": ["09:55"],  # 8:55 AM CT (25m after open)
+    "smallcap-midday": ["13:15"],   # 12:15 PM CT
+    "smallcap-bars": ["16:40"],     # 3:40 PM CT (after swing bars)
+    "smallcap-nightly": ["19:20"],  # 6:20 PM CT (after swing nightly)
+}
 # job -> New York times on Sundays as well: the night pass for Monday's session
 SUNDAY = {"keep-awake": ["19:55"], "side-facts": ["22:15", "23:45"], "gateway-preflight": ["20:20"], "pass-night": ["20:30"]}
 # job -> seconds between runs, every day. The clock (clock.py) starts the timed jobs above. The order job looks for a newly recorded pass each minute; a run with
@@ -69,13 +77,21 @@ def plist(job: str, path_env: str, every=None) -> dict:
 
 
 def main() -> None:
+    all_schedules = {**SCHEDULE, **SMALLCAP_SCHEDULE}
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--uninstall", action="store_true")
-    p.add_argument("jobs", nargs="*", choices=[[], *SCHEDULE, *EVERY], help="only these jobs (default: all)")
+    p.add_argument("--smallcap", action="store_true",
+                   help="install/uninstall the opt-in small-cap profile jobs (smallcap-morning/midday/bars/nightly)")
+    p.add_argument("jobs", nargs="*", choices=[[], *all_schedules, *EVERY], help="only these jobs (default: all)")
     a = p.parse_args()
-    every = {job: n for job, n in EVERY.items() if not a.jobs or job in a.jobs}
-    schedule = {job: times for job, times in SCHEDULE.items() if not a.jobs or job in a.jobs}
+    if a.smallcap and not a.jobs:
+        every = {}
+        schedule = dict(SMALLCAP_SCHEDULE)
+    else:
+        every = {job: n for job, n in EVERY.items() if not a.jobs or job in a.jobs}
+        base_sched = all_schedules if a.jobs else SCHEDULE
+        schedule = {job: times for job, times in base_sched.items() if not a.jobs or job in a.jobs}
     if schedule and not a.uninstall:
         every = {"clock": EVERY["clock"], **every}   # a timed job never starts without the clock
     domain = f"gui/{os.getuid()}"

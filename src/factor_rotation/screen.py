@@ -92,27 +92,33 @@ def _fit(a: pd.Series, b: pd.Series) -> dict | None:
     return {"corr_60d": round(xy / (xx * yy) ** 0.5, 2), "beta_60d": round(xy / yy, 2)}
 
 
-def _pick_hedge(sym: str, r60: pd.DataFrame, basket_hedge: str | None) -> tuple[str, dict | None]:
+def _pick_hedge(sym: str, r60: pd.DataFrame, basket_hedge: str | None, *,
+                default_hedge: str | None = None, min_corr: float | None = None) -> tuple[str, dict | None]:
     """(hedge, how well it fits) for one name from its last 60 sessions of returns."""
+    from . import profiles
+
+    prof = profiles.active()
+    fallback = default_hedge or prof.default_hedge
+    floor = MIN_HEDGE_CORR if min_corr is None else min_corr
     if sym == "SPY":
         return "SPY", None
     if sym in ETFS:
         fit = _fit(r60[sym], r60["SPY"])
         if fit:
-            fit = {**fit, "chosen": "a fund is set against the market", "weak": fit["corr_60d"] < MIN_HEDGE_CORR}
+            fit = {**fit, "chosen": "a fund is set against the market", "weak": fit["corr_60d"] < floor}
         return "SPY", fit
     fits = {f: fit for f in {*HEDGE_FUNDS, *([basket_hedge] if basket_hedge else [])}
             if f in r60 and (fit := _fit(r60[sym], r60[f]))}
     if not fits:
-        return basket_hedge or "SPY", None
+        return basket_hedge or fallback, None
     best = max(sorted(fits), key=lambda f: fits[f]["corr_60d"])
     if basket_hedge in fits and fits[basket_hedge]["corr_60d"] >= fits[best]["corr_60d"] - KEEP_BASKET_WITHIN \
-            and fits[basket_hedge]["corr_60d"] >= MIN_HEDGE_CORR:
+            and fits[basket_hedge]["corr_60d"] >= floor:
         return basket_hedge, {**fits[basket_hedge], "chosen": "its basket's hedge", "weak": False}
-    if fits[best]["corr_60d"] >= MIN_HEDGE_CORR:
+    if fits[best]["corr_60d"] >= floor:
         return best, {**fits[best], "chosen": f"the best match of {len(fits)} funds", "weak": False}
-    spy = fits.get("SPY") or {"corr_60d": None, "beta_60d": None}
-    return "SPY", {**spy, "chosen": f"no fund moves with it (best {best} {fits[best]['corr_60d']:+.2f}); SPY by default", "weak": True}
+    fb_fit = fits.get(fallback) or fits.get("SPY") or {"corr_60d": None, "beta_60d": None}
+    return fallback, {**fb_fit, "chosen": f"no fund moves with it (best {best} {fits[best]['corr_60d']:+.2f}); {fallback} by default", "weak": True}
 
 
 def _fit_text(hedge: str, fit: dict | None) -> str | None:
@@ -419,17 +425,26 @@ def _features(df: pd.DataFrame) -> dict | None:
 
 
 def _names() -> list[str]:
+    from . import profiles, smallcap
+
+    if profiles.is_smallcap():
+        return sorted(set(smallcap.screen_universe()) - set(BARS_ONLY))
     return sorted({*screen_universe(), *_groups(), *earnings.symbols()} - set(BARS_ONLY))
 
 
 def build(edgar_events: dict | None = None, *, bounce: bool = False) -> dict:
     """The nightly screen, on settled daily bars (v8 two-channel + submodular ERV)."""
+    from . import profiles, screen_v8
+
+    prof = profiles.active()
     names = _names()
     frame = bars.load(names)
     as_of = frame.loc[frame["symbol"] == "SPY", "date"].max().date()
     if edgar_events is None:
-        edgar_events = edgar.fetch_recent([s for s in names if s not in ETFS], as_of)
-    from . import screen_v8
+        edgar_events = edgar.fetch_recent(
+            [s for s in names if s not in ETFS], as_of,
+            form4_single_min=prof.form4_single_min, form4_cluster_min=prof.form4_cluster_min,
+        )
     return screen_v8.run_v8(frame, edgar_events=edgar_events, bounce=bounce)
 
 
@@ -657,11 +672,12 @@ def build_live(slot: str, now: datetime | None = None, snaps: dict[str, dict] | 
     Stage-0 Headline Bouncer + submodular ERV selection). `snaps` stands in for the Yahoo pull,
     `books` for the night screen's overnight quotes (OvernightCheck), `sweep` for the overnight sweep,
     and `edgar_events` for the SEC EDGAR Door-1 filing pull (pass {} in tests to skip network)."""
-    from . import screen_v8
+    from . import profiles, screen_v8
     from .paper import proposals
 
-    if slot not in SLOTS:
-        raise ValueError(f"slot must be one of: {', '.join(SLOTS)}")
+    prof = profiles.active()
+    if slot not in prof.slots:
+        raise ValueError(f"slot must be one of: {', '.join(prof.slots)} (for profile {prof.name})")
     now = now or datetime.now(NY)
     session = proposals.pass_session(slot, now)
     names = _names()
@@ -670,7 +686,10 @@ def build_live(slot: str, now: datetime | None = None, snaps: dict[str, dict] | 
         raise RuntimeError("no live prices from Yahoo (SPY is missing), so there is no live screen")
     frame, snaps, partial = _with_live(bars.load(names), snaps)
     if edgar_events is None:
-        edgar_events = edgar.fetch_recent([s for s in names if s not in ETFS], now.date())
+        edgar_events = edgar.fetch_recent(
+            [s for s in names if s not in ETFS], now.date(),
+            form4_single_min=prof.form4_single_min, form4_cluster_min=prof.form4_cluster_min,
+        )
     swept = None
     if slot not in ("morning", "midday"):
         from .paper import entries
@@ -859,7 +878,9 @@ def summary(payload: dict) -> str:
         else:
             lines.append(f"EDGAR skipped: {ed.get('error', 'unavailable')}")
     if dropped_cap := payload.get("dropped_by_cap"):
-        lines.append("Outside the 25-slot cap by route: " + ", ".join(f"{k} {v}" for k, v in sorted(dropped_cap.items())))
+        from . import profiles
+        cap_n = profiles.get(payload.get("profile") or "swing").max_candidates
+        lines.append(f"Outside the {cap_n}-slot cap by route: " + ", ".join(f"{k} {v}" for k, v in sorted(dropped_cap.items())))
     if payload["held_back"]:
         lines.append("Held back (earnings inside the next session): " + ", ".join(c["name"] for c in payload["held_back"]))
     if payload.get("in_book"):

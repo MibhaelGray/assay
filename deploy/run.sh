@@ -26,7 +26,7 @@ fi
 # One job of a kind at a time. Paper jobs share /tmp/fr-paper.lock so gateway-preflight can't restart Docker in the
 # middle of an order run, and paper-enter uses a non-blocking lock (exiting 0 if busy) so minute ticks never pile up
 # behind gateway-preflight and starve paper-close before the MOC cutoff.
-case "${1:-}" in watch) lock=/tmp/fr-watch.lock ;; publish) lock=/tmp/fr-publish.lock ;; paper-*|gateway-preflight) lock=/tmp/fr-paper.lock ;; pass-*) lock=/tmp/fr-pass.lock ;; side-*) lock=/tmp/fr-side.lock ;; *) lock=/tmp/fr-ib.lock ;; esac
+case "${1:-}" in watch) lock=/tmp/fr-watch.lock ;; publish) lock=/tmp/fr-publish.lock ;; paper-*|gateway-preflight) lock=/tmp/fr-paper.lock ;; pass-*) lock=/tmp/fr-pass.lock ;; side-*) lock=/tmp/fr-side.lock ;; smallcap-*) lock=/tmp/fr-smallcap.lock ;; *) lock=/tmp/fr-ib.lock ;; esac
 if [ -z "${FR_LOCKED:-}" ]; then
   export FR_LOCKED=1
   if [ "${1:-}" = paper-enter ]; then
@@ -144,6 +144,32 @@ case "$1" in
     # Not on a half day: the market closes at 1:00 PM ET, when this pass would start.
     uv run fr trading-day --full || exit 0
     exec uv run fr pass midday ;;
+  smallcap-bars)
+    export FR_PROFILE=smallcap FR_JOURNAL_DIR=journal_smallcap FR_PAPER_SEND=0
+    uv run fr trading-day || exit 0
+    exec uv run fr --profile smallcap bars ;;
+  smallcap-morning)
+    export FR_PROFILE=smallcap FR_JOURNAL_DIR=journal_smallcap FR_PAPER_SEND=0
+    uv run fr trading-day || exit 0
+    exec uv run fr --profile smallcap pass morning ;;
+  smallcap-midday)
+    export FR_PROFILE=smallcap FR_JOURNAL_DIR=journal_smallcap FR_PAPER_SEND=0
+    uv run fr trading-day --full || exit 0
+    exec uv run fr --profile smallcap pass midday ;;
+  smallcap-nightly)
+    export FR_PROFILE=smallcap FR_JOURNAL_DIR=journal_smallcap FR_PAPER_SEND=0
+    uv run fr trading-day || exit 0
+    uv run fr --profile smallcap bars --intraday 5 || echo "smallcap 5-minute bars failed; tomorrow's pull covers today" >&2
+    uv run fr --profile smallcap earnings || echo "smallcap earnings dates failed; keeping the last pull" >&2
+    uv run fr --profile smallcap screen || echo "smallcap screen failed; run it by hand tonight" >&2
+    uv run fr --profile smallcap paper dataset || echo "smallcap verdict table failed; tomorrow's run rebuilds it" >&2
+    if [ -d journal_smallcap ]; then
+      git add -- journal_smallcap
+      git diff --cached --quiet -- journal_smallcap ||
+        git commit --quiet -m "SmallCap Journal $(TZ=America/New_York date +%F): screen, verdicts and dataset" -- journal_smallcap
+      retry git push --quiet || echo "smallcap push failed; main nightly push will carry it" >&2
+    fi
+    ;;
   nightly)
     uv run fr trading-day || exit 0
     # The repo may be a working checkout with edits in progress: stash them around the pull, and commit only

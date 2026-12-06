@@ -500,12 +500,51 @@ def dollar_volumes(symbols: list[str], sessions: int = 20) -> dict[str, float]:
     return {s: float(v) for s, v in (last["close"] * last["volume"]).groupby(last["symbol"]).mean().items() if v > 0}
 
 
+def record_shadow_marks(session: date, slot: str, *, now: datetime | None = None, prices_fn=None) -> dict:
+    """Record pass-time entry marks for a shadow-scored profile (e.g. `smallcap`) without sending any orders.
+
+    Writes `marks[slot]` and appends `slot` to `handled` in `<journal>/paper/entries/<session>.json` so `learn.py`,
+    `dataset.py`, `spreads.py`, and `replay.py` score every verdict against exact pass-time prices while leaving
+    `trades` empty and never touching the main paper broker.
+    """
+    from .. import profiles
+
+    now = now or datetime.now(NY)
+    prop_doc = proposals.load(session)
+    if not prop_doc:
+        return {"recorded": False, "reason": "no proposals file"}
+    pass_props = [p for p in prop_doc.get("proposals", []) if p.get("pass") == slot]
+    if not pass_props:
+        return {"recorded": False, "reason": f"no proposals for pass {slot}"}
+    bench = profiles.active().benchmark
+    hedges = {h for p in pass_props if (h := (p.get("signal") or {}).get("hedge"))}
+    syms = sorted({s for p in pass_props for s in [*p["long"], *p["short"]]} | hedges | {"SPY", bench})
+    px = (prices_fn or live.prices)(syms)
+    state = load(session) or {"session": session.isoformat(), "handled": [], "trades": [], "exits": [], "marks": {}, "runs": []}
+    if slot not in state["handled"]:
+        state["handled"].append(slot)
+    state.setdefault("marks", {})[slot] = {"at": now.isoformat(timespec="seconds"), "prices": px, "shadow": True}
+    book._write(path(session), state)
+    return {"recorded": True, "session": session.isoformat(), "pass": slot, "priced": len(px), "requested": len(syms)}
+
+
 async def run(now: datetime | None = None, broker=None, dry: bool = False, quotes=None, prices=None, volumes=None,
               stop_prices=None) -> dict:
     """One run. Returns the run's record; a run that did something is also kept in the session's file.
     `dry` is a run by hand: it works out the trades and orders and prints them, and writes and sends nothing.
     `quotes` stands in for `gateway_books`, `prices` for `live.prices`, `volumes` for `dollar_volumes` and
     `stop_prices` for `book.quotes` in tests."""
+    import os
+    from .. import profiles
+
+    prof = profiles.active()
+    if not prof.live_orders and os.environ.get("FR_SMALLCAP_SEND") != "1":
+        now = now or datetime.now(NY)
+        return {
+            "at": now.isoformat(timespec="seconds"), "venue": venue(now), "dry_run": True,
+            "passes": [], "new": [], "exits": [], "orders": [], "skipped": [], "warnings": [],
+            "note": f"profile {prof.name!r} is shadow-scored (no orders sent; set FR_SMALLCAP_SEND=1 with a dedicated account to trade)",
+        }
     now = now or datetime.now(NY)
     session = entry_session(now)
     where = venue(now)

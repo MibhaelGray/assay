@@ -30,7 +30,17 @@ MIN_COVER = 0.9   # a pull that values under this share of the names is a bad re
 
 
 def load() -> dict:
-    return json.loads(PATH.read_text()) if PATH.exists() else {"caps": {}}
+    from . import profiles, smallcap
+
+    p = PATH if PATH.exists() else journal.ref_path("market_caps.json")
+    doc = json.loads(p.read_text()) if p.exists() else {"caps": {}}
+    if profiles.is_smallcap():
+        caps = dict(doc.get("caps") or {})
+        for sym, info in smallcap.stocks().items():
+            if sym not in caps and info.get("market_cap"):
+                caps[sym] = {"cap": info["market_cap"], "as_of": info.get("added")}
+        return {**doc, "caps": caps}
+    return doc
 
 
 def names() -> list[str]:

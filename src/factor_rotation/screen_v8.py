@@ -141,7 +141,9 @@ Rules:
 
 def canonical_sector(symbol: str, hedge: str | None = None) -> str:
     """Normalize a stock's sector into one of the 11 canonical GICS sectors (falling back to hedge ETF)."""
-    info = universe.INDEX_STOCK_INFO.get(symbol) or {}
+    from . import smallcap
+
+    info = universe.INDEX_STOCK_INFO.get(symbol) or smallcap.stocks().get(symbol) or {}
     raw = str(info.get("sector") or "").strip().lower()
     if raw in _SECTOR_MAP:
         return _SECTOR_MAP[raw]
@@ -219,16 +221,19 @@ def _tape_metrics(f: dict, hedge: str, hedge_fit: dict | None, hedge_ret1: float
 def _symbol_candidate(sym: str, f: dict, hedge: str, hedge_fit: dict | None, hedge_ret: pd.Series,
                       hedge_ret1: float | None, reports: dict, days: screen._Days,
                       edgar_hits: list[dict] | None, groups: dict[str, list[dict]],
-                      slot: str | None = None) -> dict | None:
+                      slot: str | None = None, *, min_dollar_volume: float | None = None,
+                      min_atr_pct: float | None = None, smallcap_info: dict | None = None) -> dict | None:
     """Part 1: Two-channel state-change detector for one operating stock, or None."""
     # Operating-stock & pinned-buyout hygiene
     if sym in ETFS or sym in BARS_ONLY:
         return None
-    if float(f["close"]) < MIN_PRICE or float(f["usd_volume"]) < MIN_DOLLAR_VOLUME:
+    dv_floor = MIN_DOLLAR_VOLUME if min_dollar_volume is None else min_dollar_volume
+    atr_floor = MIN_ATR_PCT if min_atr_pct is None else min_atr_pct
+    if float(f["close"]) < MIN_PRICE or float(f["usd_volume"]) < dv_floor:
         return None
     atr14 = float(f.get("atr_pct") or 0.0)
     atr60 = float(f.get("atr_pct_60d") or atr14)
-    if atr14 < MIN_ATR_PCT or atr60 < MIN_ATR_PCT:
+    if atr14 < atr_floor or atr60 < atr_floor:
         return None
 
     edgar_hits = edgar_hits or []
@@ -422,6 +427,13 @@ def _symbol_candidate(sym: str, f: dict, hedge: str, hedge_fit: dict | None, hed
     }
     if all_links:
         cand["primary_links"] = all_links
+    if smallcap_info is not None:
+        cand["biotech"] = bool(smallcap_info.get("biotech"))
+        # Small-cap own-data base-rate warning: heavy-volume no-filing up spikes fade ~40-50 bp next session
+        if channel == "B:tape_shock" and not all_links and direction == "long" and vr >= 2.0:
+            warn = "heavy-volume no-filing spike fades ~40-50 bp next session (confirm real news before going long)"
+            cand["smallcap_warning"] = warn
+            cand["why"] = f"{cand['why']}; small-cap base rate: {warn}"
     if filed:
         cand["filed"] = filed
     return cand
@@ -528,7 +540,7 @@ def bounce_hits(cands: list[dict], session: str, slot: str, *, caps: dict[str, f
     return kept, killed, meta
 
 
-def compute_erv(c: dict, market_cap: float | None) -> float:
+def compute_erv(c: dict, market_cap: float | None, *, channel_a_boost: float = 0.0) -> float:
     """Step 2B: Unified Expected Research Value (ERV) replacing hard tiers & SHA-256 tie-breaks."""
     m = float(c.get("bouncer_m", c.get("m_prior", 1)))
     te = min(float(c.get("tape_energy") or 0.0), 5.0)
@@ -553,8 +565,9 @@ def compute_erv(c: dict, market_cap: float | None) -> float:
     h_corr = (c.get("hedge_fit") or {}).get("corr_60d")
     hedge_adj = 0.25 if (h_corr is not None and float(h_corr) >= 0.55) else 0.0
     fresh_adj = 0.35 if c.get("fresh", True) else -0.35
+    disc_adj = channel_a_boost if str(c.get("channel") or "").startswith("A") else 0.0
 
-    return round(1.0 * m + 0.65 * te + cap_adj + atr_adj + hedge_adj + fresh_adj, 3)
+    return round(1.0 * m + 0.65 * te + cap_adj + atr_adj + hedge_adj + fresh_adj + disc_adj, 3)
 
 
 def select_candidates(cands: list[dict], *, max_k: int = TOP, floor: float = MIN_MARGINAL_ERV) -> tuple[list[dict], list[dict]]:
@@ -697,6 +710,10 @@ def _every_hit_v8(all_active: list[dict], top: list[dict], rest: list[dict], kil
 def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | None = None, *,
            bounce: bool | None = None, bouncer_runner=None, excerpt_fetcher=None) -> dict:
     """Run the v8 two-channel screen + Stage-0 bouncer + submodular ERV candidate selector."""
+    from . import profiles, smallcap
+
+    prof = profiles.active()
+    sc_map = smallcap.stocks() if prof.name == "smallcap" else {}
     groups = screen._groups()
     baskets = basket_library()["baskets"]
     as_of_ts = frame.loc[frame["symbol"] == "SPY", "date"].max()
@@ -714,6 +731,7 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
     close = frame.pivot_table(index="date", columns="symbol", values="close").sort_index()
     rets = close.pct_change()
     spy_ret1 = float(rets["SPY"].iloc[-1])
+    iwm_ret1 = float(rets["IWM"].iloc[-1]) if "IWM" in rets and np.isfinite(rets["IWM"].iloc[-1]) else None
     spy_q = quotes.get("SPY")
     if screen._usable(spy_q) is not None:
         spy_mid = (spy_q["bid"] + spy_q["ask"]) / 2
@@ -750,12 +768,17 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
         feats[sym] = f
         if sym in ETFS or sym in BARS_ONLY:
             continue
-        hedge, fit = screen._pick_hedge(sym, r60, groups[sym][0]["hedge"] if sym in groups else None)
-        h_series = rets[hedge] if hedge in rets else rets["SPY"]
+        hedge, fit = screen._pick_hedge(
+            sym, r60, groups[sym][0]["hedge"] if sym in groups else None,
+            default_hedge=prof.default_hedge, min_corr=prof.min_hedge_corr,
+        )
+        h_series = rets[hedge] if hedge in rets else rets[prof.benchmark] if prof.benchmark in rets else rets["SPY"]
         h_ret1 = float(h_series.iloc[-1]) if not h_series.empty and np.isfinite(h_series.iloc[-1]) else spy_ret1
         cand = _symbol_candidate(
             sym, f, hedge, fit, h_series, h_ret1, reports, days,
             edgar_hits=edgar_by_sym.get(sym), groups=groups, slot=slot,
+            min_dollar_volume=prof.min_dollar_volume, min_atr_pct=prof.min_atr_pct,
+            smallcap_info=sc_map.get(sym) if prof.name == "smallcap" else None,
         )
         if cand is None:
             continue
@@ -811,14 +834,14 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
 
     # Step 2B: Compute unified Expected Research Value (ERV)
     for c in survivors:
-        c["erv_score"] = compute_erv(c, cap_map.get(c["name"]))
+        c["erv_score"] = compute_erv(c, cap_map.get(c["name"]), channel_a_boost=prof.channel_a_erv_boost)
         c["score"] = c["erv_score"]
     for c in killed:
         c["erv_score"] = 0.0
         c["score"] = 0.0
 
     # Step 2C: Greedy submodular sector-diverse selection + dynamic early stopping
-    top, rest = select_candidates(survivors, max_k=TOP, floor=MIN_MARGINAL_ERV)
+    top, rest = select_candidates(survivors, max_k=prof.max_candidates, floor=MIN_MARGINAL_ERV)
 
     # Night pass overnight spread annotations (does not drop; queues wide/quiet takes for 8:35 AM CT)
     check = (live_ or {}).get("check")
@@ -850,7 +873,7 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
     ext_mode = "overnight" if quotes else ("extended" if (spy_live and spy_live["phase"] != "regular") else None)
     themes = _theme_notes(baskets, feats, rets, as_of_ts, spy_ext, ext_mode)
 
-    liquid = {s for s, f in feats.items() if s not in ETFS and f["usd_volume"] >= MIN_DOLLAR_VOLUME}
+    liquid = {s for s, f in feats.items() if s not in ETFS and f["usd_volume"] >= prof.min_dollar_volume}
     upcoming = []
     for s in liquid:
         n = screen._next_report(s, reports, days)
@@ -860,6 +883,8 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
     upcoming.sort(key=lambda r: (r["sessions_away"], -r["usd_volume"]))
 
     brief_path = journal.JOURNAL / "briefs" / f"{as_of}.json"
+    if not brief_path.exists():
+        brief_path = journal.SHARED_REFERENCE.parent / "briefs" / f"{as_of}.json"
     calendar = json.loads(brief_path.read_text()).get("forced_flows", {}).get("calendar", {}) if brief_path.exists() else {}
     events = [{"event": k, **v} for k, v in calendar.items() if isinstance(v, dict) and v.get("sessions_away", 99) <= 5]
     edgar_meta = ({k: v for k, v in edgar_events.items() if k != "by_symbol"} if edgar_events else None)
@@ -869,12 +894,15 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
         "built_at": datetime.now(NY).isoformat(timespec="seconds"),
         "bars_settled": journal._bars_settled(as_of),
         "next_session": days.next.isoformat(),
+        "profile": prof.name,
+        "benchmark": prof.benchmark,
         "screen_version": "v8",
         "screened": len(feats),
         "hits_by_setup": counts,
         "hits_by_route": route_counts,
         "dropped_by_cap": dropped_by_cap,
         "spy_ret_1d": round(spy_ret1, 5),
+        **({"iwm_ret_1d": round(iwm_ret1, 5)} if iwm_ret1 is not None else {}),
         "shuffled": bool(live_),
         "candidates": presented,
         "more": [{k: c[k] for k in ("name", "kind", "setup", "channel", "sector", "door", "route",

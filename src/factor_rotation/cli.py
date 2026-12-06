@@ -8,7 +8,7 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import bars, drawdown, journal
+from . import bars, drawdown, journal, profiles
 from .config import NY
 from .universe import bar_universe
 
@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> None:
     logging.getLogger("ib_async").setLevel(logging.ERROR)
     logging.getLogger("ib_async.wrapper").setLevel(logging.CRITICAL)
     p = argparse.ArgumentParser(prog="fr")
+    p.add_argument("--profile", choices=sorted(profiles.PROFILES), default=None,
+                   help="book profile: swing (default, live paper book) or smallcap ($250M-$2.5B shadow-scored book)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("bars", help="pull daily adjusted bars")
@@ -70,6 +72,8 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--past", action="store_true", help="instead, look up the value on its own day of every stock verdict recorded without one")
     c = sub.add_parser("smallmid", help="rebuild the small/mid tier of the universe (smallmid.py); shows what would change")
     c.add_argument("--write", action="store_true", help="write smallmid_stocks.json and pull bar history for the names added")
+    c = sub.add_parser("smallcap", help="rebuild the dedicated small-cap universe ($250M-$2.5B, $5M+ ADV; smallcap.py)")
+    c.add_argument("--write", action="store_true", help="write smallcap_stocks.json and pull 5y daily bars for newly added symbols")
     c = sub.add_parser("baskets", help="check: do the themed baskets' members move together beyond their hedge? (basket_check.py)")
     c.add_argument("action", choices=["check"])
     c.add_argument("--json", action="store_true")
@@ -271,11 +275,21 @@ def main(argv: list[str] | None = None) -> None:
     rj.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     a = p.parse_args(argv)
+    if a.profile:
+        profiles.apply(a.profile)
+    elif os.environ.get("FR_PROFILE"):
+        profiles.apply(os.environ["FR_PROFILE"])
     if a.cmd == "bars":
         from .market import basket_library
         from .paper import book
-        watch = [m["symbol"] for b in basket_library()["baskets"] for m in b["members"]]
-        extra = sorted({s for s in [*watch, *book.symbols_held()] if s not in set(bar_universe())})
+        if profiles.is_smallcap():
+            from . import smallcap
+            base_syms = smallcap.screen_universe()
+            extra = sorted({s for s in book.symbols_held() if s not in set(base_syms)}) if book.ROOT.exists() else []
+        else:
+            base_syms = bar_universe()
+            watch = [m["symbol"] for b in basket_library()["baskets"] for m in b["members"]]
+            extra = sorted({s for s in [*watch, *book.symbols_held()] if s not in set(base_syms)})
         if a.intraday:
             from .paper import learn
             print(json.dumps(bars.collect_intraday(learn.intraday_symbols(), a.intraday)))
@@ -286,12 +300,13 @@ def main(argv: list[str] | None = None) -> None:
                 return
             print(json.dumps(bars.collect(extra, "2y")))
             return
-        symbols = [s.strip().upper() for s in a.symbols.split(",")] if a.symbols else bar_universe() + extra
+        symbols = [s.strip().upper() for s in a.symbols.split(",")] if a.symbols else base_syms + extra
         all_syms = symbols + ([] if a.symbols else list(bars.INDEXES))
         stats = bars.collect(all_syms, a.duration)
         print(json.dumps(stats))
         failed = stats.get("failed") or []
-        if not a.symbols and ("SPY" in failed or len(failed) > max(10, int(0.10 * len(all_syms)))):
+        bench = profiles.active().benchmark
+        if not a.symbols and (bench in failed or "SPY" in failed or len(failed) > max(10, int(0.10 * len(all_syms)))):
             sys.exit(1)
     elif a.cmd == "brief":
         as_of = date.fromisoformat(a.as_of) if a.as_of else _today()
@@ -377,6 +392,31 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"market values not refreshed: {e}; run `fr caps`")
         else:
             print("nothing written; --write writes the file")
+    elif a.cmd == "smallcap":
+        from . import smallcap
+        doc, change = smallcap.build()
+        print(
+            f"{change['names']} small-cap names ({change['biotech']} biotech, {change['names'] - change['biotech']} non-biotech) "
+            f"from a pool of {change['pool']}; {len(change['added'])} added, {len(change['left'])} left"
+        )
+        if change["added"]:
+            sample = " ".join(change["added"][:40])
+            more = f" (+{len(change['added']) - 40} more)" if len(change["added"]) > 40 else ""
+            print(f"added: {sample}{more}")
+        for s, why in sorted(change["left"].items())[:40]:
+            print(f"left: {s} ({why})")
+        if len(change["left"]) > 40:
+            print(f"  ... and {len(change['left']) - 40} more left")
+        if a.write:
+            from . import storage
+            print(smallcap.write(doc))
+            missing_bars = [s for s in doc["stocks"] if storage.stamp(bars.bars_path(s)) is None]
+            to_pull = sorted({*change["added"], *missing_bars})
+            if to_pull:
+                print(f"pulling 5y daily bars for {len(to_pull)} symbols without local history...")
+                print(json.dumps(bars.collect(to_pull, "5y")))
+        else:
+            print("nothing written; --write writes smallcap_stocks.json and backfills 5y bars")
     elif a.cmd == "caps":
         from . import caps
         if a.past:
@@ -740,8 +780,11 @@ def _research(a) -> None:
                 path, doc, notes = daily.record(d)
                 mine = [p for p in doc["proposals"] if p.get("pass") == d["pass"]]
                 takes = [p for p in mine if p["decision"] == "take"]
+                tail = ("The order job trades them within about a minute."
+                        if profiles.active().live_orders
+                        else "Shadow-scored profile: no broker orders are routed (marks and IBKR spreads are archived after the pass).")
                 print(f"{path}: the {d['pass']} pass for {doc['session']} is recorded: {len(mine)} verdicts, {len(takes)} takes, "
-                      f"{doc['passes'][-1]['reviews']} trades reviewed. The order job trades them within about a minute.")
+                      f"{doc['passes'][-1]['reviews']} trades reviewed. {tail}")
                 for p in takes:
                     legs = " / ".join(filter(None, [p["long"] and "long " + ", ".join(p["long"]), p["short"] and "short " + ", ".join(p["short"])]))
                     print(f"  {p['id']}  {p['name'][:24]:<24} conviction {p['conviction']}  {p['plan']['horizon_days']}d, stop {abs(p['plan']['stop']['spread_pct']):g}%  {legs}")

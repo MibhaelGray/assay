@@ -24,14 +24,14 @@ from statistics import mean
 import numpy as np
 import pandas as pd
 
-from .. import bars, journal, storage
+from .. import bars, journal, profiles, storage
 from ..analytics.technicals import atr
 from ..config import NY
 from . import learn, proposals, replay
 
 log = logging.getLogger(__name__)
 
-ROOT = Path("data/features")
+ROOT = profiles.active().features_path
 
 # Features evaluated in `study_features()`. `signed=True` multiplies the feature by (+1 long / -1 short)
 # so positive IC means "confirming institutional flow in the candidate's direction predicts higher returns".

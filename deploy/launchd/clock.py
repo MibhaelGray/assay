@@ -29,7 +29,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from install import AGENTS, LABEL, REPO, SCHEDULE, SUNDAY
+from install import AGENTS, LABEL, REPO, SCHEDULE, SMALLCAP_SCHEDULE, SUNDAY
 
 NY = ZoneInfo("America/New_York")
 STATE = REPO / "data" / "clock.json"
@@ -49,6 +49,10 @@ MAX_LATE: dict[str, int | None] = {
     "paper-sync": None,
     "nightly": None,
     "side-facts": None,
+    "smallcap-morning": 125,   # 09:55 -> up to 12:00 ET (leaves 30 min before 12:30 cutoff)
+    "smallcap-midday": 105,    # 13:15 -> up to 15:00 ET (leaves 30 min before 15:30 cutoff)
+    "smallcap-bars": None,
+    "smallcap-nightly": None,
 }
 CRITICAL = {"pass-morning", "pass-midday", "pass-night", "paper-close"}
 MAX_RETRIES = 5
@@ -65,7 +69,15 @@ def _minutes(hhmm: str) -> int:
 
 def todays(day: date) -> list[tuple[str, str]]:
     """(New York time, job) for everything scheduled on this New York day, in time order."""
-    table = SCHEDULE if day.weekday() < 5 else SUNDAY if day.weekday() == 6 else {}
+    if day.weekday() < 5:
+        table = dict(SCHEDULE)
+        for job, times in SMALLCAP_SCHEDULE.items():
+            if (AGENTS / f"{LABEL.format(job)}.plist").exists():
+                table[job] = times
+    elif day.weekday() == 6:
+        table = SUNDAY
+    else:
+        table = {}
     return sorted((t, job) for job, times in table.items() for t in times)
 
 

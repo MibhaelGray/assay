@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import storage
+from . import profiles, storage
 from .analytics import flows
 from .analytics.technicals import factor_pair_technicals, regime, symbol_technicals
 from .config import NY
@@ -25,7 +25,14 @@ from .bars import bars_path, load
 from .calendars import NYSE, close_time, is_half_day  # noqa: F401  (re-exported)
 from .universe import CONSTITUENTS, ETFS, INDEXES, bar_universe, idea_universe
 
-JOURNAL = Path(os.environ.get("FR_JOURNAL_DIR", "journal"))
+JOURNAL = Path(os.environ.get("FR_JOURNAL_DIR") or profiles.active().journal_dir)
+SHARED_REFERENCE = Path("journal") / "reference"
+
+
+def ref_path(filename: str) -> Path:
+    """Reference file under the active journal if present, otherwise the shared `journal/reference/` copy."""
+    local = JOURNAL / "reference" / filename
+    return local if local.exists() else SHARED_REFERENCE / filename
 
 
 def _calendar():

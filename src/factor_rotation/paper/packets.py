@@ -25,12 +25,12 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .. import edgar, journal, quotes, storage
+from .. import edgar, journal, profiles, quotes, storage
 from ..config import CT, NY
 
 log = logging.getLogger(__name__)
 
-ROOT = Path("data/pass-packets")
+ROOT = profiles.active().packets_path
 MARKET_SYMBOLS = ["SPY", "QQQ", "IWM", "DIA", "^VIX", "^TNX", "CL=F", "GC=F", "BTC-USD", "ES=F", "NQ=F"]
 
 # Published Federal Reserve FOMC decision dates (second day of each meeting, 2:00 PM ET announcement).

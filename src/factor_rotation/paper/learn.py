@@ -307,12 +307,17 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     m = marks or entries.marks(session, p["pass"])
     if not m:
         return None
+    from .. import profiles
+
+    bench = profiles.active().benchmark
     longs, shorts = override_legs if override_legs is not None else (p["long"], p["short"])
     legs = [*longs, *shorts]
     if not legs:
         return None
     entry = m["prices"]
-    if lost := [s for s in [*legs, "SPY"] if s not in entry]:
+    if bench not in entry and "SPY" in entry:
+        bench = "SPY"
+    if lost := [s for s in [*legs, bench] if s not in entry]:
         return {"status": "unpriced", "note": f"no price for {', '.join(lost)} when the {p['pass']} pass was acted on"}
     plan_cfg = override_plan if override_plan is not None else p["plan"]
     horizon = plan_cfg["horizon_days"]
@@ -322,7 +327,7 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     if _indexed is not None:
         close, raw_close = _indexed
     else:
-        close, raw_close = _index_bars(px[px["symbol"].isin([*legs, "SPY"])])
+        close, raw_close = _index_bars(px[px["symbol"].isin([*legs, bench])])
 
     def factor_on(sym: str, day: date) -> float:
         cs, rs = close.get(sym), raw_close.get(sym)
@@ -346,8 +351,8 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
 
     # `anchor` is the day the entry prices were taken, when they aren't the pass's own marks (as_planned).
     anchor_day = anchor or (journal.previous_trading_day(session) if p.get("pass") in proposals.NIGHT_KINDS else session)
-    f0 = {s: anchor_factor(s, anchor_day) for s in [*legs, "SPY"]}
-    adj_entry = {s: entry[s] * f0[s] for s in [*legs, "SPY"]}
+    f0 = {s: anchor_factor(s, anchor_day) for s in [*legs, bench]}
+    adj_entry = {s: entry[s] * f0[s] for s in [*legs, bench]}
     w = journal._weights({"long": longs or None, "short": shorts or None})
     stop = plan_cfg.get("stop") or {}
     close_only = bool(stop.get("close_only"))
@@ -357,7 +362,7 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     at = datetime.fromisoformat(m["at"]).astimezone(NY) if m.get("at") else None
     path, status, note, intraday = [], "open", "", "replayed" if replay else None
     for d in days:
-        if any(s not in close or d not in close[s].index for s in [*legs, "SPY"]) or not journal._bars_settled(d):
+        if any(s not in close or d not in close[s].index for s in [*legs, bench]) or not journal._bars_settled(d):
             break
         if replay:
             day_scale = {s: factor_on(s, d) / f0[s] for s in legs}
@@ -368,14 +373,14 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
                 intraday = "closes only on some days: no 5-minute bars"
             if hit:
                 when, ret = hit
-                path.append((d, ret, close["SPY"][d] / adj_entry["SPY"] - 1))
+                path.append((d, ret, close[bench][d] / adj_entry[bench] - 1))
                 status = "stopped"
                 kind_lbl = "catastrophe stop" if close_only else "stop"
                 note = (f"Stopped at {when.astimezone(CT):%-I:%M %p} CT on {d}: down {abs(ret) * 100:.1f}% "
                         f"at a 10-minute check, past the {abs(intraday_stop_pct):g}% {kind_lbl}")
                 break
         ret = sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs)
-        path.append((d, ret, close["SPY"][d] / adj_entry["SPY"] - 1))
+        path.append((d, ret, close[bench][d] / adj_entry[bench] - 1))
         hits = [f"{r['symbol']} closed at {close[r['symbol']][d] / f0[r['symbol']]:,.2f} ({journal.rule_text(r)})"
                 for r in stop.get("rules", []) if journal._rule_hit(r, close[r["symbol"]][d] / f0[r["symbol"]])]
         if "spread_pct" in stop and ret * 100 <= stop["spread_pct"]:
@@ -392,8 +397,8 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
         for d in reversed(days):
             if d in seen:
                 break
-            if all(s in close and d in close[s].index for s in [*legs, "SPY"]):
-                live_mark = (d, sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs), close["SPY"][d] / adj_entry["SPY"] - 1)
+            if all(s in close and d in close[s].index for s in [*legs, bench]):
+                live_mark = (d, sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs), close[bench][d] / adj_entry[bench] - 1)
                 break
     if not path and not live_mark:
         return {"status": "open", "mature": False, "due": due.isoformat(), "note": "its first close hasn't settled"}
@@ -401,9 +406,9 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     # For the daily path only (the result fields never read it): a day the stop replay is still waiting on, its
     # 5-minute bars not in yet, is shown at its close, so a running total built from the path has no hole.
     shown = {x[0] for x in marks_path}
-    waiting = [(d, sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs), close["SPY"][d] / adj_entry["SPY"] - 1)
+    waiting = [(d, sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs), close[bench][d] / adj_entry[bench] - 1)
                for d in days if status == "open" and d not in shown and d < marks_path[-1][0]
-               and all(s in close and d in close[s].index for s in [*legs, "SPY"])]
+               and all(s in close and d in close[s].index for s in [*legs, bench])]
     d, ret, spy = marks_path[-1]
     rets = [x[1] for x in marks_path]
     mature = status == "time" or (status == "stopped" and (d == due or _day_ready(due, legs, close, ix, replay, today)))
@@ -506,8 +511,11 @@ def outcomes() -> list[dict]:
     entry_docs: dict[str, dict | None] = {}
     tags = postmortems()
     again = repeats(props)
+    from .. import profiles
+
+    bench = profiles.active().benchmark
     default_hedges = {h for p in props if (h := (p.get("signal") or {}).get("hedge"))}
-    symbols = sorted({s for p in props for s in [*p["long"], *p["short"]]} | default_hedges | {"SPY"})
+    symbols = sorted({s for p in props for s in [*p["long"], *p["short"]]} | default_hedges | {"SPY", bench})
     px = bars.load(symbols)
     indexed = _index_bars(px)
     ix = bars.load_intraday([s for s in symbols if s in set(intraday_symbols()) | default_hedges])

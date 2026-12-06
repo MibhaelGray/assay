@@ -34,13 +34,13 @@ from statistics import mean, median
 
 import pandas as pd
 
-from .. import bars, journal, passes, storage
+from .. import bars, journal, passes, profiles, storage
 from ..config import NY
 from . import entries, learn, options, proposals, rules, side, spreads, versions
 
 log = logging.getLogger(__name__)
 
-ROOT = Path("data/replays")
+ROOT = profiles.active().replays_path
 OUTCOME_CACHE_FILE = "_outcome_cache.json"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 DEFAULT_EFFORT = "medium"
@@ -71,6 +71,15 @@ _SYSTEM_PROMPT = (
     "dossiers provided in the user message. Return ONLY valid JSON matching the requested schema—no prose "
     "before or after the JSON."
 )
+
+
+def _active_system_prompt() -> str:
+    if profiles.is_smallcap():
+        return _SYSTEM_PROMPT.replace(
+            "a US equity swing-trading research book (1 to 10 trading sessions, benchmarked against the S&P 500)",
+            "a US small-cap ($250M-$2.5B) equity swing-trading research book (1 to 10 trading sessions, benchmarked against the Russell 2000 / IWM)",
+        )
+    return _SYSTEM_PROMPT
 
 _SCHEMA_INSTRUCTIONS = """
 Output ONLY a single JSON object (no markdown fences or commentary outside JSON) with this exact shape:
@@ -701,7 +710,8 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
 
     micro_syms: dict[str, dict] = {}
     if include_micro:
-        for base_dir in (Path("data/features"), j / "features"):
+        from . import features
+        for base_dir in (features.ROOT, j / "features"):
             mp = base_dir / f"{session}-{slot}.json"
             if mp.exists():
                 try:
@@ -719,6 +729,7 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
         "",
         f"- **Phase:** {screen.get('phase') or 'unknown'} | **Prices at:** {screen.get('prices_at') or screen.get('built_at')}",
         f"- **SPY 1d return:** {screen['spy_ret_1d'] * 100:+.2f}%" if screen.get("spy_ret_1d") is not None else "- **SPY 1d return:** n/a",
+        *([f"- **IWM (Russell 2000) 1d return:** {screen['iwm_ret_1d'] * 100:+.2f}%"] if screen.get("iwm_ret_1d") is not None else []),
         f"- **Candidates to judge:** {len(cands)}",
     ]
     if regime := screen.get("regime"):
@@ -782,6 +793,10 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
         ]
         if c.get("overnight_note"):
             clines.append(f"- **Overnight quote:** {c['overnight_note']}")
+        if c.get("biotech"):
+            clines.append("- **Small-cap sector tag:** biotech (elevated binary trial/FDA gap risk)")
+        if c.get("smallcap_warning"):
+            clines.append(f"- **Small-cap base-rate warning:** {c['smallcap_warning']}")
         if c.get("members"):
             clines.append(f"- **Basket members:** {', '.join(c['members'])}")
         if c.get("also"):
@@ -1089,7 +1104,7 @@ def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int, api_ke
         "--no-session-persistence",
         "--max-turns", "1",
         "--permission-mode", "dontAsk",
-        "--system-prompt", _SYSTEM_PROMPT,
+        "--system-prompt", _active_system_prompt(),
     ]
     last_err = None
     for backoff_i, wait_s in enumerate((0, 6, 18, 36)):

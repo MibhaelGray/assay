@@ -21,9 +21,24 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .. import journal, storage
+from .. import journal, profiles, storage
 from ..config import NY
 from . import features, replay, rules
+
+SMALLCAP_RUBRIC_ADDENDUM = """
+
+Small-cap book adjustments ($250M–$2.5B Russell 2000 / IWM benchmark):
+- **Benchmark & hedge:** Default fallback hedge is `IWM` (Russell 2000). Keep a sector/industry ETF hedge when `corr_60d >= 0.50`, `IWM` for broad market-beta small caps, or outright (`"hedge": null`) for truly idiosyncratic stories with weak ETF fit.
+- **No-filing volume spikes:** If a candidate carries a `smallcap_warning` (heavy-volume up-spike with no primary SEC filing), treat it skeptically—unexplained small-cap spikes historically fade ~40–50 bp next session unless web research confirms a real, under-digested fundamental catalyst.
+- **Biotech binary risk:** Candidates tagged `biotech: true` carry gap risk. Avoid pre-binary trial/FDA gambles inside the horizon; post-catalyst biotech repricings with clear data/disclosures and appropriate stop room are fine.
+""".strip()
+
+
+def _active_rubric() -> str:
+    base = replay.VARIANTS[JURY_VARIANT]["rubric"]
+    if profiles.is_smallcap():
+        return base.replace("S&P 500 benchmark", "Russell 2000 / IWM benchmark") + "\n\n" + SMALLCAP_RUBRIC_ADDENDUM
+    return base
 
 JURY_MODEL = "claude-sonnet-5-5"
 JURY_EFFORT = "medium"
@@ -196,7 +211,7 @@ def run_shadow_jury(
         shuffle=False, max_report_chars=replay.FAST_REPORT_CHARS,
         max_market_chars=replay.FAST_MARKET_CHARS, single_report=True,
     )
-    rubric = replay.VARIANTS[JURY_VARIANT]["rubric"]
+    rubric = _active_rubric()
 
     # Run all 3 orderings in parallel (~25s total wall time!)
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
@@ -345,7 +360,7 @@ def judge_live_jury(session: str, slot: str, *, runner=None) -> dict[str, Any]:
         shuffle=False, max_report_chars=replay.FAST_REPORT_CHARS,
         max_market_chars=replay.FAST_MARKET_CHARS, single_report=True,
     )
-    rubric = replay.VARIANTS[JURY_VARIANT]["rubric"]
+    rubric = _active_rubric()
     # Live passes use the standard pass runner (`replay._claude_runner`, OAuth token) unless overridden.
     live_runner = runner or replay._claude_runner
 

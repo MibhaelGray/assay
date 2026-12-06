@@ -91,6 +91,22 @@ One paper book of $1,000,000 on an IBKR paper account, live since the night of 2
 - Every order requires live paper-gateway bid/ask quotes. Overnight and regular-hours entries only cross inside a 0.5% spread (2% in extended hours and on exits), cancelling unfilled remainders immediately. Wide or illiquid night takes queue for 8:35 AM CT regular hours; regular-hours entries try midpoint for 10 seconds before crossing and stand down if the spread stays wide or the name already moved >1 ATR in our direction.
 - A 10% drawdown from peak pauses new entries automatically (`drawdown.py`) until resumed with `fr paper resume --book swing`. `fr paper halt` pauses entries manually.
 
+## Small-Cap Profile (`--profile smallcap`)
+
+A dedicated, fully isolated small-cap version of Assay lives in the same repo via `FR_PROFILE=smallcap` / `fr --profile smallcap` (`profiles.py`, `smallcap.py`):
+
+- **Universe (`fr smallcap --write`):** US-listed operating common stocks worth **$250M–$2.5B** (`$175M–$3.25B` hysteresis), median 60d dollar volume **>= $5M/day** (`$3.5M` to stay), price `>= $5`, and `>= 200` sessions of history. Strips CEFs, BDCs, REITs, SPACs, trusts, warrants, units, and preferreds, and tags clinical biotech/pharma names (`biotech: true`).
+- **Tuned screening & benchmark:** Reuses the `v8` two-channel screen + `v8_jury` 3-ballot judge with `IWM` (Russell 2000) as benchmark and fallback hedge (sector/industry ETF used when `corr_60d >= 0.50`), `min_atr_pct = 1.5%`, `max_candidates = 20`, lower Form 4 insider thresholds (`$50k` single / `$25k` cluster), Channel A disclosure ERV boost (`+0.40`), and an explicit small-cap base-rate warning on heavy-volume no-filing up-spikes.
+- **Regular hours & shadow-scored isolation:** Runs 2 regular-hours passes/day (`morning` 8:55 AM CT, `midday` 12:15 PM CT — skips noisy small-cap overnight venues) into completely separate storage (`journal_smallcap/`, `data/smallcap/`). Shadow-scored by default (`live_orders = False`): automatically archives live pass-time marks, real IBKR bid/ask spreads, and IBKR borrow/short facts without touching the main IBKR paper account.
+
+```bash
+uv run fr smallcap --write                   # rebuild smallcap_stocks.json & backfill 5y bars
+uv run fr --profile smallcap screen          # settled daily small-cap shortlist
+uv run fr --profile smallcap pass morning    # run headless small-cap morning pass
+uv run fr --profile smallcap paper learn     # score small-cap verdicts vs IWM
+python3 deploy/launchd/install.py --smallcap # opt-in launchd schedule (Mon-Fri)
+```
+
 ## Safety
 
 - **Paper only.** `paper/broker.py` is the only code that sends orders. It refuses anything except a paper port and a paper (`DU`) account.

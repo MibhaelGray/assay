@@ -9,6 +9,7 @@ import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
 import pandas as pd
 
@@ -22,15 +23,26 @@ PATH = journal.JOURNAL / "reference" / "earnings.json"
 OPEN, CLOSE = time(9, 30), time(16, 0)
 
 
+def _path():
+    return PATH if journal.JOURNAL == Path("journal") else (journal.JOURNAL / "reference" / "earnings.json")
+
+
 def load() -> dict:
-    return json.loads(PATH.read_text()) if PATH.exists() else {"names": {}}
+    p = _path()
+    if p.exists():
+        return json.loads(p.read_text())
+    fb = journal.ref_path("earnings.json")
+    return json.loads(fb.read_text()) if fb.exists() else {"names": {}}
 
 
 def symbols() -> list[str]:
-    """Every basket member, every stock the swing screen covers and any stock the paper book holds."""
+    """Every basket member, every stock the active profile's screen covers, and any stock the paper book holds."""
+    from . import profiles, smallcap
     from .market import basket_library
     from .paper import book
     from .universe import ETFS
+    if profiles.is_smallcap():
+        return sorted({*smallcap.symbols(), *(book.symbols_held() if book.ROOT.exists() else set())} - set(ETFS))
     members = [m["symbol"] for b in basket_library()["baskets"] for m in b["members"]]
     return sorted({*members, *CONSTITUENTS, *INDEX_STOCKS, *(book.symbols_held() if book.ROOT.exists() else set())} - set(ETFS))
 
@@ -80,13 +92,19 @@ REPORT_WINDOW = (3, 10)        # days before today, days after
 
 def _due(names: list[str], kept: dict, pulled: dict, today) -> list[str]:
     """The names to pull tonight, core first (see above)."""
-    wide = set(INDEX_STOCKS) - set(_core())
-    core = [s for s in names if s not in wide]
+    from . import profiles
     lo, hi = today - timedelta(days=REPORT_WINDOW[0]), today + timedelta(days=REPORT_WINDOW[1])
 
     def near(s: str) -> bool:
         return any(lo <= date.fromisoformat(r["date"]) <= hi for r in kept.get(s, []))
 
+    if profiles.is_smallcap():
+        urgent = [s for s in names if s not in kept or near(s)]
+        stale = sorted((s for s in names if s not in urgent), key=lambda s: (pulled.get(s, ""), s))
+        return (urgent + stale)[:WIDE_PER_NIGHT]
+
+    wide = set(INDEX_STOCKS) - set(_core())
+    core = [s for s in names if s not in wide]
     rest = [s for s in names if s in wide]
     urgent = [s for s in rest if s not in kept or near(s)]
     stale = sorted((s for s in rest if s not in urgent), key=lambda s: (pulled.get(s, ""), s))
@@ -145,5 +163,6 @@ def pull(sleep=None, now=None) -> dict:
                "pulled": {s: stamp if got.get(s) is not None else pulled[s] for s in sorted(wanted)
                           if got.get(s) is not None or s in pulled},
                "failed": failed}
-    storage.atomic_write_text(PATH, json.dumps(payload, indent=1) + "\n")
-    return {"path": str(PATH), "names": len(payload["names"]), "pulled": len(todo), "failed": failed}
+    dest = _path()
+    storage.atomic_write_text(dest, json.dumps(payload, indent=1) + "\n")
+    return {"path": str(dest), "names": len(payload["names"]), "pulled": len(todo), "failed": failed}
