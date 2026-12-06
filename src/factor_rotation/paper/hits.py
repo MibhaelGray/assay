@@ -56,7 +56,14 @@ COLUMNS = [
     ("rank", "decision", "its place among the screen's ranked hits, 1 the top selection; blank for in_basket, held_back and shadow"),
     ("screen_tier", "decision", "v6 priority tier (1=filings, 2=earnings, 3=live/theme shocks, 4=chart, 5=stretched)"),
     ("fresh", "decision", "True when this (name, setup, direction) was not on the immediately preceding screen's hits"),
-    ("score", "decision", "legacy diagnostic score"),
+    ("channel", "decision", "v8 hit channel (A1:earnings, A2:filing, B:tape_shock, B:tape+filing)"),
+    ("sector", "decision", "canonical 11-sector GICS classification used for v8 diversity selection"),
+    ("tape_energy", "decision", "v8 unified Tape Surprise Energy combining sector-adjusted residual move and volume surge"),
+    ("bouncer_m", "decision", "v8 Stage-0 Headline Bouncer Catalyst Materiality score (0=killed, 1=unexplained tape, 2=standard, 3=major)"),
+    ("bouncer_why", "decision", "v8 Stage-0 Headline Bouncer one-line materiality note"),
+    ("erv_score", "decision", "v8 Expected Research Value base score before submodular sector penalty"),
+    ("marg_erv", "decision", "v8 Marginal Expected Research Value at selection time (after sector/hedge diversity penalty)"),
+    ("score", "decision", "screen diagnostic score (legacy WEIGHTS in v6; ERV in v8)"),
     ("strength", "decision", "the setup's strength, before its weight"),
     ("hits", "decision", "how many hits that screen had"),
     ("list_size", "decision", "how many candidates that screen listed"),
@@ -168,7 +175,9 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
             row = {
                 "session": d["session"], "pass": d["slot"], "built_at": d.get("built_at"),
                 **{k: h.get(k) for k in ("name", "setup", "direction", "kind", "door", "route", "status", "rank",
-                                         "screen_tier", "fresh", "score", "strength", "tier", "market_cap", "hedge", "why")},
+                                         "screen_tier", "fresh", "channel", "sector", "tape_energy", "bouncer_m",
+                                         "bouncer_why", "erv_score", "marg_erv", "score", "strength", "tier",
+                                         "market_cap", "hedge", "why")},
                 # the value on the pass's own day: the pull is about monthly (caps.on_day)
                 "market_cap": (caps.on_day(h["market_cap"], h.get("market_cap_as_of"), d["session"], closes.get(h["name"]))
                                if h.get("market_cap") else None),

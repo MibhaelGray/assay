@@ -81,6 +81,7 @@ LEVERAGED_ASSETS = JOURNAL / "reference" / "leveraged_assets.json"
 # finds the first sixteen, and the live screen adds live_move; "catalyst" and "other" cover the research pass's own ideas.
 SETUPS = {
     "edgar_8k": "filed a material 8-K item (termination, default, restructuring, impairment, delisting or non-reliance)",
+    "edgar_8k_catalyst": "filed a catalyst 8-K item (material agreement or completed acquisition) accompanied by a price move",
     "edgar_13d": "filed an initial activist Schedule 13D stake",
     "edgar_late_filing": "filed a late-filing notice (NT 10-K or NT 10-Q)",
     "edgar_insider_buy": "open-market Form 4 purchase by officers or directors",
@@ -88,6 +89,7 @@ SETUPS = {
     "earnings_gap_held": "gapped at least 1.5 ATR on earnings, closed strong on heavy volume and held",
     "earnings_gap_faded": "gapped on earnings and closed weak, or good news sold / bad news bought",
     "earnings_report": "reported earnings since the prior session (no move bar required)",
+    "tape_shock": "abnormal sector-adjusted price move and/or volume surge (v8 Tape Surprise Energy)",
     "peer_readthrough": "un-moved comparable in a vetted basket whose peer just had a major disclosure or earnings move",
     "breakout": "closed above its 52-week or 20-day high on heavy volume",
     "breakdown": "closed below its 52-week or 20-day low on heavy volume",

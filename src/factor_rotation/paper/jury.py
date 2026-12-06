@@ -340,3 +340,145 @@ def run_shadow_jury(
         "full_takes": [{"name": p["name"], "direction": p["direction"], "hedge": p["hedge"], "p_win": p["p_win"], "reason": p["reason"]}
                        for p in full_props if p["decision"] == "take"],
     }
+
+
+def _majority_hedge(votes_list: list[dict[str, Any]], default_hedge: str | None) -> tuple[str | None, dict[str, Any]]:
+    """Pick the majority hedge choice across the 3 unanimous take ballots and return (hedge, matching_ballot)."""
+    choices = [v.get("hedge") if "hedge" in v else default_hedge for v in votes_list]
+    for idx, ch in enumerate(choices):
+        if choices.count(ch) >= 2:
+            return ch, votes_list[idx]
+    return choices[0], votes_list[0]
+
+
+def judge_live_jury(session: str, slot: str, *, runner=None) -> dict[str, Any]:
+    """v8 live production judge: pure 3-ballot permutation consensus (`forward`, `shuffle`, `reverse`).
+
+    Runs 3 independent hermetic single-shot Sonnet 5.5 (medium) ballots in parallel over the frozen pass
+    dossier (`calibrated` rubric, Market Context essay, `--micro`, `--regime`, 2,400-char lean single report).
+    A candidate is TAKEN iff all 3 ballots vote `take` (3/3 unanimous consensus), eliminating list-order bias
+    while preserving side-by-side pass calibration. Validates every verdict via `replay._validate_draft`.
+    """
+    t0 = time.monotonic()
+    j = replay._repo_journal()
+    sc_path = j / "screens" / "live" / f"{session}-{slot}.json"
+    if not sc_path.exists():
+        raise FileNotFoundError(f"missing live screen: {sc_path}")
+    screen = json.loads(sc_path.read_text())
+    cands = screen.get("candidates") or []
+    if not cands:
+        return {"ok": True, "proposals": [], "summary": "No screen candidates to judge.", "cost_usd": 0.0, "seconds": 0.0}
+
+    header_md, cand_blocks, _ = replay.build_dossier_parts(
+        session, slot,
+        include_side=False, include_micro=True, include_regime=True,
+        include_market=True, include_market_tape=False,
+        include_peer=False, include_edgar=False, include_options=False,
+        shuffle=False, max_report_chars=replay.FAST_REPORT_CHARS,
+        max_market_chars=replay.FAST_MARKET_CHARS, single_report=True,
+    )
+    rubric = replay.VARIANTS[JURY_VARIANT]["rubric"]
+    # Live passes use the standard pass runner (`replay._claude_runner`, OAuth token) unless overridden.
+    live_runner = runner or replay._claude_runner
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+        futs = [
+            ex.submit(
+                _run_one_ballot, session, slot,
+                order_mode=mode, header_md=header_md, cand_blocks=cand_blocks,
+                screen=screen, rubric=rubric, runner=live_runner,
+            )
+            for mode in ("forward", "shuffle", "reverse")
+        ]
+        ballots = [f.result() for f in futs]
+
+    bad = [b for b in ballots if not b.get("ok")]
+    if bad:
+        raise RuntimeError(f"v8_jury ballot failed: {bad[0].get('error')}")
+
+    total_cost = sum(float(b.get("cost_usd") or 0.0) for b in ballots)
+
+    scored_items: list[tuple[int, float, float, dict[str, Any], list[dict[str, Any]]]] = []
+    for c in cands:
+        nm = c["name"]
+        votes_list = [b["by_name"][nm] for b in ballots]
+        n_take = sum(1 for v in votes_list if str(v.get("decision") or "").lower() == "take")
+        avg_pwin = sum(float(v.get("p_win") or 45) for v in votes_list) / 3.0
+        avg_rank = sum(float(v.get("rank") or len(cands)) for v in votes_list) / 3.0
+        scored_items.append((n_take, avg_pwin, avg_rank, c, votes_list))
+
+    # Rank strictly by (take votes desc, avg p_win desc, avg ballot rank asc, name asc)
+    scored_items.sort(key=lambda x: (-x[0], -x[1], x[2], x[3]["name"]))
+
+    raw_props: list[dict[str, Any]] = []
+    for rank_i, (n_take, avg_pwin, _avg_rank, c, votes_list) in enumerate(scored_items, 1):
+        nm = c["name"]
+        unanimous = n_take == 3
+        p_win_int = max(5, min(95, int(round(avg_pwin))))
+        if unanimous:
+            chosen_hedge, ref_v = _majority_hedge(votes_list, c.get("hedge"))
+            # Merge the richest reasoning dict available across the 3 unanimous ballots
+            base_reason = str(ref_v.get("reason") or "").strip() or "unanimous 3/3 jury take"
+            reasoning: dict[str, str] = {}
+            for fld in ("what_changed", "story", "chart", "coming", "case_against"):
+                val = next(
+                    (
+                        str((v.get("reasoning") or {}).get(fld) or "").strip()
+                        for v in (ref_v, *votes_list)
+                        if isinstance(v.get("reasoning"), dict) and str((v.get("reasoning") or {}).get(fld) or "").strip()
+                    ),
+                    "",
+                )
+                reasoning[fld] = val or base_reason
+            item: dict[str, Any] = {
+                "candidate": nm,
+                "rank": rank_i,
+                "decision": "take",
+                "conviction": 3,
+                "p_win": p_win_int,
+                "reason": f"[3/3 jury] {base_reason}".strip(),
+                "reasoning": reasoning,
+                "hedge": chosen_hedge,
+            }
+            for fld in ("wrong_if", "hedge_why", "plan", "through_earnings"):
+                val = next((v.get(fld) for v in (ref_v, *votes_list) if v.get(fld)), None)
+                if val is not None:
+                    item[fld] = val
+            if not item.get("plan"):
+                item["plan"] = rules.default_plan(c)
+            if not item.get("wrong_if"):
+                item["wrong_if"] = f"Thesis breaks or catalyst reverses ({base_reason})"
+            if not item.get("hedge_why"):
+                item["hedge_why"] = (
+                    f"Hedged with {chosen_hedge} per jury consensus."
+                    if chosen_hedge
+                    else "Outright per jury consensus (idiosyncratic setup)."
+                )
+        else:
+            # Prefer a passing ballot's reason so the pass_case explains why it didn't reach unanimity
+            pass_ref = next((v for v in votes_list if str(v.get("decision") or "").lower() != "take"), votes_list[0])
+            base_why = str(pass_ref.get("reason") or "").strip() or "below unanimous 3/3 jury bar"
+            item = {
+                "candidate": nm,
+                "rank": rank_i,
+                "decision": "pass",
+                "conviction": 2 if n_take >= 1 else 1,
+                "p_win": p_win_int,
+                "reason": f"[{n_take}/3 jury] {base_why}".strip(),
+            }
+            if isinstance(pass_ref.get("pass_case"), dict):
+                item["pass_case"] = pass_ref["pass_case"]
+        raw_props.append(item)
+
+    summary = ballots[0].get("summary") or f"v8_jury 3-ballot consensus ({session}-{slot})"
+    validated = replay._validate_draft(
+        {"summary": summary, "proposals": raw_props},
+        session, slot, screen, compact=True, auto_repair=True,
+    )
+    return {
+        "ok": True,
+        "summary": summary,
+        "proposals": validated,
+        "cost_usd": round(total_cost, 4),
+        "seconds": round(time.monotonic() - t0, 1),
+    }

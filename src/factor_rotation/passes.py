@@ -80,10 +80,10 @@ PASSES = {slot: {"prompt": f"swing-{'late' if slot.startswith('late') else slot}
           for slot in ("night", "late", "late2", "late3", "late4", "morning", "midday")}
 HEADLESS = f"""
 
-Running as a background job, not in the Claude app (the owner's setup, 2026-11-16; v7 chunk1 live judging 2026-12-03):
+Running as a background job, not in the Claude app (the owner's setup, 2026-11-16; v8 live screen + v8_jury judge 2026-12-07):
 - You orchestrate the pass on Fable 5.2 at high effort (open-trade reviews, post-mortems, depth check, recording). Start every research agent with the Agent tool's `model: "sonnet"`
   and `effort: "medium"`, one name to an agent, as the skill says.
-- After `uv run fr paper depth` (and any thin-name second round), run `uv run fr paper judge <pass>` (v7 2-stage chunk1 judge: Sonnet 5.5 medium, 1 stock per call + deterministic Stage-2 rank/dedupe, calibrated rubric, Market Context essay, 5m microstructure + 5y regime, 2,400-char lean reports). It writes `{DRAFTS}/<pass>-judged.json`. Merge its `proposals` intact with your `market` quotes and `reviews` into `{DRAFTS}/<pass>.json`, then record with `uv run fr paper propose {DRAFTS}/<pass>.json`.
+- After `uv run fr paper depth` (and any thin-name second round), run `uv run fr paper judge <pass>` (v8_jury 3-ballot permutation consensus: 3 parallel Sonnet 5.5 medium ballots in forward/shuffled/reverse order, pure 3/3 unanimous TAKE consensus, calibrated rubric, Market Context essay, 5m microstructure + 5y regime, 2,400-char lean reports). It writes `{DRAFTS}/<pass>-judged.json`. Merge its `proposals` intact with your `market` quotes and `reviews` into `{DRAFTS}/<pass>.json`, then record with `uv run fr paper propose {DRAFTS}/<pass>.json`.
 - The working directory is already the repository root. Run every `uv run fr ...` command directly without prefixing
   `cd ... &&` (chained `cd` commands are refused by the tool allowlist).
 - There is no IBKR connector here. Take market numbers from `uv run fr quotes` (for example
@@ -322,7 +322,8 @@ def _post_pass_archive(session, slot: str) -> None:
                 screen_delta.research_delta(session, slot)
         except Exception as e:  # noqa: BLE001
             log.warning("post_pass_delta_failed session=%s slot=%s error=%r", sess_str, slot, e)
-    if os.environ.get("FR_SHADOW_V8_JURY", "1") != "0":
+    # v8_jury is now live in `fr paper judge` (since v8, 2026-12-07); keep shadow opt-in via FR_SHADOW_V8_JURY=1.
+    if os.environ.get("FR_SHADOW_V8_JURY", "0") == "1":
         try:
             from .paper import jury
             jury.run_shadow_jury(sess_str, slot)

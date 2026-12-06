@@ -2670,16 +2670,17 @@ def _proposal_to_draft_item(p: dict, cand: dict | None) -> dict:
 
 
 def judge_live_pass(slot: str, *, session: date | None = None, out_path: Path | None = None,
-                    runner=None) -> dict:
-    """v7 live production judge (`fr paper judge <slot>`): exact #1 champion `sonnet_cal_both_chunk1`.
+                    runner=None, engine: str = "v8_jury") -> dict:
+    """v8 live production judge (`fr paper judge <slot>`): pure 3-ballot permutation consensus (`v8_jury`).
 
     1. Snapshots this pass's completed subagent reports into `journal/research/agents/<session>-<slot>.json`.
     2. Extracts point-in-time 5m microstructure features into `data/features/<session>-<slot>.json`.
-    3. Runs hermetic 2-stage Map-Reduce (`chunk_size=1`, Sonnet 5.5 medium, `calibrated` rubric, Market Context
-       essay, `--micro`, `--regime`, lean 2,400-char single report per stock).
+    3. Runs `v8_jury` (3 parallel single-shot Sonnet 5.5 medium ballots in forward, shuffled, and reverse
+       candidate orders; 3/3 unanimous TAKE consensus; `calibrated` rubric, Market Context essay, `--micro`,
+       `--regime`, lean 2,400-char single report per stock). Pass `engine="v7_chunk1"` for legacy 2-stage chunk1.
     4. Writes a ready-to-submit draft JSON (`data/pass-drafts/<slot>-judged.json`) compatible with `fr paper propose`.
     """
-    from . import depth, features
+    from . import depth, features, jury
 
     now = datetime.now(NY)
     sess = session or proposals.pass_session(slot, now)
@@ -2714,32 +2715,35 @@ def judge_live_pass(slot: str, *, session: date | None = None, out_path: Path | 
     except Exception as e:  # noqa: BLE001
         log.warning("live_judge_features_failed session=%s slot=%s error=%r", sess_str, slot, e)
 
-    # 3. Run exact #1 champion `sonnet_cal_both_chunk1` offline hermetic judge
-    res = judge_pass(
-        sess_str,
-        slot,
-        rubric=VARIANTS["calibrated"]["rubric"],
-        model="claude-sonnet-5-5",
-        effort="medium",
-        include_side=False,
-        include_micro=True,
-        include_regime=True,
-        include_market=True,
-        include_market_tape=False,
-        include_peer=False,
-        include_edgar=False,
-        include_options=False,
-        shuffle=False,
-        compact=True,
-        single_report=True,
-        max_report_chars=FAST_REPORT_CHARS,
-        max_market_chars=FAST_MARKET_CHARS,
-        chunk_size=1,
-        auto_repair=True,
-        runner=runner,
-    )
+    # 3. Run live judge engine (default: pure v8_jury 3-ballot unanimous consensus)
+    if engine == "v7_chunk1":
+        res = judge_pass(
+            sess_str,
+            slot,
+            rubric=VARIANTS["calibrated"]["rubric"],
+            model="claude-sonnet-5-5",
+            effort="medium",
+            include_side=False,
+            include_micro=True,
+            include_regime=True,
+            include_market=True,
+            include_market_tape=False,
+            include_peer=False,
+            include_edgar=False,
+            include_options=False,
+            shuffle=False,
+            compact=True,
+            single_report=True,
+            max_report_chars=FAST_REPORT_CHARS,
+            max_market_chars=FAST_MARKET_CHARS,
+            chunk_size=1,
+            auto_repair=True,
+            runner=runner,
+        )
+    else:
+        res = jury.judge_live_jury(sess_str, slot, runner=runner)
     if not res.get("ok"):
-        raise RuntimeError(res.get("error") or "v7 live judge failed")
+        raise RuntimeError(res.get("error") or f"{engine} live judge failed")
 
     # 4. Write ready-to-submit draft JSON under data/pass-drafts/<slot>-judged.json
     screen = json.loads(sc_path.read_text())

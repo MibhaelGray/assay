@@ -931,7 +931,7 @@ def _paper(a) -> None:
             sys.exit(f"fr paper judge refused: {e}")
         cost_s = f" ${res['cost_usd']:.2f}" if res.get("cost_usd") else ""
         sec_s = f" in {res['seconds']:.0f}s" if res.get("seconds") is not None else ""
-        print(f"v7 chunk1 judge ({res['session']}-{res['pass']}): {res['verdicts']} verdicts, "
+        print(f"v8_jury judge ({res['session']}-{res['pass']}): {res['verdicts']} verdicts, "
               f"{len(res['takes'])} takes{sec_s}{cost_s} -> {res['path']}")
         print(f"  summary: {res['summary']}")
         for t in res["takes"]:

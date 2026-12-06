@@ -54,13 +54,24 @@ VERSIONS = (
              "deterministically ranks all Stage-1 cards `1..N` and deduplicates overlapping theme bets. Orchestrator (Fable 5.2 high) still handles "
              "open-trade reviews (`fr paper desk`), post-mortems, and recording via `fr paper propose`. Live `edgar_8k_catalyst` restricted to proven "
              "continuation tags 1.01 and 2.01."},
+    {"label": "v8", "from": "2026-12-07",
+     "note": "v8 Two-Channel Screener + Stage-0 Headline Bouncer + Submodular ERV Selection (`screen_v8.py`) AND v8_jury 3-Ballot Unanimous "
+             "Consensus Live Judge (`jury.py`, live from 2026-12-07 night). Screener replaces the 25-setup boolean zoo, rigid tiers, SHA-256 "
+             "tie-break, peer_readthrough, standalone baskets, and in_basket folding with two orthogonal operating-stock channels (Channel A: "
+             "earnings + rare structural SEC filings; Channel B: unified Tape Surprise Energy ellipse over sector-adjusted residual return + "
+             "abnormal volume, with ATR >= 1.0% and 8-K 3.01 buyout hygiene), a ~$0.05 zero-tool Stage-0 Headline Bouncer (Sonnet 5.5 low), "
+             "unified Expected Research Value (ERV), and greedy submodular sector/hedge diversity with dynamic early stopping. Coordinated basket "
+             "moves move to `MARKET.md` as read-only macro context; `MAX_FORM4_FETCH` raised to 400. Live judge (`fr paper judge <slot>`) moves "
+             "from v7 2-stage chunk1 to pure `v8_jury`: 3 parallel Sonnet 5.5 (medium) ballots in forward/shuffled/reverse candidate order, "
+             "calibrated rubric + Market Context + 5m micro + 5y regime + 2,400-char lean reports, taking strictly on 3/3 unanimous consensus "
+             "(conviction 3 on unanimous takes; majority hedge choice; passes ranked by vote count then average p_win)."},
 )
 
 # What each part of the fingerprint hashes, relative to the repository.
 PARTS = {
-    "skill": [".claude/skills/swing-pass", "src/factor_rotation/paper/replay.py"],  # judge instructions & v7 chunk1 engine
+    "skill": [".claude/skills/swing-pass", "src/factor_rotation/paper/replay.py", "src/factor_rotation/paper/jury.py"],  # judge instructions & v8_jury engine
     "prompts": ["deploy/passes"],                      # what each headless pass is started with
-    "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/universe.py",
+    "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/screen_v8.py", "src/factor_rotation/universe.py",
                "src/factor_rotation/index_stocks.json", "src/factor_rotation/foreign_stocks.json",
                "src/factor_rotation/smallmid_stocks.json",
                "src/factor_rotation/paper/packets.py"],

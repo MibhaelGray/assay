@@ -64,6 +64,7 @@ WEIGHTS = {
     "basket_breakout": 2.2, "basket_breakdown": 2.2, "breakout": 2.1, "breakdown": 2.1, "turn": 2.0,
     "reclaim_200": 2.0, "lost_200": 2.0, "basket_big_move": 1.8, "factor_turn": 1.6,
     "stretched": 1.0, "basket_stretched": 1.0, "factor_stretched": 1.0, "live_move": 2.4, "overnight_move": 2.4,
+    "tape_shock": 2.5,
 }
 # v6 priority tiers (1 = highest, 5 = unjudged mechanical control). Selection ranks strictly by
 # (tier, not fresh, seeded_tie_key) instead of adding incomparable `strength / 6` across setups, then shuffles
@@ -72,7 +73,7 @@ TIERS = {
     "edgar_8k": 1, "edgar_13d": 1, "edgar_late_filing": 1, "edgar_insider_buy": 1, "edgar_6k": 1,
     "edgar_8k_catalyst": 1,
     "earnings_gap_held": 2, "earnings_gap_faded": 2, "earnings_report": 2,
-    "overnight_move": 3, "live_move": 3, "relative_strength": 3, "relative_weakness": 3,
+    "overnight_move": 3, "live_move": 3, "tape_shock": 3, "relative_strength": 3, "relative_weakness": 3,
     "basket_big_move": 3, "basket_breakout": 3, "basket_breakdown": 3, "peer_readthrough": 3,
     "breakout": 4, "breakdown": 4, "reclaim_200": 4, "lost_200": 4, "turn": 4, "factor_turn": 4,
     "stretched": 5, "basket_stretched": 5, "factor_stretched": 5,
@@ -877,14 +878,17 @@ def _names() -> list[str]:
     return sorted({*screen_universe(), *_groups(), *earnings.symbols()} - set(BARS_ONLY))
 
 
-def build(edgar_events: dict | None = None) -> dict:
-    """The nightly screen, on settled daily bars."""
+def build(edgar_events: dict | None = None, *, engine: str = "v8", bounce: bool = False) -> dict:
+    """The nightly screen, on settled daily bars (live default: v8 two-channel + submodular ERV)."""
     names = _names()
     frame = bars.load(names)
     as_of = frame.loc[frame["symbol"] == "SPY", "date"].max().date()
     if edgar_events is None:
         edgar_events = edgar.fetch_recent([s for s in names if s not in ETFS], as_of)
-    return _run(frame, edgar_events=edgar_events)
+    if engine == "v6":
+        return _run(frame, edgar_events=edgar_events)
+    from . import screen_v8
+    return screen_v8.run_v8(frame, edgar_events=edgar_events, bounce=bounce)
 
 
 def _with_live(frame: pd.DataFrame, snaps: dict[str, dict]) -> tuple[pd.DataFrame, dict[str, dict], dict[str, dict]]:
@@ -1106,8 +1110,9 @@ def _pct_or_none(x: float | None) -> str | None:
 
 
 def build_live(slot: str, now: datetime | None = None, snaps: dict[str, dict] | None = None, books=None,
-               sweep=None, edgar_events: dict | None = None) -> dict:
-    """The screen for one of the three daily passes, on the latest prices. `snaps` stands in for the Yahoo pull,
+               sweep=None, edgar_events: dict | None = None, *, engine: str = "v8", bounce: bool | None = None) -> dict:
+    """The screen for one of the three daily passes, on the latest prices (live default: v8 two-channel +
+    Stage-0 Headline Bouncer + submodular ERV selection). `snaps` stands in for the Yahoo pull,
     `books` for the night screen's overnight quotes (OvernightCheck), `sweep` for the overnight sweep,
     and `edgar_events` for the SEC EDGAR Door-1 filing pull (pass {} in tests to skip network)."""
     from .paper import proposals
@@ -1129,8 +1134,12 @@ def build_live(slot: str, now: datetime | None = None, snaps: dict[str, dict] | 
         if entries.venue(now) == "overnight":
             swept = _checked_sweep((sweep or _gateway_sweep)(names))
     check = (OvernightCheck(books, swept) if slot in proposals.NIGHT_KINDS else None)
-    payload = _run(frame, {"slot": slot, "session": session, "snaps": snaps, "partial": partial, "check": check,
-                           "sweep": swept}, edgar_events=edgar_events)
+    live_ctx = {"slot": slot, "session": session, "snaps": snaps, "partial": partial, "check": check, "sweep": swept}
+    if engine == "v6":
+        payload = _run(frame, live_ctx, edgar_events=edgar_events)
+    else:
+        from . import screen_v8
+        payload = screen_v8.run_v8(frame, live_ctx, edgar_events=edgar_events, bounce=bounce)
     if swept and swept.get("quotes"):
         payload["_sweep_quotes"] = swept
     spy = snaps["SPY"]
@@ -1649,5 +1658,13 @@ def summary(payload: dict) -> str:
         if s.get("hedges"):
             lines.append("Funds trading overnight right now, most traded first (a hedge outside this list is unlikely to fill "
                          "tonight): " + ", ".join(h["symbol"] for h in s["hedges"]))
+    if (b := payload.get("bouncer")) and b.get("ran"):
+        kn = ", ".join(b.get("killed_names") or [])
+        k_txt = f" ({kn})" if kn else ""
+        lines.append(f"Stage-0 bouncer ({b.get('model')}): scored {b.get('evaluated', 0)} hits "
+                     f"({b.get('sec_excerpts', 0)} SEC excerpts), killed {b.get('killed', 0)}{k_txt} "
+                     f"in {b.get('seconds', 0):.1f}s (${b.get('cost_usd', 0):.4f})")
+    if themes := payload.get("theme_notes"):
+        lines.append("Coordinated theme moves (context only): " + " | ".join(t["summary"] for t in themes[:4]))
     lines += payload["regime"]
     return "\n".join(lines)

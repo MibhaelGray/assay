@@ -389,7 +389,9 @@ class TestAsymmetricTwoStageDesk(unittest.TestCase):
                 }
 
             with patch.object(replay, "_repo_journal", return_value=jdir):
-                res = replay.judge_live_pass("morning", session=date(2026, 12, 3), out_path=out_draft, runner=fake_runner)
+                res = replay.judge_live_pass(
+                    "morning", session=date(2026, 12, 3), out_path=out_draft, runner=fake_runner, engine="v7_chunk1",
+                )
 
             self.assertTrue(res["ok"])
             self.assertTrue(out_draft.exists())
@@ -405,6 +407,126 @@ class TestAsymmetricTwoStageDesk(unittest.TestCase):
                     self.assertEqual(p["decision"], "take")
                     self.assertEqual(p["long"], ["AAA"])
                     self.assertEqual(p["short"], [])  # outright hedge=None preserved!
+                else:
+                    self.assertEqual(p["decision"], "pass")
+                    self.assertTrue(p["pass_case"]["why_not"])
+
+    def test_judge_live_pass_v8_jury_unanimous_consensus(self):
+        """Default `replay.judge_live_pass` runs v8_jury (3 parallel ballots, 3/3 unanimous TAKE consensus)."""
+        import threading
+        from factor_rotation.paper import proposals
+
+        with tempfile.TemporaryDirectory() as tmp:
+            jdir = Path(tmp) / "journal"
+            (jdir / "screens" / "live").mkdir(parents=True)
+            (jdir / "research" / "agents").mkdir(parents=True)
+            out_draft = Path(tmp) / "night-judged.json"
+
+            sc = {
+                "as_of": "2026-12-07",
+                "candidates": [
+                    {"name": "AAA", "kind": "stock", "setup": "earnings", "direction": "long", "hedge": "XLK",
+                     "hedge_fit": {"corr_60d": 0.32, "beta": 1.0, "weak": False}, "atr_pct": 0.032, "facts": {}},
+                    {"name": "BBB", "kind": "stock", "setup": "tape_shock", "direction": "long", "hedge": "XLI",
+                     "hedge_fit": {"corr_60d": 0.55, "beta": 1.1, "weak": False}, "atr_pct": 0.028, "facts": {}},
+                    {"name": "CCC", "kind": "stock", "setup": "tape_shock", "direction": "short", "hedge": "XLF",
+                     "hedge_fit": {"corr_60d": 0.61, "beta": 0.9, "weak": False}, "atr_pct": 0.025, "facts": {}},
+                ],
+            }
+            (jdir / "screens" / "live" / "2026-12-07-night.json").write_text(json.dumps(sc))
+            (jdir / "research" / "agents" / "2026-12-07-night.json").write_text(json.dumps({
+                "session": "2026-12-07", "pass": "night",
+                "candidates": {
+                    "AAA": [{"agent_id": "a1", "text": "AAA beat and raised FY guidance by 12%."}],
+                    "BBB": [{"agent_id": "a2", "text": "BBB jumped on analyst upgrade, mixed fundamentals."}],
+                    "CCC": [{"agent_id": "a3", "text": "CCC drifted lower with sector on no news."}],
+                },
+            }))
+
+            call_orders: list[list[str]] = []
+            lock = threading.Lock()
+
+            def fake_runner(prompt: str, *, model: str, effort: str, timeout: int):
+                self.assertEqual(model, "claude-sonnet-5-5")
+                self.assertEqual(effort, "medium")
+                # Detect candidate presentation order in this ballot
+                import re
+                order = re.findall(r"### \d+\. `(AAA|BBB|CCC)`", prompt)
+                with lock:
+                    ballot_num = len(call_orders)
+                    call_orders.append(order)
+                # Ballot #2 dissents on AAA hedge and BBB take so AAA is 3/3 (2/3 outright None) & BBB is 2/3 split
+                is_dissent = ballot_num == 2
+                aaa_hedge = "XLK" if is_dissent else None
+                bbb_dec = "pass" if is_dissent else "take"
+                return {
+                    "text": json.dumps({
+                        "summary": "Calm tape; AAA has the only clean beat-and-raise.",
+                        "proposals": [
+                            {
+                                "candidate": "AAA", "rank": 1, "decision": "take", "conviction": 4, "p_win": 66,
+                                "reason": "Clean beat and FY guide raise.",
+                                "reasoning": {"what_changed": "FY raise", "story": "Enterprise ramp",
+                                              "chart": "Gap above base", "coming": "None", "case_against": "Valuation"},
+                                "wrong_if": "Management walks back enterprise guide.",
+                                "hedge": aaa_hedge,
+                                "hedge_why": "Outright captures idiosyncratic guide raise without XLK drag.",
+                                "plan": {"horizon_days": 5, "stop": {"spread_pct": -5.0}},
+                            },
+                            {
+                                "candidate": "BBB", "rank": 2, "decision": bbb_dec,
+                                "conviction": 3 if bbb_dec == "take" else 2,
+                                "p_win": 56 if bbb_dec == "take" else 48,
+                                "reason": "Upgrade pop already priced in." if bbb_dec == "pass" else "Upgrade momentum.",
+                                "pass_case": {"case_for": "Upgrade", "case_against": "Priced in", "why_not": "Mixed tape"},
+                            },
+                            {
+                                "candidate": "CCC", "rank": 3, "decision": "pass", "conviction": 1, "p_win": 41,
+                                "reason": "Routine sector drift, no catalyst.",
+                                "pass_case": {"case_for": "Weak tape", "case_against": "No news", "why_not": "No edge"},
+                            },
+                        ],
+                    }),
+                    "cost_usd": 0.22,
+                }
+
+            with patch.object(replay, "_repo_journal", return_value=jdir):
+                res = replay.judge_live_pass("night", session=date(2026, 12, 7), out_path=out_draft, runner=fake_runner)
+
+            self.assertTrue(res["ok"])
+            self.assertEqual(len(call_orders), 3)
+            self.assertIn(["AAA", "BBB", "CCC"], call_orders)
+            self.assertIn(["CCC", "BBB", "AAA"], call_orders)
+            self.assertAlmostEqual(res["cost_usd"], 0.66, places=2)
+            self.assertEqual(len(res["takes"]), 1)
+            self.assertEqual(res["takes"][0]["candidate"], "AAA")
+
+            draft = json.loads(out_draft.read_text())
+            by_name = {p["candidate"]: p for p in draft["proposals"]}
+            self.assertEqual(by_name["AAA"]["decision"], "take")
+            self.assertEqual(by_name["AAA"]["conviction"], 3)
+            self.assertEqual(by_name["AAA"]["rank"], 1)
+            self.assertIsNone(by_name["AAA"]["hedge"])  # 2/3 majority chose outright None
+            self.assertIn("[3/3 jury]", by_name["AAA"]["reason"])
+
+            self.assertEqual(by_name["BBB"]["decision"], "pass")
+            self.assertEqual(by_name["BBB"]["conviction"], 2)  # split 2/3 -> c2 pass
+            self.assertEqual(by_name["BBB"]["rank"], 2)
+            self.assertIn("[2/3 jury]", by_name["BBB"]["reason"])
+
+            self.assertEqual(by_name["CCC"]["decision"], "pass")
+            self.assertEqual(by_name["CCC"]["conviction"], 1)  # 0/3 -> c1 pass
+            self.assertEqual(by_name["CCC"]["rank"], 3)
+            self.assertIn("[0/3 jury]", by_name["CCC"]["reason"])
+
+            # Every draft item validates cleanly through live proposals._proposal()
+            cands = {c["name"]: (i, c) for i, c in enumerate(sc["candidates"], 1)}
+            for raw in draft["proposals"]:
+                p = proposals._proposal(raw, date(2026, 12, 7), sc, cands, kind="night")
+                if raw["candidate"] == "AAA":
+                    self.assertEqual(p["decision"], "take")
+                    self.assertEqual(p["long"], ["AAA"])
+                    self.assertEqual(p["short"], [])
                 else:
                     self.assertEqual(p["decision"], "pass")
                     self.assertTrue(p["pass_case"]["why_not"])

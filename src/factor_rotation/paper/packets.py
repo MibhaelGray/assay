@@ -87,7 +87,8 @@ def _calendar_notes(today: date, horizon: int = 14) -> list[str]:
     return notes
 
 
-def market_packet(now: datetime | None = None, quotes_fn=None, rss_fn=None) -> str:
+def market_packet(now: datetime | None = None, quotes_fn=None, rss_fn=None,
+                  theme_notes: list[dict] | None = None) -> str:
     """Build a concise verified macro packet for the market research agent."""
     now = now or datetime.now(NY)
     ct_now = now.astimezone(CT)
@@ -106,6 +107,11 @@ def market_packet(now: datetime | None = None, quotes_fn=None, rss_fn=None) -> s
         lines.append("```")
     except Exception as e:  # noqa: BLE001
         lines.append(f"_Quotes unavailable: {type(e).__name__}_")
+
+    if theme_notes:
+        lines += ["", "## Coordinated Thematic Basket Moves (Context Only)"]
+        for t in theme_notes:
+            lines.append(f"- **{t.get('name', 'Theme')} ({t.get('direction', '')}):** {t.get('summary', '')}")
 
     cal = _calendar_notes(now.date())
     lines += ["", "## Official Schedule (Next 14 Days)"]
@@ -180,7 +186,10 @@ def build(slot: str, screen_doc: dict | None = None, now: datetime | None = None
     out_dir.mkdir(parents=True, exist_ok=True)
 
     market_path = out_dir / "MARKET.md"
-    storage.atomic_write_text(market_path, market_packet(now=now, quotes_fn=quotes_fn, rss_fn=rss_fn))
+    storage.atomic_write_text(
+        market_path,
+        market_packet(now=now, quotes_fn=quotes_fn, rss_fn=rss_fn, theme_notes=screen_doc.get("theme_notes")),
+    )
 
     fetch = fetcher or edgar._get
     try:
