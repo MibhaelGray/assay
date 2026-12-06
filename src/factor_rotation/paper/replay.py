@@ -1056,17 +1056,26 @@ def _is_transient_rate_error(msg: str) -> bool:
     return any(tok in low for tok in ("429", "rate limit", "rate_limit", "overloaded", "529", "capacity", "temporarily unavailable"))
 
 
-def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int) -> dict:
-    """Run Claude Code headless with zero tools, zero disk access, zero session persistence, and 429 backoff."""
+def _claude_runner(prompt: str, *, model: str, effort: str, timeout: int, api_key: str | None = None) -> dict:
+    """Run Claude Code headless with zero tools, zero disk access, zero session persistence, and 429 backoff.
+
+    When `api_key` is provided, authenticates with `ANTHROPIC_API_KEY` (Console API credits) and strips OAuth;
+    otherwise uses `FR_CLAUDE_TOKEN` (OAuth).
+    """
     exe = passes.binary()
-    token = os.environ.get("FR_CLAUDE_TOKEN")
-    if not exe or not token:
-        raise RuntimeError("Claude Code binary not found" if not exe else "FR_CLAUDE_TOKEN is not set in .env")
-    env = {
-        k: v for k, v in os.environ.items()
-        if k not in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT")
-    }
-    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    if not exe:
+        raise RuntimeError("Claude Code binary not found")
+    strip = {"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_ENTRYPOINT"}
+    if api_key:
+        strip.add("CLAUDE_CODE_OAUTH_TOKEN")
+        env = {k: v for k, v in os.environ.items() if k not in strip}
+        env["ANTHROPIC_API_KEY"] = api_key
+    else:
+        token = os.environ.get("FR_CLAUDE_TOKEN")
+        if not token:
+            raise RuntimeError("FR_CLAUDE_TOKEN is not set in .env")
+        env = {k: v for k, v in os.environ.items() if k not in strip}
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
     cmd = [
         exe, "-p",

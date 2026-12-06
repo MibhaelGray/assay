@@ -12,7 +12,7 @@ from unittest import mock
 import numpy as np
 import pandas as pd
 
-from factor_rotation import edgar, screen
+from factor_rotation import edgar
 from factor_rotation.config import NY
 from factor_rotation.paper import features
 

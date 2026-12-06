@@ -2,7 +2,7 @@
 
 An autonomous, AI-discretionary swing trading system (1–10 trading sessions, S&P 500 benchmark) running on an IBKR paper account.
 
-Code ingests market data, primary filings, and alt data to screen ~1,440 US-listed stocks and ETFs for unusual events; LLM research and a calibrated judge apply discretion to decide what to trade; deterministic execution code sizes, hedges, and routes orders. Every screen, research dossier, and verdict—taken or passed—is frozen point-in-time so the system can continuously test new data feeds, judge architectures, and models without waiting months for live feedback.
+Code ingests market data, primary filings, and alt data to screen ~1,920 US-listed stocks and ETFs for unusual events; LLM research and a calibrated judge apply discretion to decide what to trade; deterministic execution code sizes, hedges, and routes orders. Every screen, research dossier, and verdict—taken or passed—is frozen point-in-time so the system can continuously test new data feeds, judge architectures, and models without waiting months for live feedback.
 
 What the project is for, and the rules it is built by: [PROJECT.md](PROJECT.md). Read that first.
 
@@ -23,14 +23,16 @@ Pure quant struggles to read nuance in an 8-K or weigh a filing against live tap
   SEC EDGAR filings/packets ┤
   X / side data (archived) ─┘
                             ▼
-  1. SCREEN   fr screen --live      priority-tiered shortlist (up to 25, max 6 per setup):
-                                    disclosures (EDGAR, earnings), live/theme shocks, chart setups
+  1. SCREEN   fr screen --live      v8 two-channel shortlist (up to 25, sector-diverse, dynamically sized):
+                                    Channel A (earnings + rare SEC filings), Channel B (Tape Surprise Energy),
+                                    Stage-0 Headline Bouncer (Sonnet 5.5 low), submodular ERV selection
                             ▼
   2. RESEARCH one Sonnet agent per name (web + primary filings), checked by fr paper depth;
               all screens and agent reports frozen point-in-time in journal/
                             ▼
-  3. JUDGE    Fable judge: verdict, conviction 1–5, p_win, rank, hedge, stop & horizon for every
-              candidate; reviews open trades; reads only fr paper desk (no scorecards/lessons)
+  3. JUDGE    fr paper judge (v8_jury): 3 parallel Sonnet 5.5 medium ballots across forward/shuffled/reverse
+              candidate orders, calibrated rubric + 5m micro + 5y regime + lean reports, taking on 3/3
+              unanimous consensus; Fable 5.2 orchestrates open-trade reviews & recording (no scorecards/lessons)
                             │  fr paper propose writes journal/paper/proposals/<day>.json
                             ▼
   4. TRADE    order job (fr paper enter, every minute): risk-based sizing, gateway bid/ask &
@@ -77,13 +79,13 @@ Everything runs on one Mac through launchd (times Central, trading days):
 | every 5 minutes | `fr watch` | phone alert (ntfy and Telegram) on job failures, missed passes, quote refusals, or gateway downtime |
 | every 15 minutes | `fr publish --pull` | refreshes the public copy of the dashboard |
 
-Each live pass runs Claude Code headless (`fr pass <name>`). The production judge is Fable 5.2 at high effort, and its research agents are Sonnet 5.5 at medium effort, one per candidate.
+Each live pass runs Claude Code headless (`fr pass <name>`). Fable 5.2 at high effort orchestrates the pass (open-trade reviews, post-mortems, recording), research agents run on Sonnet 5.5 at medium effort (one per candidate), and screen judging runs via `fr paper judge` (`v8_jury`: 3 parallel Sonnet 5.5 medium ballots).
 
 ## The swing book
 
 One paper book of $1,000,000 on an IBKR paper account, live since the night of 2026-11-15:
 
-- A pass judges up to 25 candidates (at most 6 of one setup) and takes every idea at conviction 3 or higher, each with its own stop (`1%` up to ATR-scaled `8–15%`) and time limit (`1–10` sessions).
+- A pass judges up to 25 candidates (dynamically sized by v8 ERV + submodular sector/hedge diversity) and takes every idea passing 3/3 unanimous jury consensus (conviction 3+, each with its own stop `1%` up to ATR-scaled `8–15%` and time limit `1–10` sessions).
 - Each trade is sized inversely to its stop width so planned risk stays fixed: ~0.15% of the book if stopped at conviction 3, scaling up to 2x at conviction 5 (typical leg ~3% of the book, capped at 6%). Rules live in `.claude/skills/swing-pass/` and `paper/rules.py`.
 - A trade's hardest-to-fill leg is ordered first; its hedge leg only follows filled shares, so a stuck leg never leaves an unhedged position.
 - Every order requires live paper-gateway bid/ask quotes. Overnight and regular-hours entries only cross inside a 0.5% spread (2% in extended hours and on exits), cancelling unfilled remainders immediately. Wide or illiquid night takes queue for 8:35 AM CT regular hours; regular-hours entries try midpoint for 10 seconds before crossing and stand down if the spread stays wide or the name already moved >1 ATR in our direction.

@@ -19,7 +19,7 @@ import logging
 import math
 from datetime import date, datetime
 from pathlib import Path
-from statistics import mean, median
+from statistics import mean
 
 import numpy as np
 import pandas as pd

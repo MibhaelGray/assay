@@ -1,26 +1,11 @@
-"""The candidate screen: where a research pass should look.
+"""The candidate screen entrypoint and shared screening primitives.
 
-Code checks every stock, ETF, themed basket and factor pair we have bars for against a fixed list of setups
-(journal.SETUPS) and writes the best 40 or so to journal/screens/<as_of>.json, each with the numbers that
-triggered it and a one-line chart verdict. The pass researches only those. A breakout or breakdown also says
-how tight the base was and which way the trend ran (TIGHT_BASE and ADJUST below). The screen never decides: it says
-where to look, and every recorded idea carries its setup so results can be compared setup by setup.
-
-Two ways to run it. `build()` is the nightly screen on settled daily bars. `build_live(slot)` is the screen for
-one of the three daily passes (night, morning, midday): the same setups on the latest prices, which may be
-after-hours, pre-market or a session still trading (live.py), plus the names moving sharply right now.
-
-The night pass's takes trade in IBKR's overnight session, where a leg wider than 2% is passed on (paper/entries.py).
-So the night screen asks the gateway for each candidate's overnight bid and ask before the pass sees it, and a
-candidate whose own legs are wider than that, or have no overnight market, is dropped and the next name moves up:
-no research on a name the book can't trade tonight (the owner, 2026-11-18). The default hedge's spread is shown,
-not gated, since the pass can choose another hedge or none. If the gateway can't be asked, nothing is dropped and
-the screen says so.
+`build()` (nightly, settled daily bars) and `build_live(slot)` (for night/morning/midday passes on live prices)
+delegate to the v8 two-channel screener (`screen_v8.py`). Shared feature extraction, hedge fitting, overnight
+quote/sweep checking, re-judge checks, and screen file I/O live here.
 """
 
-import hashlib
 import json
-import random
 import re
 import time
 from datetime import date, datetime
@@ -32,29 +17,18 @@ from . import bars, earnings, edgar, journal, live
 from .analytics.technicals import atr, rsi
 from .config import NY
 from .market import _regime, basket_library
-from .universe import BARS_ONLY, BROAD, ETFS, FACTOR_PAIRS, INDUSTRIES, SECTORS, screen_universe
+from .universe import BARS_ONLY, BROAD, ETFS, INDUSTRIES, SECTORS, screen_universe
 
 MIN_DOLLAR_VOLUME = 15e6
 OVERNIGHT_CLIENT = 93   # the night screen's spread check: its own gateway connection, apart from the order job's
-OVERNIGHT_ROUNDS = 6    # times the shortlist is refilled after dropping names that can't trade overnight
 SWEEP_CLIENT = 94       # the overnight sweep's own gateway connection
-# The overnight sweep (the owner, 2026-11-22): once IBKR's overnight session is open, the night screen quotes the
-# whole universe there, so weekend or late news the after-hours prices never saw can still put a name on the list.
-# A price counts only with a real overnight trade and a spread inside MAX_CROSS_SPREAD; most names have neither on
-# a quiet night (196 of 1,113 did on 2026-11-22). A name whose overnight move, net of SPY's, is OVERNIGHT_MOVE_ATR
-# of its ATRs from the last close is an overnight mover. Every sweep is kept beside the screen, mover or not.
 OVERNIGHT_MOVE_ATR = 1.5
-# A leg has to be trading overnight, not just quoted (the owner, 2026-11-22): the paper account fills against real
-# prints, and XLU showed a 0.6% spread all evening on 209 shares and filled nothing in 12 tries. A name counts as
-# trading with a usable price (above) and this many dollars traded on the overnight venue so far.
 MIN_OVERNIGHT_DOLLARS = 25_000
 GATEWAY_RETRY_WAIT = 10  # seconds before the night screen asks the gateway a second time
 HEDGES_SHOWN = 30       # funds trading overnight that the night screen lists for the judge to hedge with
-TOP = 25   # 40 from 2026-11-16 to 11-22 (20 before): at 40, most names came back thinly researched, so fewer are
-           # judged and each is researched properly (the owner, 2026-11-22)
+TOP = 25
 MORE = 15
-HEAVY_VOLUME = 1.5
-# Legacy weights kept for diagnostic scoring (`_score`), while v6 selection uses explicit priority TIERS below.
+# Diagnostic setup weights used by `_score`.
 WEIGHTS = {
     "edgar_8k": 3.1, "edgar_13d": 3.1, "edgar_late_filing": 3.1, "edgar_insider_buy": 2.9, "edgar_6k": 3.0,
     "edgar_8k_catalyst": 2.95,
@@ -66,64 +40,19 @@ WEIGHTS = {
     "stretched": 1.0, "basket_stretched": 1.0, "factor_stretched": 1.0, "live_move": 2.4, "overnight_move": 2.4,
     "tape_shock": 2.5,
 }
-# v6 priority tiers (1 = highest, 5 = unjudged mechanical control). Selection ranks strictly by
-# (tier, not fresh, seeded_tie_key) instead of adding incomparable `strength / 6` across setups, then shuffles
-# the final <=TOP shortlist before handing it to the judge (hidden `screen_rank` preserved for scoring).
-TIERS = {
-    "edgar_8k": 1, "edgar_13d": 1, "edgar_late_filing": 1, "edgar_insider_buy": 1, "edgar_6k": 1,
-    "edgar_8k_catalyst": 1,
-    "earnings_gap_held": 2, "earnings_gap_faded": 2, "earnings_report": 2,
-    "overnight_move": 3, "live_move": 3, "tape_shock": 3, "relative_strength": 3, "relative_weakness": 3,
-    "basket_big_move": 3, "basket_breakout": 3, "basket_breakdown": 3, "peer_readthrough": 3,
-    "breakout": 4, "breakdown": 4, "reclaim_200": 4, "lost_200": 4, "turn": 4, "factor_turn": 4,
-    "stretched": 5, "basket_stretched": 5, "factor_stretched": 5,
-}
-# The live screen. A name is "moving now" when its latest price is LIVE_MOVE_ATR of its daily ATRs from the last
-# regular close. Outside regular hours Yahoo gives no volume, so the move has to come with steady trading: a
-# print in at least LIVE_MIN_BARS five-minute bars (50 minutes' worth; the after-hours session has 48 bars).
-# During the session it needs LIVE_HEAVY times its usual volume, projected to a full day.
-# A name a pass has judged in the last REJUDGE_SESSIONS sessions isn't a candidate again unless an SEC filing that
-# verdict didn't see arrived or it has moved REJUDGE_ATR ATRs since that verdict (v6: raised from 2 to 3 to match the 3-session
-# earnings lookback and stop recycling judged names across passes).
-LIVE_MOVE_ATR = 2.0
-LIVE_MIN_BARS = 10
-LIVE_HEAVY = 2.0
 REJUDGE_ATR = 1.5
 REJUDGE_SESSIONS = 3
-EDGAR_6K_MIN_ATR = 1.0     # Form 6-Ks carry no item codes, so require a meaningful residual move to trigger
-EDGAR_6K_MIN_RESID = 0.02
-# Shadow-logged triggers (recorded in hits.csv only, unseen by the judge, for ~20 sessions before switching):
-SHADOW_OVN_MIN_RESID = 0.02
-SHADOW_OVN_GAP_Z = 2.5
-SHADOW_REL_SPY_MIN = 0.01
-SHADOW_REL_FLOOR = 0.015
-# Live / overnight thematic basket shocks (v6: earn 1 slot per theme when members move together outside regular hours):
+# Live / overnight thematic basket context checks (`_live_basket_hit`):
 LIVE_BASKET_MIN_MEMBERS = 3
 LIVE_BASKET_MIN_SHARE = 0.5
 LIVE_BASKET_MIN_SD = 1.5
 LIVE_BASKET_MIN_AVG_MOVE = 0.015
 LIVE_BASKET_MIN_OVN_DOLLARS = 250_000
 LIVE_BASKET_BREADTH = 0.7
-BASKET_OVERLAP_MEMBERS = 2
-BASKET_TWIN_CORR = 0.85
 SLOTS = ("night", "late", "late2", "late3", "late4", "morning", "midday")   # proposals.NEW_PASSES
 EDGAR_SETUPS = {"edgar_8k", "edgar_8k_catalyst", "edgar_13d", "edgar_late_filing", "edgar_insider_buy", "edgar_6k"}
 EARNINGS_SETUPS = {"earnings_gap_held", "earnings_gap_faded", "earnings_report"}
-DISCLOSURE_SETUPS = {*EDGAR_SETUPS, *EARNINGS_SETUPS, "peer_readthrough"}
 STRETCHED_SETUPS = {"stretched", "basket_stretched", "factor_stretched"}
-PEER_TRIGGER_SETUPS = {"edgar_8k", "edgar_8k_catalyst", "edgar_13d", "edgar_late_filing", "edgar_6k",
-                       "earnings_gap_held", "earnings_gap_faded", "live_move", "overnight_move"}
-
-
-def tier_of(setup: str) -> int:
-    """Priority tier for a setup (1 = disclosures, 2 = earnings, 3 = live/theme shocks, 4 = chart, 5 = stretched)."""
-    return TIERS.get(setup, 4)
-
-
-def _tie_key(seed: str, c: dict) -> str:
-    """Deterministic hash key for seeded within-tier tie-breaking (no bias toward move size or ticker order)."""
-    raw = f"{seed}|{c['name']}|{c['setup']}|{c['direction']}"
-    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def route_of(setup: str, kind: str = "stock") -> tuple[str, str]:
@@ -141,40 +70,10 @@ def route_of(setup: str, kind: str = "stock") -> tuple[str, str]:
     if kind in ("etf", "basket", "factor"):
         return "market_move", "macro_etf_shock"
     return "market_move", "volume_shock"
-# Two things about the chart behind a breakout or breakdown, recorded on every stock and ETF candidate.
-# Tightness: the average daily range (true range over the prior close) of the 10 sessions before today, over
-# the same for the 50 sessions before those. Under 0.75 the name had gone quiet before it broke.
-# Trend: "up" when the 50-day average is above the 200-day and higher than 20 sessions ago, "down" for the
-# mirror image, otherwise "mixed".
-# They move the ranking only a little, and only where five years of our own bars (November 2021 to November
-# 2026, about 3,600 breakouts) gave a reason: a breakout inside a downtrend lagged SPY by about 30 bp over
-# the next five sessions, in four years of five, where the rest led by about 35 bp. A tight base led a loose one on
-# average, but in only three years of five, so it earns a smaller nudge. A breakout with the trend did no better
-# than one in a mixed trend, and breakdowns didn't depend on trend, so neither is counted. The record of
-# proposals decides whether any of this stays.
-TIGHT_BASE = 0.75
-LOOSE_BASE = 1.0
-ADJUST = {"tight_base": 0.15, "breakout_in_downtrend": -0.3}
-BASE_SETUPS = {"breakout", "breakdown"}
 
-# The shortlist is TOP slots, and each should hold a different idea.
-# - A name the paper book holds, or closed within RECENT_EXIT sessions, isn't a candidate: an earnings setup
-#   re-lists the same name for three nights. Fresh signals on those names go to `in_book` for the pre-close review.
-# - No kind of setup takes more than MAX_PER_SETUP slots, so one kind of day (a market-wide selloff, a heavy
-#   earnings week) can't fill the list. The cap is hard (the owner, 2026-11-22): from 11-16 the slots it left
-#   empty were refilled from what it cut, and a third of all verdicts went to stretched names the judge took once
-#   in 161. So the list can be shorter than TOP. The three stretched setups share one cap (FAMILY).
-# - Funds that gave the same signal and move together (TWIN_CORR over 60 sessions) are one idea: the best-ranked
-#   stays and names the others in `moved_with`.
-# - A stock's default hedge is the market, sector or industry fund it has moved with most over 60 sessions,
-#   unless its basket's own hedge is within KEEP_BASKET_WITHIN of that. Under MIN_HEDGE_CORR nothing hedges
-#   it: SPY stays as the default and `hedge_fit.weak` says so. A fund is always set against SPY.
-MAX_PER_SETUP = 6    # default cap per setup family
-CAP_BY_FAMILY = {"stretched": 0, "peer_readthrough": 3, "earnings_report": 5}   # v6: stretched scored in hits.csv only (0 judged slots)
-FAMILY = {"basket_stretched": "stretched", "factor_stretched": "stretched", "basket_breakdown": "breakdown",
-          "basket_breakout": "breakout"}   # setups that are one kind of idea and share a cap
+
+TIGHT_BASE = 0.75
 RECENT_EXIT = 3
-TWIN_CORR = 0.9
 MIN_HEDGE_CORR = 0.4
 KEEP_BASKET_WITHIN = 0.05
 HEDGE_FUNDS = [*BROAD, *SECTORS, *(f for f in INDUSTRIES if f != "ARKK")]
@@ -343,132 +242,6 @@ def _prev_hit_keys(session: date | None = None, slot: str | None = None) -> set[
         return set()
 
 
-def _baskets_overlap(a: dict, b: dict, basket_spreads: dict[str, pd.Series] | None = None) -> bool:
-    """True when two same-direction baskets share enough members or move closely enough to count as one theme."""
-    if a["direction"] != b["direction"]:
-        return False
-    ma, mb = set(a.get("members") or []), set(b.get("members") or [])
-    if len(ma & mb) >= BASKET_OVERLAP_MEMBERS:
-        return True
-    if basket_spreads and a["name"] in basket_spreads and b["name"] in basket_spreads:
-        sa, sb = basket_spreads[a["name"]].iloc[-60:], basket_spreads[b["name"]].iloc[-60:]
-        fit = _fit(sa, sb)
-        if fit and fit["corr_60d"] >= BASKET_TWIN_CORR:
-            return True
-    return False
-
-
-def _shortlist(ranked: list[dict], r60: pd.DataFrame, in_book: dict[str, str], judged: dict[str, dict] | None = None,
-               again: list[dict] | None = None, basket_spreads: dict[str, pd.Series] | None = None) -> tuple[list[dict], list[dict], list[dict]]:
-    """(candidates, the rest in rank order, signals on names the book holds) from every hit, best first.
-    `judged` (the live screen) leaves out names a recent pass already gave a verdict; they are added to `again`."""
-    held, kept = [], []
-    for c in ranked:
-        if c["kind"] in ("stock", "etf") and c["name"] in in_book:
-            held.append({**{k: c[k] for k in ("name", "kind", "setup", "direction", "score", "why")}, "in_book": in_book[c["name"]]})
-            continue
-        if judged and c["name"] in judged and (why := _judged_already(c, judged[c["name"]])):
-            if again is not None:
-                again.append({**{k: c[k] for k in ("name", "kind", "setup", "direction", "score", "why")}, "judged": why})
-            continue
-        if c["kind"] == "etf":
-            twin = next((k for k in kept if k["kind"] == "etf" and k["setup"] == c["setup"] and k["direction"] == c["direction"]
-                         and c["name"] in r60 and k["name"] in r60 and r60[c["name"]].corr(r60[k["name"]]) >= TWIN_CORR), None)
-            if twin:
-                twin.setdefault("moved_with", []).append(c["name"])
-                continue
-        if c["kind"] == "basket":
-            twin = next((k for k in kept if k["kind"] == "basket" and _baskets_overlap(c, k, basket_spreads)), None)
-            if twin:
-                twin.setdefault("moved_with", []).append(c["name"])
-                continue
-        kept.append(c)
-    for c in kept:
-        if c.get("moved_with"):
-            c["why"] += f"; {', '.join(c['moved_with'])} gave the same signal and move with it"
-    top, rest, used = [], [], {}
-    for c in kept:
-        kind = FAMILY.get(c["setup"], c["setup"])
-        cap = CAP_BY_FAMILY.get(kind, MAX_PER_SETUP)
-        if len(top) < TOP and used.get(kind, 0) < cap:
-            top.append(c)
-            used[kind] = used.get(kind, 0) + 1
-        else:
-            rest.append(c)
-    return top, rest, held
-
-
-def _every_hit(kept: list[dict], top: list[dict], rest: list[dict], in_book: dict[str, str], again: list[dict],
-               dropped: dict[str, dict], folded: list[dict], held_back: list[dict], feats: dict[str, dict],
-               shadow: list[dict] | None = None) -> dict:
-    """Every name that hit a setup on this screen, on the list or not, with what the screen knew of it, where it
-    ended up (`status`) and the live price of each leg of its default trade, so the names the list left out can be
-    scored the way the listed ones are (the owner, 2026-11-29; paper/hits.py). Kept apart from the screen the pass
-    reads: nothing here is shown to the judge.
-
-    status: listed; list_full or setup_cap (ranked below the list, or cut by its setup's cap); in_book;
-    judged_recently; twin_fund (a fund or basket that gave the same signal as a listed one and moves with it);
-    overnight_spread (a night candidate dropped for its overnight market); in_basket (a stock folded into its
-    flagged basket); earnings_next_session (held back: it reports inside the next session);
-    shadow_overnight or shadow_rel_beta (shadow-logged v6 measurement candidates, unseen by the judge)."""
-    from . import caps
-    from .paper import rules
-    from .universe import cap_tier
-
-    where = {id(c): "listed" for c in top}
-    used: dict[str, int] = {}
-    for c in top:
-        kind = FAMILY.get(c["setup"], c["setup"])
-        used[kind] = used.get(kind, 0) + 1
-    for c in rest:
-        kind = FAMILY.get(c["setup"], c["setup"])
-        where[id(c)] = "setup_cap" if used.get(kind, 0) >= CAP_BY_FAMILY.get(kind, MAX_PER_SETUP) else "list_full"
-    judged = {a["name"] for a in again}
-    cap_doc = caps.load()
-    rows, prices = [], {}
-
-    def add(c: dict, status: str, rank: int | None) -> None:
-        sides = rules._sides(c)
-        row = {k: c[k] for k in ("name", "kind", "setup", "direction", "strength", "why", "adjust", "hedge", "hedge_fit",
-                                 "numbers", "next_earnings", "also", "baskets", "basket_id", "members",
-                                 "members_reporting_within_5", "factor", "moved_with", "screen_tier", "fresh") if k in c}
-        door, route = route_of(c["setup"], c["kind"])
-        row.update({"status": status, "rank": rank, "score": round(_score(c), 3),
-                    "screen_tier": c.get("screen_tier", tier_of(c["setup"])),
-                    "fresh": c.get("fresh", True), "door": door, "route": route,
-                    "tier": cap_tier(c["name"], c["kind"]), "market_cap": caps.of(c["name"], c["kind"], cap_doc),
-                    "market_cap_as_of": (cap_doc.get("caps", {}).get(c["name"]) or {}).get("as_of") if c["kind"] == "stock" else None,
-                    "long": sides[0] if sides else [], "short": sides[1] if sides else [],
-                    "plan": rules.default_plan(c) if sides else None})
-        for sym in [*row["long"], *row["short"]]:
-            f = feats.get(sym) or {}
-            if (o := f.get("overnight")) and o.get("price"):
-                prices[sym] = o["price"]
-            elif (x := f.get("live")) and x.get("price"):
-                prices[sym] = x["price"]
-        rows.append(row)
-
-    for rank, c in enumerate(kept, 1):
-        status = where.get(id(c))
-        if status is None:
-            status = ("overnight_spread" if c["name"] in dropped
-                      else "in_book" if c["kind"] in ("stock", "etf") and c["name"] in in_book
-                      else "judged_recently" if c["name"] in judged else "twin_fund")
-        add(c, status, rank)
-    for c in folded:
-        add(c, "in_basket", None)
-    for c in held_back:
-        add(c, "earnings_next_session", None)
-    for c in (shadow or []):
-        add(c, c.get("_shadow_status", "shadow_overnight"), None)
-    f_spy = feats.get("SPY") or {}
-    if (o := f_spy.get("overnight")) and o.get("price"):
-        prices["SPY"] = o["price"]
-    elif (x := f_spy.get("live")) and x.get("price"):
-        prices["SPY"] = x["price"]
-    return {"hits": rows, "prices": prices}
-
-
 def _score(hit: dict) -> float:
     return WEIGHTS[hit["setup"]] + min(hit["strength"], 6) / 6 + sum((hit.get("adjust") or {}).values())
 
@@ -592,12 +365,6 @@ def _trend_text(f: dict) -> str:
     return f"50-day {side} the 200-day and {way} (trend {f['trend']})"
 
 
-def _base_text(f: dict) -> str:
-    t = f["tightness"]
-    word = "a tight base" if t <= TIGHT_BASE else "a loose base" if t > LOOSE_BASE else "an ordinary base"
-    return f"{word}: daily ranges of the 10 sessions before today {t:.2f}x the 50 before"
-
-
 def _features(df: pd.DataFrame) -> dict | None:
     df = df.sort_values("date").reset_index(drop=True)
     if len(df) < 60:
@@ -651,242 +418,17 @@ def _features(df: pd.DataFrame) -> dict | None:
     }
 
 
-def _symbol_hits(sym: str, f: dict, hedge: str, hedge_ret: pd.Series, spy_ret1: float, reports: dict,
-                 days: _Days, edgar_hits: list[dict] | None = None) -> list[dict]:
-    hits = []
-
-    def add(setup: str, direction: int, strength: float, why: str, primary_links: list[str] | None = None,
-            filed: str | None = None) -> None:
-        adjust = {}
-        if setup in BASE_SETUPS:
-            if f["tightness"] is not None:
-                why += f"; from {_base_text(f)}"
-                if f["tightness"] <= TIGHT_BASE:
-                    adjust["tight_base"] = ADJUST["tight_base"]
-            if f["trend"]:
-                against = (direction > 0 and f["trend"] == "down") or (direction < 0 and f["trend"] == "up")
-                why += f"; {_trend_text(f)}{', against this trade' if against else ''}"
-                if setup == "breakout" and f["trend"] == "down":
-                    adjust["breakout_in_downtrend"] = ADJUST["breakout_in_downtrend"]
-        if f.get("partial"):  # the session is still trading: nothing has closed yet
-            why = why.replace("closed", "trading")
-        entry = {"setup": setup, "direction": "long" if direction > 0 else "short", "strength": float(abs(strength)), "why": why,
-                 "adjust": adjust}
-        if primary_links:
-            entry["primary_links"] = list(dict.fromkeys(primary_links))
-        if filed:
-            entry["filed"] = filed
-        hits.append(entry)
-
-    ret1, atrp = f["ret_1d"], f["atr_pct_prev"]
-    edgar_hits = edgar_hits or []
-    earn_links = [ev["url"] for ev in edgar_hits if ev.get("setup") == "edgar_earnings" and ev.get("url")]
-
-    # Door 1: SEC EDGAR filings (material 8-Ks, initial 13Ds, late-filing notices, Form 4 buys, and Form 6-K + move).
-    for ev in edgar_hits:
-        setup = ev.get("setup")
-        if setup not in EDGAR_SETUPS:
-            continue
-        links = ev.get("urls") or ([ev["url"]] if ev.get("url") else [])
-        if setup in ("edgar_6k", "edgar_8k_catalyst"):
-            # Foreign 6-Ks and Tier-2 8-K items (1.01/2.01/5.02/7.01/8.01) require a meaningful residual move to filter routine filings.
-            o_now = f.get("overnight")
-            x_now = f.get("live")
-            if o_now and o_now.get("trading"):
-                mv = o_now["beta_adj"] if o_now.get("beta_adj") is not None else o_now["move"]
-                mv_lbl = f"overnight {_pct(o_now['move'])} ({o_now['move_atr']:+.1f} ATR)"
-            elif x_now and x_now["phase"] != "regular" and x_now.get("bars", 0) >= 3:
-                mv = x_now["move"]
-                mv_lbl = f"{'after-hours' if x_now['phase'] == 'post' else 'pre-market'} {_pct(mv)} ({x_now['move_atr']:+.1f} ATR)"
-            else:
-                mv = f.get("ret_1d_beta_adj") if f.get("ret_1d_beta_adj") is not None else ret1
-                mv_lbl = f"{_pct(ret1)} today ({ret1 / atrp:+.1f} ATR)" if atrp else f"{_pct(ret1)} today"
-            mv_atr = abs(mv / atrp) if atrp else 0.0
-            if mv_atr < EDGAR_6K_MIN_ATR and abs(mv) < EDGAR_6K_MIN_RESID:
-                continue
-            direction = 1 if mv >= 0 else -1
-            add(setup, direction, max(1.0, mv_atr), f"{ev['why']}; {mv_lbl}", primary_links=links, filed=ev.get("filed"))
-            continue
-        direction = 1 if ev.get("direction") == "long" else -1
-        strength = min(6.0, float(ev["value"]) / edgar.FORM4_SINGLE_MIN) if setup == "edgar_insider_buy" and ev.get("value") else 2.0
-        add(setup, direction, strength, ev["why"], primary_links=links, filed=ev.get("filed"))
-
-    # Door 1: Earnings in the last three sessions — gapped & held, gapped & faded, OR reported with no move bar.
-    had_earnings_hit = False
-    if sym not in ETFS:
-        for r in reports.get(sym, []):
-            k_day = days.reaction(r)
-            if k_day is None or k_day not in set(f["dates"][-3:]):
-                continue
-            k = int(np.where(f["dates"] == k_day)[0][0])
-            c, o, h, lo, v, a = f["c"], f["o"], f["h"], f["l"], f["v"], f["a"]
-            gap = o[k] / c[k - 1] - 1
-            gap_atr = gap / (a[k - 1] / c[k - 1])
-            rng = h[k] - lo[k]
-            pos = (c[k] - lo[k]) / rng if rng > 0 else 0.5
-            volr = v[k] / v[max(0, k - 20):k].mean()
-            day_ret = c[k] / c[k - 1] - 1
-            rel = day_ret - float(hedge_ret.get(pd.Timestamp(k_day), 0.0))
-            ago = len(c) - 1 - k
-            when = {0: "today", 1: "yesterday"}.get(ago, f"{ago} sessions ago")
-            head = f"reported {r['date']} {r['session'].replace('_', ' ')}, reacted {when}: gap {_pct(gap)} ({gap_atr:+.1f} ATR), " \
-                   f"day {_pct(day_ret)}, {_pct(rel)} against {hedge}, volume {volr:.1f}x"
-            if r.get("surprise_pct") is not None:
-                head += f", EPS surprise {r['surprise_pct']:+.0f}%"
-            gap_hit = False
-            if abs(gap_atr) >= 1.5:
-                d = 1 if gap > 0 else -1
-                strong = pos >= 2 / 3 if d > 0 else pos <= 1 / 3
-                weak = pos <= 1 / 3 if d > 0 else pos >= 2 / 3
-                mid = lo[k] + rng / 2
-                held = d * (c[-1] - mid) > 0
-                if strong and volr >= 2 and held:
-                    add("earnings_gap_held", d, gap_atr, f"{head}; closed in the {'top' if d > 0 else 'bottom'} third and still "
-                        f"{'above' if d > 0 else 'below'} the middle of that day's range ({mid:,.2f})", primary_links=earn_links)
-                    gap_hit = True
-                elif weak:
-                    add("earnings_gap_faded", -d, gap_atr, f"{head}; closed in the {'bottom' if d > 0 else 'top'} third, "
-                        f"against the gap", primary_links=earn_links)
-                    gap_hit = True
-            surprise = r.get("surprise_pct")
-            rel_atr = rel / (a[k - 1] / c[k - 1])
-            if surprise is not None and surprise > 0 and rel_atr <= -1:
-                add("earnings_gap_faded", -1, rel_atr, f"{head}; beat estimates and still fell against {hedge} (good news sold)",
-                    primary_links=earn_links)
-                gap_hit = True
-            elif surprise is not None and surprise < 0 and rel_atr >= 1:
-                add("earnings_gap_faded", 1, rel_atr, f"{head}; missed estimates and still rose against {hedge} (bad news bought)",
-                    primary_links=earn_links)
-                gap_hit = True
-            if not gap_hit and ago <= 1:
-                # Reported recently without a qualifying gap-held/faded setup: still surface via Door 1 (no move bar).
-                # Direction comes strictly from the reaction day (never post-reaction extended-hours drift).
-                move_sign = rel if rel else day_ret
-                d = -1 if move_sign < 0 else 1
-                note = "closed in the middle of its range" if abs(gap_atr) >= 1.5 else "reported without a large gap"
-                add("earnings_report", d, max(0.5, abs(rel_atr)), f"{head}; {note}", primary_links=earn_links)
-            had_earnings_hit = True
-        # Catch earnings 8-Ks (Item 2.02) even when Yahoo's earnings calendar missed or mistimed the report.
-        if not had_earnings_hit and earn_links:
-            ev = next(e for e in edgar_hits if e.get("setup") == "edgar_earnings")
-            ext_live = f.get("live") if (f.get("live") and f["live"]["phase"] != "regular") else None
-            # Require at least a 0.5% extended-hours move before letting after-hours/pre-market set direction.
-            if ext_live and abs(ext_live["move"]) >= 0.005:
-                move_sign = ext_live["move"]
-            elif abs(ret1) >= 0.005:
-                move_sign = ret1
-            else:
-                move_sign = ext_live["move"] if ext_live else ret1
-            d = -1 if move_sign < 0 else 1
-            strength = max(0.5, abs(move_sign / atrp) if atrp else 0.5)
-            if ext_live:
-                phase_lbl = "after-hours" if ext_live["phase"] == "post" else "pre-market"
-                move_txt = f"{_pct(ext_live['move'])} {phase_lbl} ({ext_live['move_atr']:+.1f} ATR), {_pct(ret1)} regular"
-            else:
-                move_txt = f"{_pct(ret1)} today ({ret1 / atrp:+.1f} ATR)"
-            add("earnings_report", d, strength, f"{ev['why']}; {move_txt}", primary_links=earn_links, filed=ev.get("filed"))
-    heavy = f["vol_ratio"] >= HEAVY_VOLUME
-    move_atr = ret1 / atrp
-    if heavy and f["close"] > f["hi52_close"]:
-        add("breakout", 1, move_atr, f"closed at {f['close']:,.2f}, above the 52-week closing high {f['hi52_close']:,.2f}, "
-            f"on {f['vol_ratio']:.1f}x volume ({_pct(ret1)}, {move_atr:+.1f} ATR)")
-    elif heavy and f["close"] > f["hi20"] and ret1 > 0:
-        add("breakout", 1, move_atr, f"closed at {f['close']:,.2f}, above the 20-day high {f['hi20']:,.2f}, on "
-            f"{f['vol_ratio']:.1f}x volume ({_pct(ret1)}, {move_atr:+.1f} ATR)")
-    if heavy and f["close"] < f["lo52_close"]:
-        add("breakdown", -1, move_atr, f"closed at {f['close']:,.2f}, below the 52-week closing low {f['lo52_close']:,.2f}, "
-            f"on {f['vol_ratio']:.1f}x volume ({_pct(ret1)}, {move_atr:+.1f} ATR)")
-    elif heavy and f["close"] < f["lo20"] and ret1 < 0:
-        add("breakdown", -1, move_atr, f"closed at {f['close']:,.2f}, below the 20-day low {f['lo20']:,.2f}, on "
-            f"{f['vol_ratio']:.1f}x volume ({_pct(ret1)}, {move_atr:+.1f} ATR)")
-    if heavy and f["above200_now"] and f["days_below_200"] >= 20:
-        add("reclaim_200", 1, move_atr, f"closed above the 200-day ({f['sma200']:,.2f}) after {f['days_below_200']} sessions "
-            f"below, on {f['vol_ratio']:.1f}x volume")
-    if heavy and f["above200_now"] is False and f["days_above_200"] >= 20:
-        add("lost_200", -1, move_atr, f"closed below the 200-day ({f['sma200']:,.2f}) after {f['days_above_200']} sessions "
-            f"above, on {f['vol_ratio']:.1f}x volume")
-    floor = max(atrp, 0.01)
-    if spy_ret1 <= -0.01 and ret1 >= floor:
-        add("relative_strength", 1, (ret1 - spy_ret1) / atrp, f"{_pct(ret1)} ({move_atr:+.1f} ATR) on a day SPY fell {_pct(spy_ret1)}")
-    if spy_ret1 >= 0.01 and ret1 <= -floor:
-        add("relative_weakness", -1, (ret1 - spy_ret1) / atrp, f"{_pct(ret1)} ({move_atr:+.1f} ATR) on a day SPY rose {_pct(spy_ret1)}")
-    # Stretched: RSI or distance from the 20-day. A turn needs yesterday's stretch, a close in the day's top or
-    # bottom quarter against it, and a losing (winning) streak or a move of a full ATR.
-    was_low = f["rsi_prev"] <= 25 or f["dist20_atr_prev"] <= -3
-    was_high = f["rsi_prev"] >= 75 or f["dist20_atr_prev"] >= 3
-    if was_low and ret1 > 0 and f["range_pos"] >= 0.75 and (f["down_streak"] or move_atr >= 1):
-        add("turn", 1, f["dist20_atr_prev"], f"was stretched down (RSI {f['rsi_prev']:.0f}, {f['dist20_atr_prev']:+.1f} ATR from "
-            f"the 20-day) and turned: {_pct(ret1)}, closed in the top quarter of the day")
-    elif was_high and ret1 < 0 and f["range_pos"] <= 0.25 and (f["up_streak"] or move_atr <= -1):
-        add("turn", -1, f["dist20_atr_prev"], f"was stretched up (RSI {f['rsi_prev']:.0f}, {f['dist20_atr_prev']:+.1f} ATR from "
-            f"the 20-day) and turned: {_pct(ret1)}, closed in the bottom quarter of the day")
-    elif f["rsi"] <= 25 or f["dist20_atr"] <= -3:
-        add("stretched", 1, f["dist20_atr"] / 3, f"stretched down: RSI {f['rsi']:.0f}, {f['dist20_atr']:+.1f} ATR from the 20-day, no turn yet")
-    elif f["rsi"] >= 75 or f["dist20_atr"] >= 3:
-        add("stretched", -1, f["dist20_atr"] / 3, f"stretched up: RSI {f['rsi']:.0f}, {f['dist20_atr']:+.1f} ATR from the 20-day, no turn yet")
-    # Moving overnight (the night screen, once IBKR's overnight session is open), on real trading volume (>= $25k)
-    # and bid/ask midpoint, net of SPY's own overnight midpoint move.
-    if (o := f.get("overnight")) and o.get("trading") and abs(o["rel_atr"]) >= OVERNIGHT_MOVE_ATR:
-        add("overnight_move", 1 if o["rel_atr"] > 0 else -1, o["rel_atr"], _overnight_text(o))
-    # Moving now (the live screen only): outside regular hours on steady trading, or today on heavy volume.
-    if x := f.get("live"):
-        news = f"; {x['reported']}" if x.get("reported") else ""
-        if x["phase"] != "regular" and abs(x["move_atr"]) >= LIVE_MOVE_ATR and x["bars"] >= LIVE_MIN_BARS:
-            add("live_move", 1 if x["move"] > 0 else -1, x["move_atr"], _live_text(x) + news)
-        elif x["phase"] == "regular" and abs(move_atr) >= LIVE_MOVE_ATR and f["vol_ratio"] >= LIVE_HEAVY:
-            add("live_move", 1 if ret1 > 0 else -1, move_atr, f"{_pct(ret1)} today ({move_atr:+.1f} ATR) at {live.clock(x['at'])} on "
-                f"{f['vol_ratio']:.1f}x volume{', projected to a full day' if f.get('partial') else ''}{news}")
-    return hits
-
-
-def _spread_hits(name: str, spread: pd.Series, stretched_setup: str, big_setup: str | None) -> tuple[list[dict], dict]:
-    """Setups on a spread's daily returns (a basket against its hedge, or a factor pair)."""
-    spread = spread.dropna()
-    idx = (1 + spread).cumprod()
-    sd = spread.iloc[-21:-1].std()
-    today = spread.iloc[-1]
-    mean50, std50 = idx.rolling(50).mean(), idx.rolling(50).std()
-    z = ((idx - mean50) / std50).iloc[-2:]
-    z_prev, z_now = float(z.iloc[0]), float(z.iloc[1])
-    before = spread.iloc[-61:-11].std() if len(spread) >= 61 else None
-    tightness = float(spread.iloc[-11:-1].std() / before) if before else None
-    nums = {"today": today, "sd_20d": sd, "today_sd": today / sd if sd else None, "tightness": tightness, "ret_5d": idx.iloc[-1] / idx.iloc[-6] - 1,
-            "ret_20d": idx.iloc[-1] / idx.iloc[-21] - 1, "z_50d": z_now, "z_50d_prev": z_prev,
-            "new_20d_high": bool(idx.iloc[-1] > idx.iloc[-21:-1].max()), "new_20d_low": bool(idx.iloc[-1] < idx.iloc[-21:-1].min())}
-    base = f"{name}: {_pct(today)} today ({today / sd:+.1f} sd), 5-day {_pct(nums['ret_5d'])}, 20-day {_pct(nums['ret_20d'])}, z {z_now:+.1f}"
-    if tightness is not None:
-        base += f", the 10 sessions before today {tightness:.2f}x as volatile as the 50 before"
-    hits = []
-    if big_setup:  # baskets
-        if nums["new_20d_high"] and today >= sd:
-            hits.append({"setup": "basket_breakout", "direction": "long", "strength": today / sd, "why": f"{base}; a 20-day high"})
-        elif nums["new_20d_low"] and today <= -sd:
-            hits.append({"setup": "basket_breakdown", "direction": "short", "strength": -today / sd, "why": f"{base}; a 20-day low"})
-        elif abs(today) >= 2 * sd:
-            hits.append({"setup": big_setup, "direction": "long" if today > 0 else "short", "strength": abs(today) / sd, "why": base})
-    else:  # factor pairs: a stretch that turned against itself
-        if abs(z_prev) >= 2 and np.sign(today) == -np.sign(z_prev) and abs(today) >= sd:
-            hits.append({"setup": "factor_turn", "direction": "long" if today > 0 else "short", "strength": abs(z_prev),
-                         "why": f"{base}; was stretched at z {z_prev:+.1f} and turned"})
-    if not hits and abs(z_now) >= 2:
-        hits.append({"setup": stretched_setup, "direction": "long" if z_now < 0 else "short", "strength": abs(z_now) / 2,
-                     "why": f"{base}; stretched, no turn yet"})
-    return hits, nums
-
-
 def _names() -> list[str]:
     return sorted({*screen_universe(), *_groups(), *earnings.symbols()} - set(BARS_ONLY))
 
 
-def build(edgar_events: dict | None = None, *, engine: str = "v8", bounce: bool = False) -> dict:
-    """The nightly screen, on settled daily bars (live default: v8 two-channel + submodular ERV)."""
+def build(edgar_events: dict | None = None, *, bounce: bool = False) -> dict:
+    """The nightly screen, on settled daily bars (v8 two-channel + submodular ERV)."""
     names = _names()
     frame = bars.load(names)
     as_of = frame.loc[frame["symbol"] == "SPY", "date"].max().date()
     if edgar_events is None:
         edgar_events = edgar.fetch_recent([s for s in names if s not in ETFS], as_of)
-    if engine == "v6":
-        return _run(frame, edgar_events=edgar_events)
     from . import screen_v8
     return screen_v8.run_v8(frame, edgar_events=edgar_events, bounce=bounce)
 
@@ -1110,11 +652,12 @@ def _pct_or_none(x: float | None) -> str | None:
 
 
 def build_live(slot: str, now: datetime | None = None, snaps: dict[str, dict] | None = None, books=None,
-               sweep=None, edgar_events: dict | None = None, *, engine: str = "v8", bounce: bool | None = None) -> dict:
-    """The screen for one of the three daily passes, on the latest prices (live default: v8 two-channel +
+               sweep=None, edgar_events: dict | None = None, *, bounce: bool | None = None) -> dict:
+    """The screen for one of the three daily passes, on the latest prices (v8 two-channel +
     Stage-0 Headline Bouncer + submodular ERV selection). `snaps` stands in for the Yahoo pull,
     `books` for the night screen's overnight quotes (OvernightCheck), `sweep` for the overnight sweep,
     and `edgar_events` for the SEC EDGAR Door-1 filing pull (pass {} in tests to skip network)."""
+    from . import screen_v8
     from .paper import proposals
 
     if slot not in SLOTS:
@@ -1135,11 +678,7 @@ def build_live(slot: str, now: datetime | None = None, snaps: dict[str, dict] | 
             swept = _checked_sweep((sweep or _gateway_sweep)(names))
     check = (OvernightCheck(books, swept) if slot in proposals.NIGHT_KINDS else None)
     live_ctx = {"slot": slot, "session": session, "snaps": snaps, "partial": partial, "check": check, "sweep": swept}
-    if engine == "v6":
-        payload = _run(frame, live_ctx, edgar_events=edgar_events)
-    else:
-        from . import screen_v8
-        payload = screen_v8.run_v8(frame, live_ctx, edgar_events=edgar_events, bounce=bounce)
+    payload = screen_v8.run_v8(frame, live_ctx, edgar_events=edgar_events, bounce=bounce)
     if swept and swept.get("quotes"):
         payload["_sweep_quotes"] = swept
     spy = snaps["SPY"]
@@ -1147,56 +686,6 @@ def build_live(slot: str, now: datetime | None = None, snaps: dict[str, dict] | 
                     "session_minutes": (spy.get("regular") or {}).get("minutes") if spy["phase"] == "regular" else None,
                     "priced": len(snaps)})
     return payload
-
-
-def _peer_readthroughs(found: list[dict], feats: dict[str, dict], groups: dict[str, list[dict]],
-                       reports: dict, days: _Days, r60: pd.DataFrame) -> list[dict]:
-    """Door 1 peer read-throughs: un-moved comparables in the same vetted basket as a stock with a major
-    disclosure, earnings reaction, or live move."""
-    already = {c["name"] for c in found if c["kind"] == "stock"}
-    triggers = [c for c in found if c["kind"] == "stock" and c["setup"] in PEER_TRIGGER_SETUPS
-                and (c["setup"] not in ("live_move", "overnight_move") or c["strength"] >= 1.5)]
-    triggers.sort(key=lambda c: -_score(c))
-    out, added = [], set()
-    for src in triggers:
-        sym = src["name"]
-        for b in groups.get(sym, []):
-            per_src = 0
-            for m in b["members"]:
-                peer = m["symbol"]
-                if peer == sym or peer in already or peer in added or peer in ETFS or peer not in feats:
-                    continue
-                pf = feats[peer]
-                if pf["usd_volume"] < MIN_DOLLAR_VOLUME or not pf["atr_pct"]:
-                    continue
-                move_atr = pf["ret_1d"] / pf["atr_pct"]
-                if abs(move_atr) >= 1.0:
-                    continue
-                nxt = _next_report(peer, reports, days)
-                if nxt and nxt["sessions_away"] is not None and nxt["sessions_away"] <= 1:
-                    continue
-                hedge, fit = _pick_hedge(peer, r60, b["hedge"])
-                verdict, nums = _verdict(pf)
-                if text := _fit_text(hedge, fit):
-                    verdict += f"; {text}"
-                why = (f"peer {sym} ({b['name']} basket) triggered {src['setup']} ({src['direction']}): {src['why']}; "
-                       f"{peer} has moved only {_pct(pf['ret_1d'])} ({move_atr:+.1f} ATR) so far")
-                cand = {
-                    "name": peer, "kind": "stock", "setup": "peer_readthrough", "direction": src["direction"],
-                    "strength": min(4.0, float(src["strength"])), "why": why, "adjust": {},
-                    "hedge": hedge, "hedge_fit": fit, "baskets": [x["name"] for x in groups.get(peer, [])],
-                    "chart": verdict, "numbers": nums,
-                    "next_earnings": {k: v for k, v in nxt.items() if k != "reacts"} if nxt else None,
-                    "also": [], "peer_of": sym, "peer_basket": b["name"],
-                }
-                if src.get("primary_links"):
-                    cand["primary_links"] = list(src["primary_links"])
-                out.append(cand)
-                added.add(peer)
-                per_src += 1
-                if per_src >= 2:
-                    break
-    return out
 
 
 def _live_basket_hit(b: dict, feats: dict[str, dict], spread: pd.Series, spy_ext: float, mode: str) -> dict | None:
@@ -1259,266 +748,6 @@ def _live_basket_hit(b: dict, feats: dict[str, dict], spread: pd.Series, spy_ext
             **({"overnight_dollars": round(ovn_dollars)} if mode == "overnight" else {})}
     return {"setup": "basket_big_move", "direction": "long" if sign > 0 else "short",
             "strength": float(abs(rel_sd)), "why": why, "chart": chart, "numbers": nums}
-
-
-def _run(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | None = None) -> dict:
-    groups = _groups()
-    baskets = basket_library()["baskets"]
-    as_of_ts = frame.loc[frame["symbol"] == "SPY", "date"].max()
-    as_of = as_of_ts.date()
-    frame = frame[frame["date"] <= as_of_ts]
-    days = _Days(as_of)
-    snaps, partial = (live_["snaps"], live_["partial"]) if live_ else ({}, {})
-    swept = (live_ or {}).get("sweep")
-    quotes = (swept or {}).get("quotes") or {}
-    after_close = bool(live_) and snaps["SPY"]["phase"] == "post"
-    reports = earnings.load().get("names", {})
-    edgar_by_sym = (edgar_events or {}).get("by_symbol") or {}
-    close = frame.pivot_table(index="date", columns="symbol", values="close").sort_index()
-    rets = close.pct_change()
-    spy_ret1 = float(rets["SPY"].iloc[-1])
-    spy_q = quotes.get("SPY")
-    if _usable(spy_q) is not None:
-        spy_mid = (spy_q["bid"] + spy_q["ask"]) / 2
-        spy_overnight = spy_mid / float(close["SPY"].iloc[-1]) - 1
-    else:
-        spy_overnight = 0.0
-    r60 = rets.iloc[-60:]
-
-    prev_ts = pd.Timestamp(journal.previous_trading_day(as_of))
-    found, feats, held_back, shadow_hits = [], {}, [], []
-    for sym, df in frame.groupby("symbol"):
-        sym_max = df["date"].max()
-        if sym_max != as_of_ts:
-            # On live screens, keep a stock halted/delayed-open today if it has prior-day bars and a breaking
-            # EDGAR filing or pre/post-market live quote so Door 1 catalysts aren't silently dropped.
-            if not (live_ and sym_max >= prev_ts and (sym in edgar_by_sym or sym in snaps)):
-                continue
-        f = _features(df)
-        if f is None:
-            continue
-        fit_spy = _fit(r60[sym], r60["SPY"]) if (sym != "SPY" and sym in r60 and "SPY" in r60) else None
-        beta_spy = max(0.0, min(fit_spy["beta_60d"], 3.0)) if fit_spy else 1.0
-        f["beta_spy"] = beta_spy
-        f["ret_1d_beta_adj"] = float(f["ret_1d"] - beta_spy * spy_ret1)
-        if live_:
-            f["partial"] = partial.get(sym)
-            f["live"] = _live_of(sym, f, snaps.get(sym), reports)
-            # Never compare an overnight quote to a stale bar close (prevents split/missing-bar artifacts).
-            if quotes and sym_max == as_of_ts:
-                f["overnight"] = _overnight_of(quotes.get(sym), f["close"], f["atr_pct"], spy_overnight, swept["at"],
-                                               beta_spy=beta_spy, gap_sd=f.get("gap_sd_120d"))
-        feats[sym] = f
-        is_etf = sym in ETFS
-        if not is_etf and f["usd_volume"] < MIN_DOLLAR_VOLUME:
-            continue
-        hedge, fit = _pick_hedge(sym, r60, groups[sym][0]["hedge"] if sym in groups else None)
-        hits = _symbol_hits(sym, f, hedge, rets[hedge] if hedge in rets else rets["SPY"], spy_ret1, reports, days,
-                            edgar_hits=None if is_etf else edgar_by_sym.get(sym))
-        # Shadow-log v6 measurement candidates (unseen by the judge; scored in hits.csv for ~20 sessions).
-        o = f.get("overnight")
-        shadow_ovn = bool(o and o.get("trading") and o.get("gap_z") is not None
-                          and abs(o["beta_adj"]) >= SHADOW_OVN_MIN_RESID and abs(o["gap_z"]) >= SHADOW_OVN_GAP_Z)
-        beta_floor = max(f["atr_pct_prev"], SHADOW_REL_FLOOR)
-        shadow_rel = bool((spy_ret1 <= -SHADOW_REL_SPY_MIN and f["ret_1d_beta_adj"] >= beta_floor)
-                          or (spy_ret1 >= SHADOW_REL_SPY_MIN and f["ret_1d_beta_adj"] <= -beta_floor))
-        if not hits:
-            if live_ and (shadow_ovn or shadow_rel):
-                verdict, nums = _verdict(f)
-                if text := _fit_text(hedge, fit):
-                    verdict += f"; {text}"
-                nxt = _next_report(sym, reports, days) if not is_etf else None
-                if shadow_ovn:
-                    sh_setup = "overnight_move"
-                    sh_dir = "long" if o["beta_adj"] > 0 else "short"
-                    sh_str = abs(o["gap_z"])
-                    sh_why = f"[shadow] {_overnight_text(o)}; beta-adj {_pct(o['beta_adj'])} ({o['gap_z']:+.1f} gap-sd)"
-                    sh_status = "shadow_overnight"
-                else:
-                    sh_setup = "relative_strength" if f["ret_1d_beta_adj"] > 0 else "relative_weakness"
-                    sh_dir = "long" if f["ret_1d_beta_adj"] > 0 else "short"
-                    sh_str = abs(f["ret_1d_beta_adj"] / f["atr_pct_prev"])
-                    sh_why = f"[shadow] beta-adj {_pct(f['ret_1d_beta_adj'])} (beta {beta_spy:.2f}, SPY {_pct(spy_ret1)})"
-                    sh_status = "shadow_rel_beta"
-                shadow_hits.append({
-                    "name": sym, "kind": "etf" if is_etf else "stock", "setup": sh_setup, "direction": sh_dir,
-                    "strength": round(float(sh_str), 2), "why": sh_why, "adjust": {},
-                    "hedge": None if sym == "SPY" else hedge, "hedge_fit": fit,
-                    "baskets": [b["name"] for b in groups.get(sym, [])], "chart": verdict, "numbers": nums,
-                    "next_earnings": {k: v for k, v in nxt.items() if k != "reacts"} if nxt else None,
-                    "also": [], "_shadow_status": sh_status,
-                })
-            continue
-        hits.sort(key=lambda x: (tier_of(x["setup"]), -_score(x)))
-        best = hits[0]
-        # Preserve any primary links gathered across all hits on this symbol (e.g. an 8-K 2.02 / 6-K link alongside a move).
-        edgar_links = [ev["url"] for ev in (edgar_by_sym.get(sym) or []) if ev.get("url")] if not is_etf else []
-        all_links = list(dict.fromkeys([*(u for h in hits for u in (h.get("primary_links") or [])), *edgar_links]))
-        verdict, nums = _verdict(f)
-        if text := _fit_text(hedge, fit):
-            verdict += f"; {text}"
-        nxt = _next_report(sym, reports, days) if not is_etf else None
-        cand = {"name": sym, "kind": "etf" if is_etf else "stock", **best, "hedge": None if sym == "SPY" else hedge, "hedge_fit": fit,
-                "baskets": [b["name"] for b in groups.get(sym, [])], "chart": verdict, "numbers": nums,
-                "next_earnings": {k: v for k, v in nxt.items() if k != "reacts"} if nxt else None,
-                "also": [f"{h['setup']} ({h['direction']})" for h in hits[1:]]}
-        if all_links:
-            cand["primary_links"] = all_links
-        # A report dated today after the close is out by the time the night pass runs: the name is judged on its reaction.
-        out_already = after_close and nxt and nxt["date"] == as_of.isoformat() and nxt["when"] == "after_close"
-        if nxt and nxt["sessions_away"] is not None and nxt["sessions_away"] <= 1 and best["setup"] not in DISCLOSURE_SETUPS \
-                and not out_already:
-            held_back.append({**cand, "held_back": f"reports {nxt['date']} {nxt['when'].replace('_', ' ')}, inside the next session"})
-            continue
-        found.append(cand)
-
-    found += _peer_readthroughs(found, feats, groups, reports, days, r60)
-
-    basket_spreads: dict[str, pd.Series] = {}
-    spy_live = (feats.get("SPY") or {}).get("live")
-    spy_ext = spy_overnight if quotes else (spy_live["move"] if spy_live and spy_live["phase"] != "regular" else 0.0)
-    ext_mode = "overnight" if quotes else ("extended" if (spy_live and spy_live["phase"] != "regular") else None)
-
-    for b in baskets:
-        members = [m["symbol"] for m in b["members"]]
-        if any(s not in feats for s in members) or b["hedge"] not in rets:
-            continue
-        spread = rets[members].mean(axis=1, skipna=False) - rets[b["hedge"]]
-        basket_spreads[b["name"]] = spread
-        reporting = [s for s in members if (n := _next_report(s, reports, days)) and n["sessions_away"] is not None
-                     and n["sessions_away"] <= 5]
-        if len(members) - len(reporting) < 3:
-            continue   # matches rules._sides(): fewer than 3 non-reporting members isn't tradable as a basket
-        # Guard against missing-bar holes (e.g. SNDK 11-20..11-25): never evaluate a frozen stale spread!
-        clean_spread = spread.dropna()
-        basket_hit = None
-        if not clean_spread.empty and clean_spread.index[-1] == as_of_ts:
-            hits, nums = _spread_hits(f"{b['name']} against {b['hedge']}", spread.iloc[-260:], "basket_stretched", "basket_big_move")
-            if hits:
-                today = sorted(((s, feats[s]["ret_1d"]) for s in members), key=lambda x: x[1])
-                up50 = sum(feats[s]["close"] > feats[s]["sma50"] for s in members)
-                chart = (f"{up50} of {len(members)} members above their 50-day; best {today[-1][0]} {_pct(today[-1][1])}, "
-                         f"worst {today[0][0]} {_pct(today[0][1])}; spread {nums['today_sd']:+.1f} sd today, z {nums['z_50d']:+.1f}")
-                basket_hit = {"name": b["name"], "basket_id": b["id"], "kind": "basket", "members": members, "hedge": b["hedge"],
-                              **hits[0], "chart": chart, "numbers": journal._records(pd.DataFrame([nums]))[0],
-                              "members_reporting_within_5": reporting, "also": [], "members_flagged": []}
-        # On live screens outside regular hours, also check for coordinated overnight/extended thematic basket moves.
-        if live_ and ext_mode and (basket_hit is None or basket_hit["setup"] == "basket_stretched"):
-            ext_hit = _live_basket_hit(b, feats, spread, spy_ext, ext_mode)
-            if ext_hit:
-                basket_hit = {"name": b["name"], "basket_id": b["id"], "kind": "basket", "members": members, "hedge": b["hedge"],
-                              **ext_hit, "numbers": journal._records(pd.DataFrame([ext_hit["numbers"]]))[0],
-                              "members_reporting_within_5": reporting, "also": [], "members_flagged": []}
-        if basket_hit:
-            found.append(basket_hit)
-
-    for p in FACTOR_PAIRS:
-        if p.long not in rets or p.short not in rets:
-            continue
-        fspread = (rets[p.long] - rets[p.short]).iloc[-260:]
-        if fspread.dropna().empty or fspread.dropna().index[-1] != as_of_ts:
-            continue
-        hits, nums = _spread_hits(f"{p.long}/{p.short} ({p.description})", fspread,
-                                  "factor_stretched", None)
-        if hits:
-            found.append({"name": f"{p.long}/{p.short}", "factor": p.name, "kind": "factor", "long": p.long, "short": p.short,
-                          **hits[0], "chart": f"{p.description}; z {nums['z_50d']:+.1f} vs 50-day, 20-day {_pct(nums['ret_20d'])}",
-                          "numbers": journal._records(pd.DataFrame([nums]))[0], "also": []})
-
-    # A stock moving with its flagged basket is folded into the basket, unless Door 1 (disclosure/earnings/peer) is its setup.
-    flagged = {c["name"]: c for c in found if c["kind"] == "basket"}
-    kept, folded = [], []
-    for c in found:
-        if c["kind"] == "stock" and c["setup"] not in DISCLOSURE_SETUPS:
-            home = next((flagged[b] for b in c["baskets"] if b in flagged and flagged[b]["direction"] == c["direction"]), None)
-            if home:
-                home["members_flagged"].append(f"{c['name']}: {c['setup']}")
-                folded.append(c)
-                continue
-        kept.append(c)
-
-    # v6 selection ordering: explicit priority tier -> freshness (`run == 1`) -> seeded hash tie-break.
-    prev_keys = _prev_hit_keys(live_["session"], live_["slot"]) if live_ else set()
-    seed = f"{live_['session'].isoformat()}:{live_['slot']}" if live_ else as_of.isoformat()
-    for c in kept:
-        c["score"] = round(_score(c), 3)
-        c["strength"] = round(c["strength"], 2)
-        c["door"], c["route"] = route_of(c["setup"], c["kind"])
-        c["screen_tier"] = tier_of(c["setup"])
-        c["fresh"] = (c["name"], c["setup"], c["direction"]) not in prev_keys
-    kept.sort(key=lambda c: (c["screen_tier"], 0 if c["fresh"] else 1, _tie_key(seed, c)))
-
-    counts: dict[str, int] = {}
-    route_counts: dict[str, int] = {}
-    for c in kept:
-        counts[c["setup"]] = counts.get(c["setup"], 0) + 1
-        route_counts[c["route"]] = route_counts.get(c["route"], 0) + 1
-
-    in_book, judged = _book_names(days.sessions, as_of), (_judged(live_["session"]) if live_ else None)
-    check = (live_ or {}).get("check")
-    dropped: dict[str, dict] = {}
-    for _ in range(OVERNIGHT_ROUNDS if check else 1):
-        again: list[dict] = []
-        top, rest, held = _shortlist([c for c in kept if c["name"] not in dropped], r60, in_book, judged, again,
-                                     basket_spreads=basket_spreads)
-        if not check:
-            break
-        new = check(top)
-        if not new:
-            break
-        dropped.update(new)
-    dropped_by_cap: dict[str, int] = {}
-    for c in rest:
-        dropped_by_cap[c["route"]] = dropped_by_cap.get(c["route"], 0) + 1
-
-    # Record hidden pre-shuffle selection rank on each listed candidate; shuffle live presentation order for the judge.
-    for idx, c in enumerate(top, 1):
-        c["screen_rank"] = idx
-    presented = list(top)
-    if live_ and len(presented) > 1:
-        random.Random(f"present|{seed}").shuffle(presented)
-    for pos, c in enumerate(presented, 1):
-        c["display_rank"] = pos
-
-    liquid = {s for s, f in feats.items() if s not in ETFS and f["usd_volume"] >= MIN_DOLLAR_VOLUME}
-    upcoming = []
-    for s in liquid:
-        n = _next_report(s, reports, days)
-        if n and n["sessions_away"] is not None and n["sessions_away"] <= 5:
-            upcoming.append({"symbol": s, "date": n["date"], "when": n["when"], "sessions_away": n["sessions_away"],
-                             "baskets": [b["name"] for b in groups.get(s, [])], "usd_volume": round(feats[s]["usd_volume"])})
-    upcoming.sort(key=lambda r: (r["sessions_away"], -r["usd_volume"]))
-
-    brief_path = journal.JOURNAL / "briefs" / f"{as_of}.json"
-    calendar = json.loads(brief_path.read_text()).get("forced_flows", {}).get("calendar", {}) if brief_path.exists() else {}
-    events = [{"event": k, **v} for k, v in calendar.items() if isinstance(v, dict) and v.get("sessions_away", 99) <= 5]
-
-    edgar_meta = ({k: v for k, v in edgar_events.items() if k != "by_symbol"} if edgar_events else None)
-    return {
-        "as_of": as_of.isoformat(),
-        "built_at": datetime.now(NY).isoformat(timespec="seconds"),
-        "bars_settled": journal._bars_settled(as_of),
-        "next_session": days.next.isoformat(),
-        "screened": len(feats),
-        "hits_by_setup": counts,
-        "hits_by_route": route_counts,
-        "dropped_by_cap": dropped_by_cap,
-        "spy_ret_1d": round(spy_ret1, 5),
-        "shuffled": bool(live_),
-        "candidates": presented,
-        "more": [{k: c[k] for k in ("name", "kind", "setup", "door", "route", "screen_tier", "fresh", "direction", "score", "why") if k in c} for c in rest[:MORE]],
-        "held_back": held_back,
-        "in_book": held,
-        "judged_recently": again,
-        "earnings_ahead": upcoming[:40],
-        "calendar_ahead": events,
-        "regime": _regime_notes(as_of),
-        **({"edgar": edgar_meta} if edgar_meta is not None else {}),
-        **({"overnight": check.report(dropped)} if check else {}),
-        **({"overnight_sweep": _sweep_report(swept, feats, spy_overnight)} if swept is not None else {}),
-        # Every hit, listed or not, for the record (write_live keeps it in its own file; no pass is shown it).
-        **({"_hits": _every_hit(kept, top, rest, in_book, again, dropped, folded, held_back, feats, shadow=shadow_hits)} if live_ else {}),
-    }
 
 
 def _sweep_report(swept: dict, feats: dict[str, dict], spy_move: float) -> dict:

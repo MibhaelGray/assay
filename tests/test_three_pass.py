@@ -75,9 +75,6 @@ def daily_bars(n=300, last=None, volume=None):
 
 
 class LiveScreen(unittest.TestCase):
-    def hits(self, f):
-        return screen._symbol_hits("TEST", f, "SPY", pd.Series(dtype=float), 0.0, {}, None)
-
     def after_hours(self, last, bars):
         f = screen._features(daily_bars())
         snap = {"date": date(2026, 11, 9), "phase": "post", "price": last, "at": "2026-11-09T19:55:00-05:00",
@@ -85,32 +82,12 @@ class LiveScreen(unittest.TestCase):
         f["live"] = screen._live_of("TEST", f, snap, {"TEST": [{"date": "2026-11-09", "session": "after_close", "surprise_pct": -12.0}]})
         return f
 
-    def test_an_after_hours_move_on_steady_trading_is_a_candidate(self):
+    def test_after_hours_snapshot_and_live_text(self):
         f = self.after_hours(94.0, bars=30)
-        hit = next(h for h in self.hits(f) if h["setup"] == "live_move")
-        self.assertEqual(hit["direction"], "short")
-        self.assertIn("after-hours at 6:55 PM CT: 94.00", hit["why"])
-        self.assertIn("reported today after close, EPS surprise -12%", hit["why"])
         self.assertAlmostEqual(f["live"]["move"], 94.0 / f["close"] - 1)
-
-    def test_a_move_on_a_few_prints_is_not(self):
-        self.assertNotIn("live_move", [h["setup"] for h in self.hits(self.after_hours(94.0, bars=3))])
-
-    def test_a_small_move_is_not(self):
-        self.assertNotIn("live_move", [h["setup"] for h in self.hits(self.after_hours(99.5, bars=40))])
-
-    def test_a_session_still_trading_needs_heavy_volume_and_says_trading_not_closed(self):
-        f = screen._features(daily_bars(last=107.0, volume=3e6))
-        f["partial"] = {"minutes": 210, "fraction": 0.48}
-        snap = {"date": date(2026, 11, 9), "phase": "regular", "price": 107.0, "at": "2026-11-09T13:00:00-05:00",
-                "regular": {"close": 107.0}, "post": None, "pre": None}
-        f["live"] = screen._live_of("TEST", f, snap, {})
-        found = {h["setup"]: h for h in self.hits(f)}
-        self.assertIn("projected to a full day", found["live_move"]["why"])
-        self.assertIn("trading at 107.00, above the 52-week closing high", found["breakout"]["why"])
-        quiet = screen._features(daily_bars(last=107.0, volume=1e6))
-        quiet["live"] = screen._live_of("TEST", quiet, snap, {})
-        self.assertNotIn("live_move", [h["setup"] for h in self.hits(quiet)])
+        self.assertEqual(f["live"]["bars"], 30)
+        self.assertIn("after-hours at 6:55 PM CT: 94.00", screen._live_text(f["live"]))
+        self.assertIn("reported today after close, EPS surprise -12%", f["live"]["reported"])
 
     def overnight(self, last, volume=5000.0, bid=None, ask=None, spy_move=0.0):
         f = screen._features(daily_bars())
@@ -118,16 +95,15 @@ class LiveScreen(unittest.TestCase):
         f["overnight"] = screen._overnight_of(q, f["close"], f["atr_pct"], spy_move, "2026-11-22T21:10:00-05:00")
         return f
 
-    def test_an_overnight_move_net_of_spy_is_a_candidate(self):
+    def test_overnight_move_net_of_spy_and_text(self):
         base = screen._features(daily_bars())
         f = self.overnight(base["close"] * (1 + 3 * base["atr_pct"]))
-        hit = next(h for h in self.hits(f) if h["setup"] == "overnight_move")
-        self.assertEqual(hit["direction"], "long")
-        self.assertIn("overnight at 8:10 PM CT", hit["why"])
-        self.assertIn("net of SPY", hit["why"])
+        self.assertGreaterEqual(f["overnight"]["rel_atr"], screen.OVERNIGHT_MOVE_ATR)
+        self.assertIn("overnight at 8:10 PM CT", screen._overnight_text(f["overnight"]))
+        self.assertIn("net of SPY", screen._overnight_text(f["overnight"]))
         # The same move on a night SPY made all of it is the market, not the name.
         g = self.overnight(base["close"] * (1 + 3 * base["atr_pct"]), spy_move=3 * base["atr_pct"])
-        self.assertNotIn("overnight_move", [h["setup"] for h in self.hits(g)])
+        self.assertLess(abs(g["overnight"]["rel_atr"]), screen.OVERNIGHT_MOVE_ATR)
 
     def test_an_overnight_quote_with_no_trade_or_a_wide_spread_does_not_count(self):
         base = screen._features(daily_bars())

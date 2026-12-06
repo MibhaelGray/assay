@@ -127,35 +127,6 @@ def default_plan(c: dict) -> dict:
     return {"horizon_days": HORIZON.get(c["setup"], 3), "stop": {"spread_pct": _stop_pct(daily)}}
 
 
-# v7 code-owned risk profile (validated across all 7 replay arms + live in counterfactual study):
-# 5-session peak horizon, close-only 1.25x ATR stop capped at [-2.5%, -6.0%] so inverse-stop sizing keeps
-# full position size on volatile winners while avoiding intraday noise whipsaws, plus -10% intraday catastrophe guard.
-V7_DEFAULT_HORIZON = 5
-V7_STOP_ATR_MULT = 1.25
-V7_STOP_RANGE = (2.5, 6.0)
-V7_CATASTROPHE_STOP = -10.0
-
-
-def v7_plan(c: dict, *, horizon_days: int | None = None) -> dict:
-    """Code-owned v7 execution plan: 5d peak horizon + close-only 1.25x ATR stop + -10% intraday catastrophe guard."""
-    n = c.get("numbers") or {}
-    daily = n.get("atr_pct") if c.get("kind") in ("stock", "etf") else n.get("sd_20d")
-    if not daily or math.isnan(daily) or daily <= 0:
-        sp = -4.0
-    else:
-        lo, hi = V7_STOP_RANGE
-        sp = -round(min(hi, max(lo, V7_STOP_ATR_MULT * daily * 100)), 1)
-    hor = V7_DEFAULT_HORIZON if horizon_days is None else max(1, min(MAX_HORIZON, int(horizon_days)))
-    return {
-        "horizon_days": hor,
-        "stop": {
-            "spread_pct": sp,
-            "close_only": True,
-            "catastrophe_pct": V7_CATASTROPHE_STOP,
-        },
-    }
-
-
 def _sides(c: dict) -> tuple[list[str], list[str]] | None:
     """(long symbols, short symbols) for a screen candidate, or None if it can't be traded as a pair."""
     long_dir = c["direction"] == "long"

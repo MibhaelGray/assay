@@ -220,21 +220,6 @@ def _metric_float(d: dict[str, Any], *keys: str, default: float) -> float:
     return default
 
 
-def _score_subset(exp_name: str, pass_keys: set[str] | None, *, root: Path | None = None) -> dict[str, Any]:
-    if not pass_keys:
-        sc = replay.score_experiment(exp_name, compare=None, root=root)
-        return _arm_metrics(sc, "variant")
-    _, props = replay._load_experiment_proposals(exp_name, root=root)
-    sub_props = [p for p in props if f"{p['session']}-{p.get('pass') or ''}" in pass_keys]
-    if not sub_props:
-        sc = replay.score_experiment(exp_name, compare=None, root=root)
-        return _arm_metrics(sc, "variant")
-    rows = replay.score_proposals(sub_props, cache_root=root)
-    summary = replay._summarize_arm(rows, settled_only=True)
-    summary.pop("_pass_ics", None)
-    return summary
-
-
 def error_postmortem(exp_name: str, *, top_k: int = 8, root: Path | None = None) -> dict[str, Any]:
     """Extract worst losing takes and biggest missed winners from a replay experiment for targeted mutations."""
     _, props = replay._load_experiment_proposals(exp_name, root=root)

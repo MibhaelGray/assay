@@ -67,32 +67,31 @@ record.
 $1,000,000 on the IBKR paper account, trades held 1 to 10 sessions. It is the closest to how Michael trades.
 
 - **Three full passes a day, each the same thing:** 7:30 PM CT (Sunday to Thursday, for the next session),
-  8:45 AM CT and 12:00 PM CT. Code screens the whole universe (about 1,440 names: big US-listed foreign companies such as TSMC were added on
-  2026-11-18, and a small/mid tier of about 200 companies worth $600M to $3B that trade $25M a day or more on
-  2026-11-28, live from the first v5 pass; every verdict is tagged with its tier so the tiers are scored apart) on the latest prices, whether after-hours, pre-market or
+  8:45 AM CT and 12:00 PM CT. Code screens the whole universe (about 1,924 names: 64 ETFs, 110 core constituents,
+  S&P 500/400 names, 183 big US-listed foreign companies such as TSMC added on 2026-11-18, and a small/mid tier
+  expanded on 2026-12-05 to 829 operating companies worth $600M to $10B trading $15M+/day; every verdict is tagged
+  with its tier so the tiers are scored apart) on the latest prices, whether after-hours, pre-market or
   the regular session, never the prior close. A research agent studies each shortlisted name. The judge gives
   every candidate a verdict, a conviction and a rank, adds up to three ideas of its own, and reviews every open
   trade. A second night pass (`late`) can be run by hand for names the night pass did not judge.
-- **Each pass judges up to 25 candidates** (since 2026-11-22; 40 from 11-16, 20 before), and no kind of setup
-  gets more than 6 of them, so the list can be shorter. At 40, a third of all verdicts went to stretched names the
-  judge took once in 161, and most names came back thinly researched. From **v6 (2026-11-30)**, selection replaces
-  the `WEIGHTS + strength/6` formula with explicit priority tiers (SEC filings including Form 6-K + move → earnings →
-  live/overnight/theme shocks → chart setups), freshness-first (`run == 1`) with a seeded tie-break, and **shuffled**
-  presentation to the judge (hidden `screen_rank` preserved for scoring). Stretched setups drop to 0 judged slots
-  (scored mechanically in `hits.csv`), overnight/extended thematic baskets earn 1 slot per theme (overlapping themes
-  collapsed), overnight moves use bid/ask midpoint + `$25,000` traded, the rejudge window matches the 3-session
-  earnings window, and the stop ceiling scales ATR-relatively as `max(8%, min(2 × ATR, 15%))` (same 0.15% risk per
-  trade via inverse-stop sizing, with R-multiples recorded in the dataset). Shadow beta-adjusted overnight gap-z,
-  beta-adjusted relative strength, and 60-day ATR are logged in `hits.csv` for ~20 sessions before any trigger swap.
-  Every candidate gets a verdict and a rank.
+- **Each pass judges up to 25 candidates** (since 2026-11-22; 40 from 11-16, 20 before). From **v6 (2026-11-30)**,
+  selection replaced `WEIGHTS + strength/6` with explicit priority tiers, shuffled live presentation with hidden
+  `screen_rank`, overnight midpoint + `$25,000` traded gates, 3-session rejudge window, and ATR-relative stop
+  ceilings `max(8%, min(2 × ATR, 15%))` (same 0.15% risk per trade via inverse-stop sizing, with R-multiples recorded).
+  From **v8 (2026-12-07)**, `screen_v8.py` replaces the legacy boolean setup zoo with two orthogonal operating-stock
+  channels—Channel A (recent earnings + rare structural SEC filings) and Channel B (unified Tape Surprise Energy
+  ellipse over sector-adjusted residual return + abnormal volume, with ATR >= 1.0% and 8-K 3.01 buyout hygiene)—a
+  zero-tool Stage-0 Headline Bouncer (Sonnet 5.5 low) on SEC excerpts, Expected Research Value (ERV), and greedy
+  submodular sector/hedge diversity with dynamic early stopping on quiet tapes (coordinated basket moves move to
+  `MARKET.md` as read-only macro context). Every candidate gets a verdict and a rank.
 - **One judge, the same every time.** The passes run as background jobs outside the Claude app, so the models are
   pinned: Fable 5.2 at high effort orchestrates the pass (open-trade reviews, post-mortems, recording), and each
-  research agent is Sonnet 5.5 at medium effort. From **v7 (2026-12-03 morning)**, screen candidate judging moves to
-  `fr paper judge <slot>` (`sonnet_cal_both_chunk1`: hermetic 2-stage Map-Reduce on Sonnet 5.5 medium—Stage 1 judges
-  one candidate per call with zero context rot or list-order bias using the `calibrated` rubric, the Market Context
-  essay, point-in-time 5-minute intraday microstructure (`--micro`), 5-year technical regime (`--regime`), and a single
-  2,400-char lean research report; Stage 2 deterministically ranks all Stage-1 cards `1..N` and deduplicates
-  overlapping theme bets). Live `edgar_8k_catalyst` is restricted to proven continuation items `1.01` and `2.01`.
+  research agent is Sonnet 5.5 at medium effort. From **v7 (2026-12-03 morning)**, screen candidate judging moved to
+  `fr paper judge <slot>` (2-stage Map-Reduce `sonnet_cal_both_chunk1`). From **v8 (2026-12-07 night)**, live judging
+  runs pure `v8_jury` (`paper/jury.py`): 3 parallel hermetic Sonnet 5.5 (medium) ballots in forward/shuffled/reverse
+  candidate order using the `calibrated` rubric, Market Context essay, 5m intraday microstructure (`--micro`), 5y
+  technical regime (`--regime`), and a single 2,400-char lean research report, taking strictly on 3/3 unanimous
+  consensus (conviction 3 on unanimous takes; majority hedge choice; passes ranked by vote count then average `p_win`).
 - **Research stays focused, and is left to its own judgment.** One agent a name with the same bare brief every
   time, about 8 searches and 5 pages read each, checked by `fr paper depth` before the pass judges; a thin name
   gets one more agent, once (2026-11-22, now that a pass has 25 names; from 11-19 a thin name was only noted). Nobody tells an agent what to read or the judge how to weigh it. What is

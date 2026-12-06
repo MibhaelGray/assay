@@ -1,10 +1,5 @@
-"""Unit tests for the full v7 stack:
-  - Asymmetric 2-Stage Desk (Sonnet chunk1 -> Fable Stage-2 PM) + calibrated_flat + --options + run_shadow
-  - Code-owned v7 execution rules (close-only stops + intraday catastrophe stop + 5d peak horizon)
-  - Point-in-time options IV/skew/flow archiver (paper/options.py)
-  - Stage-0 filing & event triage (paper/triage.py)
-  - v7 Smart Hit-List, Quant Pre-Ranker, Dynamic Catalyst-First Sizing, and New High-Alpha Doors (paper/screen_v7.py)
-  - SEC EDGAR 424B5 forced-flow offering door (edgar.fetch_offerings)
+"""Unit tests for close-only catastrophe stops, options archiver, EDGAR 424B5 offerings,
+2-stage desk / v8_jury live judge, and shadow jury consensus.
 """
 
 from __future__ import annotations
@@ -19,22 +14,12 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from factor_rotation import edgar, journal
+from factor_rotation import edgar, journal, passes
 from factor_rotation.config import NY
-from factor_rotation.paper import learn, options, replay, rules, screen_v7, side, triage
+from factor_rotation.paper import jury, learn, options, replay
 
 
-class TestV7ExecutionRules(unittest.TestCase):
-    def test_v7_plan_bounds_and_close_only_flag(self):
-        quiet = rules.v7_plan({"kind": "stock", "setup": "live_move", "numbers": {"atr_pct": 0.01}})
-        self.assertEqual(quiet["horizon_days"], 5)
-        self.assertEqual(quiet["stop"]["spread_pct"], -2.5)
-        self.assertTrue(quiet["stop"]["close_only"])
-        self.assertEqual(quiet["stop"]["catastrophe_pct"], -10.0)
-
-        wild = rules.v7_plan({"kind": "stock", "setup": "earnings_gap_held", "numbers": {"atr_pct": 0.09}})
-        self.assertEqual(wild["stop"]["spread_pct"], -6.0)
-
+class TestCloseOnlyStops(unittest.TestCase):
     def test_learn_close_only_ignores_normal_intraday_dip_but_honors_catastrophe(self):
         days = [date(2026, 11, 23), date(2026, 11, 24), date(2026, 11, 25)]
         px = pd.DataFrame([
@@ -152,94 +137,7 @@ class TestOptionsArchiver(unittest.TestCase):
                 self.assertIn("AAA", options.load(date(2026, 12, 3))["symbols"])
 
 
-class TestStage0TriageAndScreenV7(unittest.TestCase):
-    def test_prefilter_drops_hard_to_borrow_and_exhausted_chase(self):
-        cands = [
-            {"name": "HTB", "kind": "stock", "setup": "breakdown", "direction": "short"},
-            {"name": "CHASE", "kind": "stock", "setup": "breakout", "direction": "long", "hedge": "XLK"},
-            {"name": "CLEAN", "kind": "stock", "setup": "edgar_8k_catalyst", "direction": "long", "hedge": "XLK"},
-        ]
-        side_syms = {"HTB": {"facts": {"borrow_fee": 45.0}}}
-
-        def fake_regime(sym, sess):
-            if sym == "CHASE":
-                return "60d ATR pctl 95% (elevated), ATR 3.0%/d, -1.0% from 52w high"
-            return "60d ATR pctl 20% (coiled), ATR 2.5%/d, -2.0% from 52w high"
-
-        def fake_peer(sym, hedge, sess):
-            if sym == "CHASE":
-                return "pre-run 5d +12.0% / 20d +20.0%, vs XLK: +9.0% (5d)"
-            return "pre-run 5d +1.0% / 20d +2.0%, vs XLK: +0.5% (5d)"
-
-        with patch.object(replay, "_format_regime_facts", side_effect=fake_regime), \
-             patch.object(replay, "_format_peer_facts", side_effect=fake_peer):
-            kept, dropped = triage.deterministic_prefilter(cands, "2026-12-03", side_syms=side_syms)
-        self.assertEqual([c["name"] for c in kept], ["CLEAN"])
-        self.assertEqual({d["candidate"] for d in dropped}, {"HTB", "CHASE"})
-
-    def test_triage_hits_calls_runner_and_filters(self):
-        cands = [
-            {"name": "REAL", "kind": "stock", "setup": "edgar_8k_catalyst", "direction": "long", "screen_tier": 1, "why": "8-K 2.01 acquisition"},
-            {"name": "NOISE", "kind": "stock", "setup": "breakout", "direction": "long", "screen_tier": 4, "why": "random chart move"},
-        ]
-
-        def fake_runner(prompt, **kwargs):
-            return {
-                "text": json.dumps({
-                    "triage": [
-                        {"candidate": "REAL", "keep": True, "priority": 5, "catalyst_real": True, "already_priced_in": False, "why": "accretive deal"},
-                        {"candidate": "NOISE", "keep": False, "priority": 1, "catalyst_real": False, "already_priced_in": True, "why": "boilerplate"},
-                    ]
-                }),
-                "cost_usd": 0.08,
-            }
-
-        with patch.object(replay, "_format_market_tape", return_value=""), \
-             patch.object(replay, "_format_regime_facts", return_value=""), \
-             patch.object(replay, "_format_peer_facts", return_value=""), \
-             patch.object(replay, "_format_edgar_facts", return_value=""), \
-             patch.object(side, "load", return_value=None), \
-             patch.object(options, "load", return_value=None):
-            res = triage.triage_hits(cands, "2026-12-03", "night", runner=fake_runner)
-        self.assertEqual([c["name"] for c in res["kept"]], ["REAL"])
-        self.assertEqual(len(res["triage_dropped"]), 1)
-        self.assertAlmostEqual(res["cost_usd"], 0.08)
-
-    def test_screen_v7_doors_deadweight_drop_and_chart_cap(self):
-        payload = {
-            "session": "2026-12-03",
-            "slot": "night",
-            "as_of": "2026-12-02",
-            "candidates": [
-                {"name": "SQZ", "kind": "stock", "setup": "earnings_gap_held", "direction": "long", "why": "beat", "numbers": {"atr_pct": 0.03}},
-                {"name": "OFFER", "kind": "stock", "setup": "breakdown", "direction": "short", "why": "drop", "numbers": {"ret_1d": -0.09, "atr_pct": 0.03}},
-                {"name": "DEAD_BASKET", "kind": "basket", "setup": "basket_big_move", "direction": "long", "why": "noisy"},
-                {"name": "DEAD_STRETCH", "kind": "stock", "setup": "stretched", "direction": "short", "why": "rsi"},
-                *[{"name": f"CH{i}", "kind": "stock", "setup": "breakout", "direction": "long", "why": "chart"} for i in range(7)],
-            ],
-        }
-        side_doc = {"symbols": {"SQZ": {"facts": {"short_pct_float": 0.18, "short_days_to_cover": 6.5}}}}
-        offerings = {"OFFER": [{"setup": "edgar_offering", "why": "filed 424B5 prospectus supplement on 2026-12-02"}]}
-
-        with patch.object(side, "load", return_value=side_doc), \
-             patch.object(options, "load", return_value=None), \
-             patch.object(edgar, "fetch_offerings", return_value=offerings), \
-             patch.object(replay, "_format_regime_facts", return_value="60d ATR pctl 20% (coiled), ATR 3.0%/d"), \
-             patch.object(replay, "_format_peer_facts", return_value="pre-run 5d +1.0% / 20d +2.0%"):
-            out = screen_v7.rerank_v7(payload, max_chart_filler=3, fetch_offerings=True)
-
-        names = [c["name"] for c in out["candidates"]]
-        by_nm = {c["name"]: c for c in out["candidates"]}
-        # Deadweight dropped completely; chart filler capped at 3; SQZ & OFFER upgraded to Tier 1
-        self.assertNotIn("DEAD_BASKET", names)
-        self.assertNotIn("DEAD_STRETCH", names)
-        self.assertEqual(by_nm["SQZ"]["setup"], "squeeze_catalyst")
-        self.assertEqual(by_nm["SQZ"]["v7_tier"], 1)
-        self.assertEqual(by_nm["OFFER"]["setup"], "edgar_offering")
-        self.assertEqual(by_nm["OFFER"]["direction"], "long")
-        self.assertEqual(out["v7_meta"]["chart_filler_used"], 3)
-        self.assertEqual(len(names), 5)  # 2 Tier-1 catalysts + 3 chart filler (no dead-day padding!)
-
+class TestEdgarOfferingsAndJuryShadow(unittest.TestCase):
     def test_edgar_fetch_offerings_parses_424b5(self):
         def fake_fetch(url):
             if "company_tickers" in url:
@@ -260,6 +158,55 @@ class TestStage0TriageAndScreenV7(unittest.TestCase):
         self.assertIn("AAA", res)
         self.assertEqual(res["AAA"][0]["setup"], "edgar_offering")
         self.assertEqual(res["AAA"][0]["form"], "424B5")
+
+    def test_v8_jury_unanimous_consensus_and_prefilter(self):
+        fake_screen = {
+            "session": "2026-12-03",
+            "pass": "morning",
+            "candidates": [
+                {"name": "AAA", "kind": "stock", "setup": "earnings_report", "direction": "long",
+                 "hedge": "XLK", "hedge_fit": {"corr_60d": 0.70}, "atr_pct": 0.04},
+                {"name": "BBB", "kind": "stock", "setup": "breakout", "direction": "long",
+                 "hedge": "XLI", "hedge_fit": {"corr_60d": 0.30}, "atr_pct": 0.03},
+                {"name": "CCC", "kind": "stock", "setup": "resid_shock", "direction": "short",
+                 "hedge": "XLF", "hedge_fit": {"corr_60d": 0.62}, "atr_pct": 0.04},
+            ],
+        }
+        fake_blocks = [("AAA", "block AAA"), ("BBB", "block BBB"), ("CCC", "block CCC")]
+        call_idx = {"n": 0}
+
+        def fake_runner(prompt, *, model, effort, timeout):
+            self.assertEqual(model, "claude-sonnet-5-5")
+            self.assertEqual(effort, "medium")
+            is_reverse = prompt.find("block CCC") < prompt.find("block AAA")
+            props = [
+                {"candidate": "AAA", "decision": "take", "p_win": 72, "reason": "clean beat", "hedge": None},
+                {"candidate": "BBB", "decision": "take", "p_win": 65, "reason": "chart break", "hedge": "XLI"},
+                {"candidate": "CCC", "decision": "pass" if is_reverse else "take", "p_win": 55, "reason": "split vote", "hedge": "XLF"},
+            ]
+            call_idx["n"] += 1
+            return {"text": json.dumps({"summary": "ok", "proposals": props}), "cost_usd": 0.24}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            jroot = Path(tmp) / "journal"
+            rroot = Path(tmp) / "replays"
+            (jroot / "screens" / "live").mkdir(parents=True)
+            (jroot / "screens" / "live" / "2026-12-03-morning.json").write_text(json.dumps(fake_screen))
+            with patch.object(jury.replay, "_repo_journal", return_value=jroot), \
+                 patch.object(jury.replay, "build_dossier_parts", return_value=("HEADER", fake_blocks, {})), \
+                 patch.object(jury, "_load_micro", return_value={}):
+                out = jury.run_shadow_jury("2026-12-03", "morning", root=rroot, runner=fake_runner)
+
+            self.assertEqual(call_idx["n"], 3)
+            self.assertEqual({t["name"] for t in out["jury_takes"]}, {"AAA", "BBB"})
+            self.assertEqual({t["name"] for t in out["full_takes"]}, {"AAA"})
+            self.assertEqual(out["full_takes"][0]["hedge"], "XLK")
+            self.assertTrue(Path(out["jury_path"]).exists())
+            self.assertTrue(Path(out["full_path"]).exists())
+
+    def test_live_passes_disallow_historical_delta_directories(self):
+        self.assertIn("Read(**/screens/delta/**)", passes.DISALLOWED)
+        self.assertIn("Read(**/research/delta/**)", passes.DISALLOWED)
 
 
 class TestAsymmetricTwoStageDesk(unittest.TestCase):
@@ -531,9 +478,8 @@ class TestAsymmetricTwoStageDesk(unittest.TestCase):
                     self.assertEqual(p["decision"], "pass")
                     self.assertTrue(p["pass_case"]["why_not"])
 
-    def test_options_rv20_triage_packet_and_v7_market_caps(self):
+    def test_options_rv20_handles_space_tickers(self):
         import os
-        from factor_rotation.paper import options, screen_v7, triage
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -542,9 +488,6 @@ class TestAsymmetricTwoStageDesk(unittest.TestCase):
             dates = pd.bdate_range("2026-10-01", periods=30)
             closes = [30.0 + (i % 4) * 0.5 for i in range(len(dates))]
             pd.DataFrame({"date": dates, "close": closes}).to_parquet(bdir / "symbol=BF_B.parquet")
-            pdir = root / "data" / "pass-packets" / "2026-12-04-night"
-            pdir.mkdir(parents=True)
-            (pdir / "BF_B.md").write_text("Brown-Forman 8-K summary")
 
             old_cwd = Path.cwd()
             try:
@@ -553,14 +496,8 @@ class TestAsymmetricTwoStageDesk(unittest.TestCase):
                 self.assertAlmostEqual(px, closes[-1])
                 self.assertIsNotNone(rv)
                 self.assertGreater(rv, 0.0)
-                self.assertIn("Brown-Forman", triage._packet_snippet("2026-12-04", "night", "BF B"))
             finally:
                 os.chdir(old_cwd)
-
-        fake_caps = {"caps": {"AAA": {"cap": 2_500_000_000, "as_of": "2026-12-04"}, "BBB": 8_000_000_000}}
-        with patch.object(screen_v7.caps_mod, "load", return_value=fake_caps):
-            loaded = screen_v7._load_market_caps()
-        self.assertEqual(loaded, {"AAA": 2_500_000_000.0, "BBB": 8_000_000_000.0})
 
 
 if __name__ == "__main__":

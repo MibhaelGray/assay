@@ -70,57 +70,13 @@ class OvernightMidpointAndTrading(unittest.TestCase):
         self.assertFalse(f["overnight"]["trading"])
         self.assertAlmostEqual(f["overnight"]["price"], (q_thin["bid"] + q_thin["ask"]) / 2, places=4)
         self.assertLess(abs(f["overnight"]["rel_atr"]), screen.OVERNIGHT_MOVE_ATR)
-        hits = screen._symbol_hits("T", f, "SPY", pd.Series(dtype=float), 0.0, {}, screen._Days(date(2026, 11, 27)))
-        self.assertFalse(any(h["setup"] == "overnight_move" for h in hits))
 
-        # A real midpoint move >= 1.5 ATR on $50k traded DOES trigger.
+        # A real midpoint move >= 1.5 ATR on $50k traded marks trading=True and clears OVERNIGHT_MOVE_ATR.
         q_real = {"bid": close * 1.059, "ask": close * 1.061, "last": close * 1.060, "volume": 1000.0}
         f["overnight"] = screen._overnight_of(q_real, close, f["atr_pct"], 0.005, "2026-11-29T20:30:00-05:00",
                                               beta_spy=0.3, gap_sd=0.008)
         self.assertTrue(f["overnight"]["trading"])
-        hits2 = screen._symbol_hits("T", f, "SPY", pd.Series(dtype=float), 0.0, {}, screen._Days(date(2026, 11, 27)))
-        self.assertTrue(any(h["setup"] == "overnight_move" and h["direction"] == "long" for h in hits2))
-
-
-class EarningsDirectionAnd6K(unittest.TestCase):
-    def test_earnings_report_direction_never_flips_on_post_reaction_drift(self):
-        df = _make_bars("HPQ", n=80, end="2026-11-27", vol=0.02)
-        # Reaction day is 2026-11-25 (ago=1): big +11.5% rally, middle of range so it hits earnings_report.
-        idx = df.index[-2]
-        prev_c = df.loc[df.index[-3], "close"]
-        df.loc[idx, "open"] = prev_c * 1.02
-        df.loc[idx, "high"] = prev_c * 1.15
-        df.loc[idx, "low"] = prev_c * 1.01
-        df.loc[idx, "close"] = prev_c * 1.115
-        f = screen._features(df)
-        # Tiny -0.1% after-hours drift on Friday must NOT invert HPQ to short!
-        f["live"] = {"phase": "post", "price": f["close"] * 0.999, "at": "2026-11-27T17:00:00-05:00",
-                     "move": -0.001, "move_atr": -0.05, "bars": 2}
-        reports = {"HPQ": [{"date": "2026-11-24", "session": "after_close", "surprise_pct": 12.0}]}
-        days = screen._Days(date(2026, 11, 27))
-        hits = screen._symbol_hits("HPQ", f, "SPY", pd.Series(0.0, index=df["date"]), 0.0, reports, days)
-        er = next(h for h in hits if h["setup"] == "earnings_report")
-        self.assertEqual(er["direction"], "long")
-
-    def test_edgar_6k_requires_meaningful_move(self):
-        ev = [{"setup": "edgar_6k", "direction": "long", "filed": "2026-11-27",
-               "url": "https://www.sec.gov/Archives/edgar/data/1/a/6k.htm", "why": "filed Form 6-K on 2026-11-27"}]
-        days = screen._Days(date(2026, 11, 27))
-        # Quiet day: routine 6-K should NOT trigger.
-        df_flat = _make_bars("ITUB", n=80, end="2026-11-27", vol=0.015, last_ret=0.002)
-        f_flat = screen._features(df_flat)
-        f_flat["ret_1d_beta_adj"] = 0.002
-        hits_flat = screen._symbol_hits("ITUB", f_flat, "SPY", pd.Series(dtype=float), 0.0, {}, days, edgar_hits=ev)
-        self.assertFalse(any(h["setup"] == "edgar_6k" for h in hits_flat))
-
-        # Big move day: 6-K triggers Tier 1 with move's direction!
-        df_big = _make_bars("ITUB", n=80, end="2026-11-27", vol=0.015, last_ret=-0.06)
-        f_big = screen._features(df_big)
-        f_big["ret_1d_beta_adj"] = -0.06
-        hits_big = screen._symbol_hits("ITUB", f_big, "SPY", pd.Series(dtype=float), 0.0, {}, days, edgar_hits=ev)
-        h6 = next(h for h in hits_big if h["setup"] == "edgar_6k")
-        self.assertEqual(h6["direction"], "short")
-        self.assertEqual(screen.tier_of("edgar_6k"), 1)
+        self.assertGreaterEqual(f["overnight"]["rel_atr"], screen.OVERNIGHT_MOVE_ATR)
 
 
 class RejudgeAndBaskets(unittest.TestCase):
@@ -168,53 +124,8 @@ class RejudgeAndBaskets(unittest.TestCase):
         self.assertIsNotNone(screen._judged_already({**cand, "filed": "2026-11-30"}, night))   # in by the night pass
         self.assertIsNone(screen._judged_already({**cand, "filed": "2026-12-01"}, night))      # filed after it recorded
 
-    def test_frozen_basket_skipped_and_overnight_thematic_basket_triggers_and_collapses(self):
-        # Build SPY, SMH, and 4 memory/neocloud stocks; drop last 2 days on B1 to test frozen-basket guard.
-        frames = [_make_bars("SPY", n=80, end="2026-11-27", vol=0.008, seed=1),
-                  _make_bars("SMH", n=80, end="2026-11-27", vol=0.012, seed=2)]
-        for i, s in enumerate(["M1", "M2", "M3", "M4", "N1", "N2"], 3):
-            frames.append(_make_bars(s, n=80, end="2026-11-27", vol=0.015, seed=i))
-        df = pd.concat(frames, ignore_index=True)
 
-        # Overnight sweep: M1..M4 + N1..N2 all rally +4% overnight on heavy volume while SPY/SMH are flat.
-        last_close = df.sort_values("date").groupby("symbol")["close"].last().to_dict()
-        quotes = {"SPY": {"bid": last_close["SPY"] * 0.999, "ask": last_close["SPY"] * 1.001, "last": last_close["SPY"], "volume": 100000.0},
-                  "SMH": {"bid": last_close["SMH"] * 0.999, "ask": last_close["SMH"] * 1.001, "last": last_close["SMH"], "volume": 50000.0}}
-        for s in ("M1", "M2", "M3", "M4", "N1", "N2"):
-            px = last_close[s] * 1.04
-            quotes[s] = {"bid": px * 0.999, "ask": px * 1.001, "last": px, "volume": 5000.0}
-        snaps = {s: {"date": date(2026, 11, 27), "price": last_close[s], "at": "2026-11-27T17:00:00-05:00",
-                     "phase": "post", "regular": None, "pre": None, "post": {"last": last_close[s], "bars": 2}}
-                 for s in last_close}
-        # Two overlapping baskets sharing M1, M2 -> should collapse into 1 slot!
-        baskets = {"baskets": [
-            {"id": "theme_a", "name": "Theme A", "hedge": "SMH", "members": [{"symbol": s} for s in ("M1", "M2", "M3", "M4")]},
-            {"id": "theme_b", "name": "Theme B", "hedge": "SMH", "members": [{"symbol": s} for s in ("M1", "M2", "N1", "N2")]},
-        ]}
-        with mock.patch.object(screen, "basket_library", return_value=baskets), \
-             mock.patch.object(screen.earnings, "load", return_value={"names": {}}), \
-             mock.patch.object(screen, "_book_names", return_value={}), \
-             mock.patch.object(screen, "_judged", return_value={}), \
-             mock.patch.object(screen, "_prev_hit_keys", return_value=set()):
-            out = screen._run(df, live_={"slot": "night", "session": date(2026, 11, 30), "snaps": snaps,
-                                         "partial": {}, "check": None,
-                                         "sweep": {"at": "2026-11-29T20:30:00-05:00", "quotes": quotes}},
-                              edgar_events={"ok": True, "by_symbol": {}})
-        basket_cands = [c for c in out["candidates"] if c["kind"] == "basket"]
-        self.assertEqual(len(basket_cands), 1)
-        self.assertEqual(basket_cands[0]["setup"], "basket_big_move")
-        self.assertEqual(basket_cands[0]["direction"], "long")
-        self.assertEqual(len(basket_cands[0].get("moved_with") or []), 1)
-
-
-class TieredSelectionShuffleAndStops(unittest.TestCase):
-    def test_tiered_ordering_freshness_first_and_stretched_zero_slots(self):
-        # Stretched has cap 0, so it never enters top but IS recorded in _hits as setup_cap.
-        self.assertEqual(screen.CAP_BY_FAMILY["stretched"], 0)
-        self.assertLess(screen.tier_of("edgar_8k"), screen.tier_of("earnings_report"))
-        self.assertLess(screen.tier_of("earnings_report"), screen.tier_of("live_move"))
-        self.assertLess(screen.tier_of("live_move"), screen.tier_of("breakout"))
-
+class StopsAndHiddenRank(unittest.TestCase):
     def test_atr_relative_stop_ceiling_and_r_multiple(self):
         # <=4% ATR stays at 8%; high-ATR scales 2x ATR up to 15%.
         self.assertEqual(rules.max_stop_pct(None), 8.0)

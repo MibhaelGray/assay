@@ -13,7 +13,7 @@ expectations accumulate cleanly into replayable history without stale cross-pass
   - `call_vol`, `put_vol`, `put_call_vol_ratio`, `total_opt_vol`, `total_oi`, `vol_oi_ratio`, `front_opt_vol`, `all_opt_vol`
 
 Live passes never read `journal/paper/options/` (blocked in `passes.DISALLOWED`). Replay can inject it
-with `--options`, and `screen_v7.py` uses it for the `unusual_options` door once archived.
+with `--options`.
 """
 
 from __future__ import annotations

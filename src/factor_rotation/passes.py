@@ -45,7 +45,6 @@ DISALLOWED = [
     "Read(**/lessons.md)", "Grep(**/lessons.md)",
     "Read(**/paper/side/**)", "Grep(**/paper/side/**)", "Glob(**/paper/side/**)",
     "Read(**/paper/options/**)", "Grep(**/paper/options/**)", "Glob(**/paper/options/**)",
-    "Read(**/data/triage/**)", "Grep(**/data/triage/**)", "Glob(**/data/triage/**)",
     "Read(**/paper/postmortems/**)", "Grep(**/paper/postmortems/**)", "Glob(**/paper/postmortems/**)",
     "Read(**/journal/archive/**)", "Grep(**/journal/archive/**)", "Glob(**/journal/archive/**)",
     "Read(**/research/agents/**)", "Grep(**/research/agents/**)", "Glob(**/research/agents/**)",
@@ -298,7 +297,7 @@ def _run(name: str, shadow: bool = False) -> dict:
 
 
 def _post_pass_archive(session, slot: str) -> None:
-    """Best-effort post-pass archival: 5m microstructure, options IV, Delta Super-Pool, and v8_jury shadow.
+    """Best-effort post-pass archival: 5m microstructure, options IV, and optional v8_jury shadow.
 
     Runs strictly AFTER live verdicts are recorded and committed, and never fails a pass.
     """
@@ -314,14 +313,6 @@ def _post_pass_archive(session, slot: str) -> None:
             options.record(session, slot=slot)
         except Exception as e:  # noqa: BLE001
             log.warning("post_pass_options_failed session=%s slot=%s error=%r", sess_str, slot, e)
-    if os.environ.get("FR_DELTA_SUPERPOOL", "1") != "0":
-        try:
-            from . import screen_delta
-            screen_delta.record_delta(session, slot)
-            if os.environ.get("FR_DELTA_RESEARCH", "1") != "0":
-                screen_delta.research_delta(session, slot)
-        except Exception as e:  # noqa: BLE001
-            log.warning("post_pass_delta_failed session=%s slot=%s error=%r", sess_str, slot, e)
     # v8_jury is now live in `fr paper judge` (since v8, 2026-12-07); keep shadow opt-in via FR_SHADOW_V8_JURY=1.
     if os.environ.get("FR_SHADOW_V8_JURY", "0") == "1":
         try:
@@ -329,9 +320,3 @@ def _post_pass_archive(session, slot: str) -> None:
             jury.run_shadow_jury(sess_str, slot)
         except Exception as e:  # noqa: BLE001
             log.warning("post_pass_shadow_v8_jury_failed session=%s slot=%s error=%r", sess_str, slot, e)
-    if os.environ.get("FR_SHADOW_V7") == "1":
-        try:
-            from .paper import replay
-            replay.run_shadow(sess_str, slot)
-        except Exception as e:  # noqa: BLE001
-            log.warning("post_pass_shadow_v7_failed session=%s slot=%s error=%r", sess_str, slot, e)

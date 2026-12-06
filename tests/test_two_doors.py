@@ -137,47 +137,6 @@ class EdgarClient(unittest.TestCase):
 
 
 class TwoDoorsScreen(unittest.TestCase):
-    def test_door1_edgar_earnings_and_peer_readthrough_keep_full_technicals(self):
-        df = pd.concat([quiet_bars("SPY", seed=1), quiet_bars("XLK", seed=2), quiet_bars("AAA", last_ret=-0.005, seed=3),
-                        quiet_bars("BBB", last_ret=0.002, seed=4), quiet_bars("PEER", last_ret=0.001, seed=5)], ignore_index=True)
-        edgar_events = {
-            "ok": True, "window": ["2026-11-22", "2026-11-24"],
-            "counts": {"8k_material": 1, "8k_earnings": 1, "13d": 0, "late": 0, "form4_buys": 0},
-            "by_symbol": {
-                "AAA": [{"setup": "edgar_8k", "direction": "short", "filed": "2026-11-24",
-                         "url": "https://www.sec.gov/Archives/edgar/data/1/a/8k.htm",
-                         "why": "filed 8-K on 2026-11-24: past financials can no longer be relied on (8-K 4.02)"}],
-                "BBB": [{"setup": "edgar_earnings", "direction": "long", "filed": "2026-11-24",
-                         "url": "https://www.sec.gov/Archives/edgar/data/2/b/202.htm",
-                         "why": "filed 8-K Item 2.02 (earnings release) on 2026-11-24"}],
-            },
-        }
-        baskets = {"baskets": [{"id": "b1", "name": "Test Software", "hedge": "XLK",
-                                "members": [{"symbol": "AAA"}, {"symbol": "PEER"}, {"symbol": "BBB"}]}]}
-        with mock.patch.object(screen, "basket_library", return_value=baskets), \
-             mock.patch.object(screen.earnings, "load", return_value={"names": {}}), \
-             mock.patch.object(screen, "_book_names", return_value={}):
-            out = screen._run(df, edgar_events=edgar_events)
-        by_name = {c["name"]: c for c in out["candidates"]}
-        self.assertIn("AAA", by_name)
-        self.assertEqual((by_name["AAA"]["door"], by_name["AAA"]["route"], by_name["AAA"]["setup"]),
-                         ("disclosure", "edgar_filing", "edgar_8k"))
-        self.assertEqual(by_name["AAA"]["primary_links"], ["https://www.sec.gov/Archives/edgar/data/1/a/8k.htm"])
-        self.assertIn("ATR", by_name["AAA"]["chart"])          # full technicals still attached
-        self.assertIn("rsi", by_name["AAA"]["numbers"])
-
-        self.assertIn("BBB", by_name)
-        self.assertEqual((by_name["BBB"]["door"], by_name["BBB"]["route"], by_name["BBB"]["setup"]),
-                         ("disclosure", "earnings", "earnings_report"))
-        self.assertEqual(by_name["BBB"]["primary_links"], ["https://www.sec.gov/Archives/edgar/data/2/b/202.htm"])
-
-        self.assertIn("PEER", by_name)
-        self.assertEqual((by_name["PEER"]["door"], by_name["PEER"]["route"], by_name["PEER"]["setup"]),
-                         ("disclosure", "peer_readthrough", "peer_readthrough"))
-        self.assertEqual(by_name["PEER"]["direction"], "short")
-        self.assertIn("AAA", by_name["PEER"]["why"])
-        self.assertIn("ATR", by_name["PEER"]["chart"])
-
     def test_route_of_maps_both_doors_cleanly(self):
         self.assertEqual(screen.route_of("edgar_8k", "stock"), ("disclosure", "edgar_filing"))
         self.assertEqual(screen.route_of("earnings_report", "stock"), ("disclosure", "earnings"))

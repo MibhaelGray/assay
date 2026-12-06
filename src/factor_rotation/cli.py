@@ -76,30 +76,6 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("screen", help="check every name, basket and factor pair against the setups; write the shortlist")
     c.add_argument("--live", choices=["night", "late", "late2", "late3", "late4", "morning", "midday"], default=None,
                    help="the screen for one of the three daily passes, on the latest prices (after-hours, pre-market or the session so far)")
-    c.add_argument("--v7", action="store_true",
-                   help="also build a v7 quant-ranked, catalyst-first, deadweight-free preview under data/screens_v7/ (leaves v6 screen untouched)")
-
-    c = sub.add_parser("screen-lab", help="5-year Screener Policy Lab & Live Delta Super-Pool (screen_lab.py, screen_delta.py)")
-    c.add_argument("action", choices=["build", "run", "delta", "research-delta", "score-delta"],
-                   help="build: event ledger; run: 5y tournament; delta: record Delta Super-Pool; research-delta: run Sonnet 5.5 research cards on Delta stocks; score-delta: score archived deltas")
-    c.add_argument("slot", nargs="?", default="morning", help="delta / research-delta: pass slot (night, morning, midday, late; default: morning)")
-    c.add_argument("--session", default=None, help="delta / research-delta: session date YYYY-MM-DD (default: today)")
-    c.add_argument("--max-delta", type=int, default=10, help="delta only: max Delta stocks to archive (default: 10)")
-    c.add_argument("--max-names", type=int, default=None, help="research-delta only: cap number of Delta stocks researched")
-    c.add_argument("--force", action="store_true", help="research-delta only: re-research already cached Delta symbols")
-    c.add_argument("--no-options", action="store_true", help="delta only: skip options IV snapshot for Delta stocks")
-    c.add_argument("--since", default=None, help="start date YYYY-MM-DD (default: 2022-01-01 for build, full ledger for run)")
-    c.add_argument("--until", default=None, help="end date YYYY-MM-DD (build only)")
-    c.add_argument("--json", action="store_true", help="print machine-readable JSON")
-
-    c = sub.add_parser("triage", help="Stage-0 cheap filing & event triage over wide screen hits (paper/triage.py)")
-    c.add_argument("session", help="session date YYYY-MM-DD")
-    c.add_argument("slot", help="pass slot: night, morning, midday, late")
-    c.add_argument("--max-keep", type=int, default=25, help="max high-signal candidates to keep (default: 25)")
-    c.add_argument("--max-hits", type=int, default=80, help="max raw hits to feed into triage (default: 80)")
-    c.add_argument("--model", default=None, help="triage model (default: claude-sonnet-5-5)")
-    c.add_argument("--effort", default=None, help="triage effort (default: low)")
-    c.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     c = sub.add_parser("paper", help="paper-trading jobs on the IBKR paper account (see paper/__init__.py)")
     c.add_argument("--execute", action="store_true",
@@ -433,86 +409,6 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"features: {ft['path']} ({ft['intraday_covered']}/{ft['candidates']} 5m intraday, {ft['daily_covered']} daily)")
             except Exception as e:  # noqa: BLE001 - features must never break a live screen
                 logging.warning("feature_extract_failed slot=%s error=%r", a.live, e)
-        if a.v7:
-            from . import storage
-            from .paper import screen_v7
-            v7 = screen_v7.rerank_v7(payload, fetch_offerings=True)
-            v7_dir = Path("data/screens_v7")
-            tag = f"{v7.get('session') or v7.get('as_of')}-{a.live or 'nightly'}.json"
-            v7_path = v7_dir / tag
-            storage.atomic_write_text(v7_path, json.dumps(v7, indent=1, default=journal._json_default) + "\n")
-            vm = v7["v7_meta"]
-            print(f"\nv7 preview ({v7_path}): {vm['selected']}/{vm['input_candidates']} selected "
-                  f"(chart_filler={vm['chart_filler_used']}, prefilter_dropped={len(vm['prefilter_dropped'])}, "
-                  f"deadweight_dropped={len(vm['deadweight_dropped'])})")
-            for c in v7["candidates"]:
-                rs = ", ".join(c.get("v7_quant_reasons") or [])
-                print(f"  T{c['v7_tier']} #{c['v7_rank']:<2} {c['name']:<16} {c['setup']:<20} {c['direction']:<5} q={c['v7_quant_score']:+5.2f}  {rs}")
-    elif a.cmd == "screen-lab":
-        from . import screen_delta, screen_lab
-        if a.action == "build":
-            summ = screen_lab.build_event_ledger(start_date=a.since or "2022-01-01", end_date=a.until)
-            print(json.dumps(summ, indent=2) if a.json else (
-                f"event ledger built: {summ['rows']:,} atomic events across {summ['unique_symbols_in_ledger']} stocks "
-                f"({summ['date_min']} -> {summ['date_max']}, {summ['dates']} days) in {summ['seconds']}s -> {summ['path']}"
-            ))
-        elif a.action == "delta":
-            sess = date.fromisoformat(a.session) if a.session else _today()
-            res = screen_delta.record_delta(sess, a.slot, max_delta=a.max_delta, archive_options=not a.no_options)
-            if a.json:
-                print(json.dumps(res, indent=2))
-            else:
-                print(f"delta super-pool {res['session']}-{res['pass']}: {res['delta_count']} missed stocks "
-                      f"(donut_hole={res['donut_hole_count']}, live={res['live_count']}, opts={res['options_archived']}) "
-                      f"in {res['seconds']}s -> {res['path']}")
-                doc = json.loads(Path(res["path"]).read_text())
-                for i, d in enumerate(doc.get("delta") or [], 1):
-                    dh = " [DONUT]" if not d["in_v6_universe"] else ""
-                    cap = f"${d['market_cap']/1e9:.1f}B" if d.get("market_cap") else "cap?"
-                    ch = ",".join(d.get("challengers") or [])
-                    print(f"  {i:>2}. {d['symbol']:<6} {d['setup']:<13} {d['direction']:<5} hedge={d['hedge_etf']:<4} "
-                          f"mark={d['mark_price']:>7.2f}({d.get('mark_source','?')[:4]}) {cap:<7} "
-                          f"law5y={d['law5y_score']:+5.2f} [{ch}]{dh}")
-        elif a.action == "research-delta":
-            sess = date.fromisoformat(a.session) if a.session else _today()
-            res = screen_delta.research_delta(sess, a.slot, max_names=a.max_names, force=a.force)
-            if a.json:
-                print(json.dumps(res, indent=2))
-            else:
-                print(f"delta research {res['session']}-{res['pass']}: {res['researched']} researched, {res['cached']} cached "
-                      f"(packets={res.get('packets', 0)}, failed={len(res['failed'])}, cost=${res['cost_usd']:.2f}) "
-                      f"in {res['seconds']}s -> {res['path']}")
-                for f in res["failed"]:
-                    print(f"  ! {f['symbol']}: {f['error']}")
-        elif a.action == "score-delta":
-            res = screen_delta.score_deltas()
-            print(json.dumps(res, indent=2) if a.json else (
-                f"delta scorecard: {res['files']} files | {res['scored']} settled, {res['open']} open | "
-                f"hedged_5d={res.get('mean_hedged_5d_bps')} bp | outright_5d={res.get('mean_outright_5d_bps')} bp | "
-                f"win={res.get('win_rate_pct')}%"
-            ))
-        else:
-            rep = screen_lab.run_tournament(start_date=a.since)
-            print(json.dumps(rep, indent=2) if a.json else screen_lab.format_report(rep))
-    elif a.cmd == "triage":
-        from .paper import triage
-        try:
-            res = triage.triage_pass(
-                a.session, a.slot, max_keep=a.max_keep, max_hits=a.max_hits,
-                model=a.model or triage.DEFAULT_TRIAGE_MODEL,
-                effort=a.effort or triage.DEFAULT_TRIAGE_EFFORT,
-            )
-        except (ValueError, FileNotFoundError, RuntimeError) as e:
-            sys.exit(f"fr triage refused: {e}")
-        if a.json:
-            print(json.dumps(res, indent=1, default=journal._json_default))
-        else:
-            print(f"triage {a.session}-{a.slot}: kept {len(res['kept'])}/{res['input_count']} "
-                  f"(prefilter_drop={len(res['prefilter_dropped'])}, triage_drop={len(res['triage_dropped'])}, "
-                  f"cost=${res['cost_usd']:.3f}) -> {res['path']}")
-            for c in res["kept"]:
-                t = c.get("triage") or {}
-                print(f"  p{t.get('priority', '?')} {c['name']:<18} {c.get('setup', ''):<20} {c.get('direction', ''):<5} | {t.get('why', '')}")
     elif a.cmd == "edgar":
         from . import edgar
         try:

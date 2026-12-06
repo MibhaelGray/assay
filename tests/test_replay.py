@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pandas as pd
 
 from factor_rotation import bars, journal
-from factor_rotation.paper import entries, learn, proposals, replay
+from factor_rotation.paper import entries, replay
 
 
 def _make_bars(root: Path, symbols: list[str], dates: list[str], prices: dict[str, list[float]]) -> None:
