@@ -293,6 +293,7 @@ def _run(name: str, shadow: bool = False) -> dict:
                    "error": repr(e)[:300], **({"stderr": stderr_tail} if stderr_tail else {})}
             if not shadow and _is_recorded(root, session, name):   # it recorded and then hung: the record still goes out
                 out["committed"] = timestamp.commit(session, name, root)
+                _post_pass_archive(session, name)
             storage.atomic_write_text(log_path, json.dumps(out, indent=1) + "\n")
             return out
         recorded = _is_recorded(root, session, name)

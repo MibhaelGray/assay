@@ -173,13 +173,19 @@ def _repair_gaps_from_intraday(symbol: str, df: pd.DataFrame, lookback: int = 20
 
 
 def _save(symbol: str, df: pd.DataFrame) -> bool:
-    """Write a pull unless it holds less than we already have, so a bad response can't shorten the history."""
+    """Write a pull unless it holds less than we already have, so a bad or truncated response can't wipe history."""
     path = bars_path(symbol)
     if df.empty:
         return False
-    if storage.exists(path) and pd.to_datetime(storage.read(path)["date"]).max() > df["date"].max():
-        log.warning("bars_older_than_stored symbol=%s", symbol)
-        return False
+    if storage.exists(path):
+        existing = storage.read(path)
+        if not existing.empty:
+            if pd.to_datetime(existing["date"]).max() > df["date"].max():
+                log.warning("bars_older_than_stored symbol=%s", symbol)
+                return False
+            if len(existing) >= 20 and len(df) < max(5, len(existing) // 2):
+                log.warning("bars_truncated_refused symbol=%s stored=%d incoming=%d", symbol, len(existing), len(df))
+                return False
     df = _repair_gaps_from_intraday(symbol, df)
     _store(df, path)
     return True

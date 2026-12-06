@@ -147,7 +147,10 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
     if not docs:
         return []
     if px is None:
-        px = bars.load(sorted({s for d in docs for h in d["hits"] for s in [*h["long"], *h["short"]]} | {"SPY"}))
+        from .. import profiles
+
+        bench = profiles.active().benchmark
+        px = bars.load(sorted({s for d in docs for h in d["hits"] for s in [*h["long"], *h["short"]]} | {"SPY", bench}))
     by_day, seen = holds._table(px), {}
     indexed = learn._index_bars(px)
     closes = caps._closes(px)

@@ -166,7 +166,7 @@ class ClockTests(unittest.TestCase):
             # Scheduled slot already ran earlier today, then caffeinate died (stale/missing pid)
             state_path.write_text(json.dumps({
                 "day": "2026-11-27",
-                "started": ["keep-awake 09:20", "gateway-preflight 09:35", "pass-morning 09:45"],
+                "started": ["keep-awake 09:20", "gateway-preflight 09:35", "pass-morning 09:45", "smallcap-morning 09:55"],
             }))
             started = []
             clock.tick(ny("2026-11-27", "10:15"), state_path=state_path, starter=lambda j: started.append(j) or None, awake_pid=pid_path)

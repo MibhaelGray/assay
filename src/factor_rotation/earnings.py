@@ -15,7 +15,7 @@ import pandas as pd
 
 from . import journal, storage
 from .config import NY
-from .universe import CONSTITUENTS, INDEX_STOCKS
+from .universe import CONSTITUENTS, FOREIGN_STOCKS, INDEX_STOCKS, SMALLMID_STOCKS
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,8 @@ def symbols() -> list[str]:
     if profiles.is_smallcap():
         return sorted({*smallcap.symbols(), *(book.symbols_held() if book.ROOT.exists() else set())} - set(ETFS))
     members = [m["symbol"] for b in basket_library()["baskets"] for m in b["members"]]
-    return sorted({*members, *CONSTITUENTS, *INDEX_STOCKS, *(book.symbols_held() if book.ROOT.exists() else set())} - set(ETFS))
+    return sorted({*members, *CONSTITUENTS, *INDEX_STOCKS, *FOREIGN_STOCKS, *SMALLMID_STOCKS,
+                   *(book.symbols_held() if book.ROOT.exists() else set())} - set(ETFS))
 
 
 def session(ts: pd.Timestamp) -> str:
@@ -87,11 +88,20 @@ def _dates(symbol: str) -> list[dict] | None:
 WORKERS = 4
 RETRIES = ((30, 2), (90, 1))   # (seconds to wait, workers) for each retry pass
 WIDE_PER_NIGHT = 150
+MAX_PER_NIGHT = 350            # hard cap under Yahoo's ~500-call throttle (baskets + 31d proposals grew core > 1,200)
 REPORT_WINDOW = (3, 10)        # days before today, days after
 
 
+def _open_legs() -> set[str]:
+    from .paper import book
+    if not book.ROOT.exists():
+        return set()
+    return {leg["symbol"] for t in book.open_trades() for leg in t["legs"]}
+
+
 def _due(names: list[str], kept: dict, pulled: dict, today) -> list[str]:
-    """The names to pull tonight, core first (see above)."""
+    """The names to pull tonight, capped at MAX_PER_NIGHT so Yahoo's ~500-call throttle is never tripped:
+    open paper-book legs first, then unpulled or near-report names (core before wide), then stalest."""
     from . import profiles
     lo, hi = today - timedelta(days=REPORT_WINDOW[0]), today + timedelta(days=REPORT_WINDOW[1])
 
@@ -103,12 +113,24 @@ def _due(names: list[str], kept: dict, pulled: dict, today) -> list[str]:
         stale = sorted((s for s in names if s not in urgent), key=lambda s: (pulled.get(s, ""), s))
         return (urgent + stale)[:WIDE_PER_NIGHT]
 
-    wide = set(INDEX_STOCKS) - set(_core())
+    core_set = _core()
+    wide = ({*INDEX_STOCKS, *FOREIGN_STOCKS, *SMALLMID_STOCKS}) - core_set
     core = [s for s in names if s not in wide]
     rest = [s for s in names if s in wide]
     urgent = [s for s in rest if s not in kept or near(s)]
     stale = sorted((s for s in rest if s not in urgent), key=lambda s: (pulled.get(s, ""), s))
-    return core + (urgent + stale)[:WIDE_PER_NIGHT]
+    batch = core + (urgent + stale)[:WIDE_PER_NIGHT]
+    if len(batch) <= MAX_PER_NIGHT:
+        return batch
+    # When core itself has grown past MAX_PER_NIGHT, prioritize open book legs, unpulled/near-report names, then stalest.
+    held_now = _open_legs()
+    first = [s for s in names if s in held_now]
+    first_set = set(first)
+    missing = sorted((s for s in names if s not in first_set and s not in kept), key=lambda s: (s not in core_set, s))
+    soon = sorted((s for s in names if s not in first_set and s in kept and near(s)), key=lambda s: (s not in core_set, pulled.get(s, ""), s))
+    picked = first_set | set(missing) | set(soon)
+    rest_stale = sorted((s for s in names if s not in picked), key=lambda s: (pulled.get(s, ""), s not in core_set, s))
+    return (first + missing + soon + rest_stale)[:MAX_PER_NIGHT]
 
 
 def _core() -> set[str]:

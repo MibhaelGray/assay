@@ -71,11 +71,11 @@ def _num(v, digits: int = 4) -> float | None:
 
 def _rv20(symbol: str, as_of: date) -> tuple[float | None, float | None]:
     """(last_close, 20d annualized realized volatility) strictly <= as_of from local daily bars."""
-    p = Path("data/bars_daily") / f"symbol={symbol.replace(' ', '_')}.parquet"
-    if not p.exists():
+    bar_path = bars.bars_path(symbol)
+    if not storage.exists(bar_path):
         return None, None
     try:
-        df = pd.read_parquet(p, columns=["date", "close"])
+        df = storage.read(bar_path)[["date", "close"]].copy()
         df["date"] = pd.to_datetime(df["date"]).dt.date
         df = df[df["date"] <= as_of].sort_values("date").drop_duplicates("date")
         if len(df) < 22:

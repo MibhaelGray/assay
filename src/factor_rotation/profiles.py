@@ -151,6 +151,11 @@ def apply(name: str) -> Profile:
         m.JOURNAL = jdir
     if (m := sys.modules.get("factor_rotation.paper.book")) is not None:
         m.ROOT = jdir / "paper"
+        m.HALT = m.ROOT / "HALT"
+    if (m := sys.modules.get("factor_rotation.caps")) is not None:
+        m.PATH = jdir / "reference" / "market_caps.json"
+    if (m := sys.modules.get("factor_rotation.earnings")) is not None:
+        m.PATH = jdir / "reference" / "earnings.json"
     if (m := sys.modules.get("factor_rotation.paper.packets")) is not None:
         m.ROOT = prof.packets_path
     if (m := sys.modules.get("factor_rotation.paper.features")) is not None:

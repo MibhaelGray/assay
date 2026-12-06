@@ -1,0 +1,90 @@
+column,role,meaning
+session,key,the trading session the pass was for
+pass,key,"night, morning or midday (late/late2: extra night passes run by hand)"
+built_at,key,"when the screen was built, New York time"
+name,key,"ticker, basket or pair name"
+setup,key,"the setup it hit (its best, when it hit several)"
+direction,key,long or short
+kind,decision,"stock, etf, basket or factor"
+door,decision,disclosure (something was published) or market_move (the price moved)
+route,decision,"earnings, edgar_filing, peer_readthrough, volume_shock, macro_etf_shock or chart_control"
+status,decision,"where it ended up: listed; list_full (ranked below the list); setup_cap (cut by its setup's cap); in_book; judged_recently; twin_fund (same signal as a listed fund/basket it moves with); overnight_spread (dropped for its overnight market); in_basket (folded into its flagged basket); earnings_next_session (held back: it reports inside the next session); shadow_overnight / shadow_rel_beta (v6 shadow measurement triggers, unseen by the judge)"
+listed,decision,True when it was one of the candidates the judge ruled on
+rank,decision,"its place among the screen's ranked hits, 1 the top selection; blank for in_basket, held_back and shadow"
+screen_tier,decision,"v6 priority tier (1=filings, 2=earnings, 3=live/theme shocks, 4=chart, 5=stretched)"
+fresh,decision,"True when this (name, setup, direction) was not on the immediately preceding screen's hits"
+channel,decision,"v8 hit channel (A1:earnings, A2:filing, B:tape_shock, B:tape+filing)"
+sector,decision,canonical 11-sector GICS classification used for v8 diversity selection
+tape_energy,decision,v8 unified Tape Surprise Energy combining sector-adjusted residual move and volume surge
+bouncer_m,decision,"v8 Stage-0 Headline Bouncer Catalyst Materiality score (0=killed, 1=unexplained tape, 2=standard, 3=major)"
+bouncer_why,decision,v8 Stage-0 Headline Bouncer one-line materiality note
+erv_score,decision,v8 Expected Research Value base score before submodular sector penalty
+marg_erv,decision,v8 Marginal Expected Research Value at selection time (after sector/hedge diversity penalty)
+score,decision,screen diagnostic score (legacy WEIGHTS in v6; ERV in v8)
+strength,decision,"the setup's strength, before its weight"
+hits,decision,how many hits that screen had
+list_size,decision,how many candidates that screen listed
+run,decision,"passes in a row this name has hit on this setup and direction, 1 the first: keep 1 to count each move once"
+tier,decision,"universe tier: smallmid, etf_basket or large_mid"
+market_cap,decision,"the stock's market value in dollars on the last session before the pass: the latest pull (about monthly, caps.py) scaled by the stock's price change since; blank for funds, baskets and pairs"
+atr_pct,decision,14-day Wilder ATR as a share of price
+atr_pct_60d,decision,slower 60-day Wilder ATR as a share of price (logged beside 14d ATR for shadow study)
+beta_spy,decision,60-day beta to SPY (clamped 0-3)
+gap_sd_120d,decision,120-session close-to-open gap standard deviation
+rsi,decision,14-day RSI
+ret_1d,decision,return on the last session
+ret_1d_beta_adj,decision,last-session return minus beta_spy * SPY return
+ret_5d,decision,return over 5 sessions
+ret_20d,decision,return over 20 sessions
+vol_ratio,decision,volume against its average
+dist20_atr,decision,"distance from the 20-day average, in ATRs"
+trend,decision,"up, down or mixed (50-day against 200-day)"
+tightness,decision,recent daily range against the 50 sessions before
+usd_volume,decision,average daily dollar volume
+overnight_move_atr,decision,"overnight midpoint move, in ATRs (night passes)"
+overnight_beta_adj,decision,overnight midpoint move minus beta_spy * SPY overnight midpoint move
+overnight_gap_z,decision,overnight beta-adjusted residual divided by gap_sd_120d
+live_move_atr,decision,"move at the screen's live price, in ATRs"
+hedge,decision,the hedge the screen picked
+hedge_corr,decision,60-day correlation with that hedge
+hedge_beta,decision,60-day beta to that hedge
+hedge_weak,decision,True when no hedge moves with it much
+next_earnings,decision,next earnings date the screen knew of
+long_legs,decision,"the default trade's long side, space-separated"
+short_legs,decision,"the default trade's short side, space-separated"
+horizon_days,decision,"the default plan's hold, sessions"
+stop_pct,decision,"the default plan's stop, percent loss on the spread"
+why,decision,the screen's one-line why
+plan_status,outcome,"open, stopped, time or unpriced (a leg had no live price on the screen)"
+settled,outcome,True once the plan has finished and its time limit has passed: what to count
+plan_bps,outcome,"the default plan's result from the screen's live prices, basis points before costs (blank until it finishes)"
+plan_r,outcome,"the default plan's result in R-multiples (plan_bps / 100 / |stop_pct|), for equal-risk comparison"
+plan_so_far_bps,outcome,its mark while open
+plan_best_bps,outcome,best close along the way
+plan_worst_bps,outcome,worst close along the way
+plan_sessions,outcome,sessions scored so far
+plan_exit,outcome,the session it finished
+plan_due,key,the session its time limit ends
+plan_note,outcome,how it ended
+spy_bps,outcome,"the benchmark over the same days, from the screen's live price: SPY in the main book, IWM in the small-cap book (`benchmark` names it)"
+benchmark,outcome,the ETF `spy_bps` measured: SPY or IWM
+held_1,outcome,"the default trade held 1 session with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_2,outcome,"the default trade held 2 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_3,outcome,"the default trade held 3 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_4,outcome,"the default trade held 4 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_5,outcome,"the default trade held 5 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_6,outcome,"the default trade held 6 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_7,outcome,"the default trade held 7 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_8,outcome,"the default trade held 8 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_9,outcome,"the default trade held 9 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+held_10,outcome,"the default trade held 10 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
+stopped_1,outcome,the same 1-session hold with the default stop checked at each close
+stopped_2,outcome,the same 2-session hold with the default stop checked at each close
+stopped_3,outcome,the same 3-session hold with the default stop checked at each close
+stopped_4,outcome,the same 4-session hold with the default stop checked at each close
+stopped_5,outcome,the same 5-session hold with the default stop checked at each close
+stopped_6,outcome,the same 6-session hold with the default stop checked at each close
+stopped_7,outcome,the same 7-session hold with the default stop checked at each close
+stopped_8,outcome,the same 8-session hold with the default stop checked at each close
+stopped_9,outcome,the same 9-session hold with the default stop checked at each close
+stopped_10,outcome,the same 10-session hold with the default stop checked at each close

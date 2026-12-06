@@ -13,7 +13,14 @@ listed,decision,True when it was one of the candidates the judge ruled on
 rank,decision,"its place among the screen's ranked hits, 1 the top selection; blank for in_basket, held_back and shadow"
 screen_tier,decision,"v6 priority tier (1=filings, 2=earnings, 3=live/theme shocks, 4=chart, 5=stretched)"
 fresh,decision,"True when this (name, setup, direction) was not on the immediately preceding screen's hits"
-score,decision,legacy diagnostic score
+channel,decision,"v8 hit channel (A1:earnings, A2:filing, B:tape_shock, B:tape+filing)"
+sector,decision,canonical 11-sector GICS classification used for v8 diversity selection
+tape_energy,decision,v8 unified Tape Surprise Energy combining sector-adjusted residual move and volume surge
+bouncer_m,decision,"v8 Stage-0 Headline Bouncer Catalyst Materiality score (0=killed, 1=unexplained tape, 2=standard, 3=major)"
+bouncer_why,decision,v8 Stage-0 Headline Bouncer one-line materiality note
+erv_score,decision,v8 Expected Research Value base score before submodular sector penalty
+marg_erv,decision,v8 Marginal Expected Research Value at selection time (after sector/hedge diversity penalty)
+score,decision,screen diagnostic score (legacy WEIGHTS in v6; ERV in v8)
 strength,decision,"the setup's strength, before its weight"
 hits,decision,how many hits that screen had
 list_size,decision,how many candidates that screen listed
@@ -59,7 +66,8 @@ plan_sessions,outcome,sessions scored so far
 plan_exit,outcome,the session it finished
 plan_due,key,the session its time limit ends
 plan_note,outcome,how it ended
-spy_bps,outcome,"SPY over the same days, from the screen's live price"
+spy_bps,outcome,"the benchmark over the same days, from the screen's live price: SPY in the main book, IWM in the small-cap book (`benchmark` names it)"
+benchmark,outcome,the ETF `spy_bps` measured: SPY or IWM
 held_1,outcome,"the default trade held 1 session with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
 held_2,outcome,"the default trade held 2 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"
 held_3,outcome,"the default trade held 3 sessions with no stop, out at that close: basis points before costs, from the screen's live price (blank until that close settles)"

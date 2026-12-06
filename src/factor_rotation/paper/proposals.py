@@ -199,9 +199,11 @@ def _from_screen(c: dict, rank: int, screen: dict) -> dict:
     true_rank = c.get("screen_rank") or rank
     source = f"live screen {screen['session']} {screen['slot']} #{true_rank}" if screen.get("live") else f"screen {screen['as_of']} #{true_rank}"
     door, route = (c["door"], c["route"]) if c.get("door") and c.get("route") else route_of(c["setup"], c["kind"])
+    plan = rules.default_plan(c) if sides else None
     return {"name": c["name"], "kind": c["kind"], "setup": c["setup"], "door": door, "route": route,
             "direction": c["direction"], "source": source, "signal": _signal(c),
-            "long": sides[0] if sides else [], "short": sides[1] if sides else [], "plan": rules.default_plan(c) if sides else None}
+            "long": sides[0] if sides else [], "short": sides[1] if sides else [], "plan": plan,
+            "default_plan": plan}
 
 
 def _proposal(raw: dict, session: date, screen: dict | None, cands: dict, kind: str | None = None) -> dict:

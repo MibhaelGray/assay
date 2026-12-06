@@ -256,6 +256,24 @@ async def sync(today: date, broker=None) -> dict:
         return await _pull(b, today)
 
 
+def _prior_exec_ids(today: date) -> set[str]:
+    """Execution IDs already recorded in earlier sessions' fill files so IBKR's multi-day execution feed
+    does not duplicate prior days' fills into today's file."""
+    today_str = today.isoformat()
+    out: set[str] = set()
+    fills_dir = ROOT / "fills"
+    if not fills_dir.exists():
+        return out
+    for p in sorted(fills_dir.glob("*.json")):
+        if p.stem >= today_str:
+            continue
+        doc = _read(p) or {}
+        for f in doc.get("fills", []):
+            if eid := f.get("exec_id"):
+                out.add(eid)
+    return out
+
+
 def _save_fills(today: date, new: list[dict], *, positions: dict | None = None,
                 nav: float | None = None, marks: dict | None = None, full: bool = False) -> dict:
     """Merge `new` fills into fills/<today>.json under lock, updating positions/nav/marks when supplied."""
@@ -264,12 +282,14 @@ def _save_fills(today: date, new: list[dict], *, positions: dict | None = None,
     with _fills_lock():
         existing = _read(path) or {}
         old = existing.get("fills", [])
-        seen = {f["exec_id"] for f in new}
+        prior = _prior_exec_ids(today)
+        fresh = [f for f in new if f.get("exec_id") not in prior]
+        seen = {f["exec_id"] for f in fresh}
         payload = {
             "session": today.isoformat(),
             "pulled_at": now_iso if full else (existing.get("pulled_at") or now_iso),
             **({} if full else {"fills_pulled_at": now_iso}),
-            "fills": [*[f for f in old if f["exec_id"] not in seen], *new],
+            "fills": [*[f for f in old if f["exec_id"] not in seen], *fresh],
             "positions": positions if positions is not None else existing.get("positions", {}),
             "net_liquidation": nav if nav is not None else existing.get("net_liquidation"),
             "marks": marks if marks is not None else existing.get("marks", {}),

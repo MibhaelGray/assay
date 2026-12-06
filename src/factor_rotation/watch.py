@@ -364,6 +364,34 @@ def stuck_closing(now: datetime, trading=None) -> list[tuple[str, str, str]]:
              f"{len(stuck)} trade(s) still have unexited shares in closing state. Check paper-enter.log and fr paper report.")]
 
 
+def unhandled_passes(now: datetime) -> list[tuple[str, str, str]]:
+    """A pass has recorded in proposals/<session>.json, a trading venue is open, and paper-enter still hasn't
+    handled it after 20 minutes (catches a stalled order job like 2026-12-02 morning/midday)."""
+    from .paper import entries, proposals
+
+    if not os.environ.get("FR_PAPER_ACCOUNT") or entries.venue(now) is None:
+        return []
+    session = entries.entry_session(now)
+    doc = proposals.load(session) or {}
+    state = entries.load(session) or {}
+    handled = set(state.get("handled") or [])
+    out = []
+    for p in doc.get("passes", []):
+        kind, at_str = p.get("pass"), p.get("at")
+        if not kind or kind in handled or not at_str:
+            continue
+        try:
+            at = datetime.fromisoformat(at_str)
+        except ValueError:
+            continue
+        if now - at >= timedelta(minutes=20):
+            mins = int((now - at).total_seconds() // 60)
+            out.append((f"unhandled:{session}:{kind}", f"Order job missed {kind} pass",
+                        f"The {kind} pass for {session} recorded {mins} minutes ago and paper-enter hasn't handled it. "
+                        f"Check ~/Library/Logs/factor-rotation/paper-enter.log."))
+    return out
+
+
 def refused_quotes(now: datetime) -> list[tuple[str, str, str]]:
     """The order job's last two runs, both in the last 20 minutes, each left a trade unsent for want of a quote."""
     from .paper import entries
@@ -452,7 +480,8 @@ def run(now: datetime | None = None, probe=None, quiet: bool = False, quote_prob
     # Gateway connectivity and 10197 quote checks moved to scheduled pre-flight checks before each pass and close
     # (paper/gateway.py:preflight) so the watchdog isn't polling the gateway every 5 minutes while the owner trades
     # on their phone. Pass check_gateway=True (or probe/quote_probe) to run them here explicitly.
-    found = [*failed_jobs(), *stopped_clock(now), *missing_passes(now), *missing_close(now), *stuck_closing(now), *refused_quotes(now)]
+    found = [*failed_jobs(), *stopped_clock(now), *missing_passes(now), *missing_close(now), *stuck_closing(now),
+             *unhandled_passes(now), *refused_quotes(now)]
     if check_gateway or probe is not None:
         found += gateway(now, state, probe)
     if (check_gateway or quote_probe is not None) and not any(k.startswith("quotes:") for k, _, _ in found):

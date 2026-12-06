@@ -46,12 +46,9 @@ COLUMNS = [
     ("version", "key", "system version: pre-v5 before session 2026-11-30, then v5 and on (versions.py)"),
     ("version_stamped", "key", "True when the version was stamped at record time; False when it is read from the session date"),
     ("fingerprint", "key", "id of the judge-and-research setup (skill, prompts, models, sizing); blank before v5"),
-    ("fp_skill", "key", "hash of the swing-pass skill"),
-    ("fp_prompts", "key", "hash of the headless pass prompts"),
     ("fp_screen", "key", "hash of the screen code and universe"),
-    ("fp_sizing", "key", "hash of the sizing rules"),
-    ("judge_model", "key", "model the judge ran on"),
-    ("judge_effort", "key", "the judge's effort"),
+    ("judge_model", "key", "model that judged the candidate (Sonnet 5.5 from v7; Fable 5.2 in v5-v6)"),
+    ("judge_effort", "key", "the candidate judge's effort"),
     ("agent_model", "key", "model the research agents run on by default"),
     ("commit", "key", "git commit the pass ran on (+edits when the code had uncommitted changes)"),
     # what the screen saw
@@ -96,7 +93,6 @@ COLUMNS = [
     ("smallcap_warning", "decision", "small-cap book: the screen's base-rate warning (a heavy-volume up spike with no filing tends to fade); blank otherwise"),
     # what the judge decided
     ("decision", "decision", "take or pass"),
-    ("verdict", "decision", "take, pass, or a finer label from learn.py"),
     ("conviction", "decision", "1-5"),
     ("p_win", "decision", "the judge's chance the plan makes money, 5-95 (required from v5)"),
     ("scale", "decision", "conviction scale: 1 before Conviction v2, 2 from v5"),
@@ -158,7 +154,6 @@ COLUMNS = [
     ("entry_date", "outcome", "session it entered"),
     ("exit_date", "outcome", "session it exited"),
     ("notional_usd", "outcome", "dollars on, as filled"),
-    ("book_share", "outcome", "notional as a share of the book's capital"),
     ("notional_planned", "outcome", "dollars a side the order job sized the take at, filled or not (none when a cap dropped it first)"),
     ("as_planned", "outcome", "in the as-planned book: it filled, or only a gateway fault kept it out (a take the spread limit, the chase limit or a cap kept out is not)"),
     ("as_planned_entry", "outcome", "the planned entry: `pass` (the pass's marks) or `spread` (the quotes of its first orders, after waiting on the spread rule)"),
@@ -168,7 +163,6 @@ COLUMNS = [
     ("commission_usd", "outcome", "commissions, dollars"),
     ("paper_bps", "outcome", "real result after commissions, basis points of notional (closed trades)"),
     ("paper_r", "outcome", "closed trade real result in R-multiples (paper_bps / 100 / |stop_pct|)"),
-    ("real_minus_replay_bps", "outcome", "paper_bps minus plan_bps: how far the replay was from what the book got"),
     ("slippage_bps", "outcome", "real result against the book's own model of entry and exit prices"),
     ("exit_reason", "outcome", "why it closed: stop, time limit, review, close job"),
     ("managed", "outcome", "early exit or extended, when a pass's review changed the plan"),
@@ -212,25 +206,28 @@ class _Cache:
     def screen(self, session: str, kind: str) -> dict | None:
         return self.get(journal.JOURNAL / "screens" / "live" / f"{session}-{kind}.json")
 
-    def research(self, session: str, recorded_at: str | None, name: str) -> dict:
-        """Depth for one name: the pass's measured research closest in time to when it recorded, and its reports."""
+    def research(self, session: str, slot: str | None, recorded_at: str | None, name: str) -> dict:
+        """Depth for one name: match the pass by name first, else closest in time within 2 hours."""
         doc = self.get(proposals.root() / "research" / f"{session}.json") or {}
         passes = [p for p in doc.get("passes", []) if p.get("at")]
-        out: dict = {}
-        if passes and recorded_at:
+        best = next((p for p in passes if slot and p.get("pass") == slot), None)
+        if best is None and passes and recorded_at:
             at = datetime.fromisoformat(recorded_at)
-            best = min(passes, key=lambda p: abs((datetime.fromisoformat(p["at"]) - at).total_seconds()))
-            if abs((datetime.fromisoformat(best["at"]) - at).total_seconds()) < 6 * 3600:
-                r = (best.get("names") or {}).get(name)
-                if r:
-                    out = {"research_agents": r.get("agents"), "research_searches": r.get("searches"), "research_reads": r.get("reads")}
-        return out
+            cand = min(passes, key=lambda p: abs((datetime.fromisoformat(p["at"]) - at).total_seconds()))
+            if abs((datetime.fromisoformat(cand["at"]) - at).total_seconds()) < 2 * 3600:
+                best = cand
+        if best:
+            r = (best.get("names") or {}).get(name)
+            if r:
+                return {"research_agents": r.get("agents"), "research_searches": r.get("searches"), "research_reads": r.get("reads")}
+        return {}
 
     def reports(self, session: str, kind: str, name: str) -> int | None:
         doc = self.get(journal.JOURNAL / "research" / "agents" / f"{session}-{kind}.json")
         if not doc:
             return None
-        return sum(len(a.get("report") or "") for run in doc.get("runs", []) for a in run.get("agents", []) if name in (a.get("names") or []))
+        matched = [len(a.get("report") or "") for run in doc.get("runs", []) for a in run.get("agents", []) if name in (a.get("names") or [])]
+        return sum(matched) if matched else None
 
 
 def structure(longs: list, shorts: list) -> str:
@@ -254,16 +251,22 @@ def _market_cap(p: dict, closes: dict, past: dict) -> dict:
             "market_cap_recorded": False}
 
 
+def _judge_meta(p: dict, version: str, fp: dict) -> tuple[str | None, str | None]:
+    """Candidate judge model & effort. From v7 (2026-12-03 morning) onward, `fr paper judge` runs candidate judging on
+    Sonnet 5.5 (medium) while Fable 5.2 (high) orchestrates the pass; report the true candidate judge."""
+    if p.get("judge_model"):
+        return p["judge_model"], p.get("judge_effort")
+    if version in ("v7", "v8") and p.get("kind") != "own":
+        return "claude-sonnet-5-5", "medium"
+    return fp.get("judge_model") or p.get("judge"), fp.get("judge_effort")
+
+
 def rows() -> list[dict]:
     """Every verdict, oldest first, with its outcome so far."""
     props = {p["id"]: p for p in proposals.every()}
     outs = {r["id"]: r for r in learn.outcomes()}
     trades = {t["proposal_id"]: t for t in book.trades() if book.book_of(t) == book.MAIN and t.get("proposal_id")}
     real = {r["proposal_id"]: r for r in book.rows(book.MAIN) if r.get("proposal_id")}
-    try:
-        capital = book.capital(book.MAIN)
-    except Exception:  # noqa: BLE001  (an old journal with no book.json)
-        capital = None
     cache = _Cache()
     # Market values (caps.py): a stamped one is scaled from the day it was pulled to the verdict's own day; a verdict
     # recorded without one reads the lookup `fr caps --past` made.
@@ -278,18 +281,19 @@ def rows() -> list[dict]:
         fit = sig.get("hedge_fit") or {}
         stats = p.get("stats") or {}
         fp = p.get("fingerprint") or {}
+        version = p.get("version") or versions.label(p["session"])
+        judge_model, judge_effort = _judge_meta(p, version, fp)
         screen = cache.screen(p["session"], p["pass"]) or {}
-        t, r = trades.get(pid), real.get(pid)
-        notional = None
-        if t:
-            notional = rules.filled_notional(t, t["held"]) if t.get("held") else float(t.get("notional") or 0) or None
+        t = trades.get(pid)
+        filled = bool(t and t.get("held"))
+        r = real.get(pid) if filled else None
+        notional = rules.filled_notional(t, t["held"]) if filled else None
         row = {
             "id": pid, "session": p["session"], "pass": p["pass"], "recorded_at": p.get("recorded_at"),
             "repeat_of": o.get("repeat_of"),
-            "version": p.get("version") or versions.label(p["session"]), "version_stamped": "version" in p,
-            "fingerprint": fp.get("id"), "fp_skill": fp.get("skill"), "fp_prompts": fp.get("prompts"),
-            "fp_screen": fp.get("screen"), "fp_sizing": fp.get("sizing"),
-            "judge_model": fp.get("judge_model") or p.get("judge"), "judge_effort": fp.get("judge_effort"),
+            "version": version, "version_stamped": "version" in p,
+            "fingerprint": fp.get("id"), "fp_screen": fp.get("screen"),
+            "judge_model": judge_model, "judge_effort": judge_effort,
             "agent_model": fp.get("agent_model"), "commit": fp.get("commit"),
             "name": p["name"], "kind": p["kind"], "direction": p["direction"], "setup": p["setup"],
             "door": o.get("door"), "route": o.get("route"), "door_recorded": bool(p.get("door") or sig.get("door")),
@@ -308,12 +312,12 @@ def rows() -> list[dict]:
             "hedge": sig.get("hedge"), "hedge_corr": fit.get("corr_60d"), "hedge_beta": fit.get("beta_60d"),
             "hedge_weak": fit.get("weak"), "next_earnings": sig.get("next_earnings"),
             "biotech": sig.get("biotech"), "smallcap_warning": sig.get("smallcap_warning"),
-            "decision": p["decision"], "verdict": o.get("verdict"), "conviction": p["conviction"], "p_win": p.get("p_win"),
+            "decision": p["decision"], "conviction": p["conviction"], "p_win": p.get("p_win"),
             "scale": p.get("scale", 1), "rank": p.get("rank"), "ranked": p.get("ranked"), "legs": o.get("legs"),
             **_legs(p), "custom": o.get("custom"), "horizon_days": o.get("horizon_days"), "stop_pct": o.get("stop_pct"),
             "through_earnings": p.get("through_earnings"), "leg_corr": stats.get("corr_60d"), "leg_beta": stats.get("beta_60d"),
             "reasoning_recorded": bool(p.get("reasoning")),
-            **cache.research(p["session"], p.get("recorded_at"), p["name"]),
+            **cache.research(p["session"], p["pass"], p.get("recorded_at"), p["name"]),
             "research_chars": cache.reports(p["session"], p["pass"], p["name"]),
             "reason": p.get("reason"), "wrong_if": p.get("wrong_if"), "screen_why": sig.get("why"),
             "plan_status": o.get("plan_status"), "settled": learn._settled(o) if o else False,
@@ -328,13 +332,10 @@ def rows() -> list[dict]:
             "trade_state": o.get("state"),
             "entry_date": r and r.get("entry_date"), "exit_date": r and r.get("exit_date"),
             "notional_usd": round(notional, 2) if notional else None,
-            "book_share": round(notional / capital, 5) if notional and capital else None,
             "pnl_usd": r and r.get("pnl"), "commission_usd": r and r.get("commission"),
-            "real_minus_replay_bps": (round(o["paper_bps"] - o["plan_bps"], 1)
-                                      if o.get("paper_bps") is not None and o.get("plan_bps") is not None else None),
             "slippage_bps": r and r.get("slippage_bps"),
             "filled_structure": (structure([h for h in t["held"] if h["side"] == "long"], [h for h in t["held"] if h["side"] == "short"])
-                                 if t and t.get("held") else None),
+                                 if filled else None),
             **spreads.verdict(p, cache.get(spreads.path(p["session"])), o.get("fill_status"), o.get("unfilled_reason")),
             "fills": "; ".join(f"{leg['side']} {leg['shares']} {leg['symbol']} {leg['entry']:g} -> {leg['last']:g}"
                                for leg in (r or {}).get("leg_detail") or []) or None,

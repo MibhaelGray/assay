@@ -224,11 +224,17 @@ def _outright_and_hedged_legs(p: dict) -> tuple[tuple[list[str], list[str]], tup
 
 def _default_legs_and_plan(p: dict) -> tuple[tuple[list[str], list[str]], dict]:
     """Mechanical default legs (hedged where available) and default plan (rules.default_plan) for apples-to-apples
-    scoring of takes and passes under the exact same rules."""
+    scoring of takes and passes under the exact same rules. Uses the stamped `default_plan` when recorded so later
+    rule changes never retroactively mutate historical verdicts' `custom` flag or `default_plan_bps`."""
     _, hedged = _outright_and_hedged_legs(p)
     legs = hedged if hedged is not None else (list(p["long"]), list(p["short"]))
+    if isinstance(p.get("default_plan"), dict) and p["default_plan"].get("horizon_days"):
+        return legs, p["default_plan"]
     sig = p.get("signal") or {}
     plan = rules.default_plan({"kind": p.get("kind") or "stock", "setup": p["setup"], "numbers": sig.get("numbers") or {}})
+    # Before v8 (2026-12-07), `edgar_8k_catalyst` was not in rules.HORIZON and defaulted to 3 sessions.
+    if p.get("setup") == "edgar_8k_catalyst" and (p.get("session") or "") < "2026-12-07":
+        plan = {**plan, "horizon_days": 3}
     return legs, plan
 
 
@@ -400,6 +406,14 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
             if all(s in close and d in close[s].index for s in [*legs, bench]):
                 live_mark = (d, sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs), close[bench][d] / adj_entry[bench] - 1)
                 break
+    # If the benchmark settled past `due` (well beyond INTRADAY_WAIT) while a leg has no daily bar on `due`
+    # (e.g. a stock delisted mid-hold like NWE on 2026-11-17), mark it unpriced instead of leaving it open forever.
+    if (status == "open" and (today - due).days > INTRADAY_WAIT
+            and bench in close and due in close[bench].index and journal._bars_settled(due)):
+        missing_due = [s for s in legs if s not in close or due not in close[s].index]
+        if missing_due:
+            return {"status": "unpriced", "mature": False, "due": due.isoformat(),
+                    "note": f"no daily bar for {', '.join(missing_due)} on {due} (delisted or missing)"}
     if not path and not live_mark:
         return {"status": "open", "mature": False, "due": due.isoformat(), "note": "its first close hasn't settled"}
     marks_path = [*path, live_mark] if live_mark else path
@@ -540,9 +554,10 @@ def outcomes() -> list[dict]:
         door, route = (p["door"], p["route"]) if p.get("door") and p.get("route") else route_of(p["setup"], p["kind"])
         r = paper.get(p["id"])
         tr = trades_by_pid.get(p["id"])
+        filled = bool(tr and tr.get("held"))
         fill_status = u_reason = None
         if p["decision"] == "take":
-            if tr and tr.get("held"):
+            if filled:
                 fill_status = "filled"
             else:
                 fill_status = "unfilled"
@@ -553,17 +568,26 @@ def outcomes() -> list[dict]:
         if p["decision"] == "take" and p["session"] not in entry_docs:
             entry_docs[p["session"]] = entries.load(date.fromisoformat(p["session"]))
         planned = as_planned(p, plan, fill_status, u_reason, entry_docs.get(p["session"]), px, ix, indexed)
-        reason = (r or {}).get("reason") or ""
-        managed = "early exit" if reason.startswith(("review:", "midday check:")) else "extended" if (r or {}).get("extended") else None
-        m = tags.get((r or {}).get("id"))
+        r_filled = r if filled else None
+        reason = (r_filled or {}).get("reason") or ""
+        managed = "early exit" if reason.startswith(("review:", "midday check:")) else "extended" if (r_filled or {}).get("extended") else None
+        m = tags.get((r_filled or {}).get("id"))
         if p["session"] not in spread_docs:
             spread_docs[p["session"]] = spreads.load(p["session"])
         trade = spreads.verdict(p, spread_docs[p["session"]], fill_status, u_reason)
+        if "tier" in p:
+            tier_val = p["tier"]
+        elif p["session"] < CONVICTION_V2_FROM and not profiles.is_smallcap():
+            # Before v5 (2026-11-30) the smallmid tier did not exist; freeze historical pre-v5 tiers so later
+            # smallmid_stocks.json expansions never retroactively reclassify old verdicts.
+            tier_val = "etf_basket" if p["kind"] in ("etf", "basket", "factor") or p["name"] in ETFS else "large_mid"
+        else:
+            tier_val = cap_tier(p["name"], p["kind"])
         out.append({
             "id": p["id"], "session": p["session"], "name": p["name"], "kind": p["kind"], "setup": p["setup"],
             "door": door, "route": route, "direction": p["direction"],
-            # stamped when recorded from 2026-11-29; before that, where the name sits in today's lists
-            "tier": p.get("tier") or cap_tier(p["name"], p["kind"]), "tier_recorded": "tier" in p,
+            # stamped when recorded from 2026-11-29; before that, frozen to pre-v5 tiers (etf_basket / large_mid)
+            "tier": tier_val, "tier_recorded": "tier" in p,
             "market_cap": p.get("market_cap"),
             "source": p["source"], "pass": p.get("pass"), "repeat_of": again.get(p["id"]),
             "version": p.get("version") or versions.label(p["session"]),
@@ -595,7 +619,8 @@ def outcomes() -> list[dict]:
             "hedged_so_far_bps": hedged["bps"] if hedged and not hdg_done and "bps" in hedged else None,
             "fill_status": fill_status, "unfilled_reason": u_reason,
             "tradeable": trade["tradeable"], "tradeable_source": trade["tradeable_source"],
-            "trade_id": r and r["id"], "state": r and r["state"], "paper_bps": r["bps"] if r and r["state"] == "closed" else None,
+            "trade_id": r_filled and r_filled["id"], "state": r_filled and r_filled["state"],
+            "paper_bps": r_filled["bps"] if r_filled and r_filled["state"] == "closed" else None,
             "exit_reason": reason or None, "managed": managed, "tag": m and m["tag"], "lesson": m and m["lesson"],
             **planned,
         })

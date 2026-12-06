@@ -1,6 +1,6 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-12-04T19:04-05:00, 1041 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-12-06T14:17-05:00, 1041 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
@@ -29,12 +29,9 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `version` | key | system version: pre-v5 before session 2026-11-30, then v5 and on (versions.py) |
 | `version_stamped` | key | True when the version was stamped at record time; False when it is read from the session date |
 | `fingerprint` | key | id of the judge-and-research setup (skill, prompts, models, sizing); blank before v5 |
-| `fp_skill` | key | hash of the swing-pass skill |
-| `fp_prompts` | key | hash of the headless pass prompts |
 | `fp_screen` | key | hash of the screen code and universe |
-| `fp_sizing` | key | hash of the sizing rules |
-| `judge_model` | key | model the judge ran on |
-| `judge_effort` | key | the judge's effort |
+| `judge_model` | key | model that judged the candidate (Sonnet 5.5 from v7; Fable 5.2 in v5-v6) |
+| `judge_effort` | key | the candidate judge's effort |
 | `agent_model` | key | model the research agents run on by default |
 | `commit` | key | git commit the pass ran on (+edits when the code had uncommitted changes) |
 | `name` | decision | ticker, basket or pair name |
@@ -44,7 +41,7 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `door` | decision | disclosure (something was published) or market_move (the price moved) |
 | `route` | decision | earnings, edgar_filing, peer_readthrough, volume_shock, macro_etf_shock, chart_control or own |
 | `door_recorded` | decision | True when the screen recorded door and route (from 2026-11-25); False when derived from the setup |
-| `tier` | decision | universe tier: smallmid ($600M to $3B, $25M a day; listed from 2026-11-29), etf_basket (fund, basket or factor pair) or large_mid (the rest) |
+| `tier` | decision | universe tier: smallmid ($600M to $10B, $15M a day; originally $600M-$3B / $25M from 2026-11-29, expanded 2026-12-05), etf_basket (fund, basket or factor pair) or large_mid (the rest) |
 | `tier_recorded` | decision | True when the tier was stamped as the verdict was recorded (from 2026-11-29); False when read from today's lists |
 | `market_cap` | decision | the stock's market value in dollars on the last session before the verdict: the latest pull (about monthly, caps.py) scaled by the stock's price change since it was pulled; blank for funds, baskets, pairs and the judge's own ideas |
 | `market_cap_recorded` | decision | True when the value was stamped as the verdict was recorded (from 2026-11-29); False when looked up afterwards (`fr caps --past`: also corrected for shares issued or bought back, where Yahoo keeps a history) |
@@ -55,6 +52,7 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `setup_hits` | decision | how many names hit this setup on that screen, before the per-setup cap |
 | `setup_dropped` | decision | how many of those the per-setup cap dropped |
 | `spy_ret_1d` | decision | SPY's return on the screen's last session |
+| `iwm_ret_1d` | decision | IWM's (Russell 2000) return on the screen's last session; small-cap book only |
 | `regime` | decision | the screen's market-regime notes, joined by ' | ' |
 | `atr_pct` | decision | average true range as a share of price |
 | `rsi` | decision | 14-day RSI |
@@ -73,8 +71,9 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `hedge_beta` | decision | 60-day beta to that hedge |
 | `hedge_weak` | decision | True when no hedge moves with it much |
 | `next_earnings` | decision | next earnings date the screen knew of |
+| `biotech` | decision | small-cap book: True when the stock is tagged biotech (binary trial or FDA gap risk); blank in the main book |
+| `smallcap_warning` | decision | small-cap book: the screen's base-rate warning (a heavy-volume up spike with no filing tends to fade); blank otherwise |
 | `decision` | decision | take or pass |
-| `verdict` | decision | take, pass, or a finer label from learn.py |
 | `conviction` | decision | 1-5 |
 | `p_win` | decision | the judge's chance the plan makes money, 5-95 (required from v5) |
 | `scale` | decision | conviction scale: 1 before Conviction v2, 2 from v5 |
@@ -112,7 +111,8 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `plan_exit` | outcome | the session it finished |
 | `plan_due` | key | the session its time limit ends (known at record time; for splitting by date) |
 | `plan_note` | outcome | how it ended |
-| `spy_bps` | outcome | SPY over the same days |
+| `spy_bps` | outcome | the benchmark over the same days: SPY in the main book, IWM (Russell 2000) in the small-cap book; `benchmark` names it. The name stays spy_bps so the main book's history keeps one column |
+| `benchmark` | outcome | the ETF `spy_bps` measured: SPY or IWM (blank until the plan finishes) |
 | `default_plan_bps` | outcome | the same verdict scored on the default legs and plan: the like-for-like take-vs-pass number |
 | `outright_bps` | outcome | scored without its hedge |
 | `hedged_bps` | outcome | scored with its hedge |
@@ -128,7 +128,6 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `entry_date` | outcome | session it entered |
 | `exit_date` | outcome | session it exited |
 | `notional_usd` | outcome | dollars on, as filled |
-| `book_share` | outcome | notional as a share of the book's capital |
 | `notional_planned` | outcome | dollars a side the order job sized the take at, filled or not (none when a cap dropped it first) |
 | `as_planned` | outcome | in the as-planned book: it filled, or only a gateway fault kept it out (a take the spread limit, the chase limit or a cap kept out is not) |
 | `as_planned_entry` | outcome | the planned entry: `pass` (the pass's marks) or `spread` (the quotes of its first orders, after waiting on the spread rule) |
@@ -138,7 +137,6 @@ Replay results (`plan_bps` and the like) are before costs; the tests take 25 bp 
 | `commission_usd` | outcome | commissions, dollars |
 | `paper_bps` | outcome | real result after commissions, basis points of notional (closed trades) |
 | `paper_r` | outcome | closed trade real result in R-multiples (paper_bps / 100 / |stop_pct|) |
-| `real_minus_replay_bps` | outcome | paper_bps minus plan_bps: how far the replay was from what the book got |
 | `slippage_bps` | outcome | real result against the book's own model of entry and exit prices |
 | `exit_reason` | outcome | why it closed: stop, time limit, review, close job |
 | `managed` | outcome | early exit or extended, when a pass's review changed the plan |
