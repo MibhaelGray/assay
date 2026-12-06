@@ -189,7 +189,7 @@ def _signal(c: dict) -> dict:
     """What the screen saw, kept with the verdict so the two can be compared later."""
     return {k: c[k] for k in ("why", "chart", "numbers", "score", "screen_tier", "screen_rank", "fresh", "adjust",
                                  "hedge", "hedge_fit", "moved_with", "members", "next_earnings", "also", "door", "route",
-                                 "primary_links") if k in c}
+                                 "primary_links", "biotech", "smallcap_warning") if k in c}
 
 
 def _from_screen(c: dict, rank: int, screen: dict) -> dict:

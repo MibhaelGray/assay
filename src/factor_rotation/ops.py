@@ -543,7 +543,7 @@ def format_report(rep: dict) -> str:
 
 def _protected_prefixes() -> tuple[str, ...]:
     """Paths an autonomous ops PR must never touch: versions.py SYSTEM parts + broker/safety/intent/journal."""
-    system_paths = [p for k in ("skill", "prompts", "sizing") for p in versions.PARTS.get(k, [])]
+    system_paths = [p for parts in (versions.PARTS, versions.SMALLCAP_PARTS) for k in ("skill", "prompts", "sizing") for p in parts.get(k, [])]
     extra = [
         "src/factor_rotation/paper/broker.py",
         "src/factor_rotation/paper/versions.py",
@@ -554,7 +554,7 @@ def _protected_prefixes() -> tuple[str, ...]:
 
 
 def _screen_parts() -> tuple[tuple[str, ...], tuple[str, ...]]:
-    screen_all = versions.PARTS.get("screen", [])
+    screen_all = [*versions.PARTS.get("screen", []), *versions.SMALLCAP_PARTS.get("screen", [])]
     code = tuple(p for p in screen_all if not p.endswith(".json"))
     data = tuple(p for p in screen_all if p.endswith(".json"))
     return code, data

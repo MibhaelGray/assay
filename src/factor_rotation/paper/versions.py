@@ -78,6 +78,32 @@ PARTS = {
     "sizing": ["src/factor_rotation/paper/rules.py", "src/factor_rotation/paper/proposals.py"],
 }
 SYSTEM = ("skill", "prompts", "models", "sizing")      # what the version's id is made of: the judge and its research
+# The small-cap book (profiles.py, FR_PROFILE=smallcap) shares the code above but has its own universe, settings and
+# pass prompts. Each book hashes only its own prompts, so editing one book's prompts never moves the other's id; the
+# small-cap book also hashes its universe and settings (profiles.py holds its prompt prefix, so it counts as prompts).
+SMALLCAP_PROMPT = "smallcap-"                          # deploy/passes files that belong to the small-cap book
+SMALLCAP_PARTS = {
+    "prompts": ["src/factor_rotation/profiles.py"],
+    "screen": ["src/factor_rotation/smallcap.py", "src/factor_rotation/smallcap_stocks.json", "src/factor_rotation/profiles.py"],
+}
+
+
+def book_parts() -> dict[str, list[str]]:
+    """PARTS for the active book: the small-cap book adds SMALLCAP_PARTS."""
+    from .. import profiles
+    out = {k: list(v) for k, v in PARTS.items()}
+    if profiles.is_smallcap():
+        for k, extra in SMALLCAP_PARTS.items():
+            out[k] += extra
+    return out
+
+
+def _mine(f: Path) -> bool:
+    """Whether a deploy/passes prompt belongs to the active book."""
+    from .. import profiles
+    if f.parent != REPO / "deploy" / "passes":
+        return True
+    return f.name.startswith(SMALLCAP_PROMPT) == profiles.is_smallcap()
 
 
 def label(session: str) -> str:
@@ -92,7 +118,8 @@ def label(session: str) -> str:
 def _files(rel: str) -> list[Path]:
     p = REPO / rel
     if p.is_dir():
-        return sorted(f for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts and not f.name.startswith("."))
+        return sorted(f for f in p.rglob("*") if f.is_file() and "__pycache__" not in f.parts and not f.name.startswith(".")
+                      and _mine(f))
     return [p] if p.exists() else []
 
 
@@ -129,7 +156,7 @@ def fingerprint() -> dict:
     """Stamped on every verdict as it is recorded. `id` changes only when the judge or its research changes (the
     skill, the prompts, the models, sizing): the same id on two verdicts means the same system judged them."""
     m = models()
-    parts = {k: _hash(v) for k, v in PARTS.items()}
+    parts = {k: _hash(v) for k, v in book_parts().items()}
     parts["models"] = hashlib.sha256(repr(sorted(m.items())).encode()).hexdigest()[:12]
     sid = hashlib.sha256("|".join(f"{k}={parts[k]}" for k in SYSTEM).encode()).hexdigest()[:12]
     return {"id": sid, **parts, **m, "commit": _commit()}

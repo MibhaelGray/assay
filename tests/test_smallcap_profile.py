@@ -273,6 +273,39 @@ class SmallCapScreeningAndScoringTests(_ProfileRestoreMixin, unittest.TestCase):
                     marks=saved["marks"]["morning"],
                 )
             self.assertEqual(out["spy_bps"], 100.0)  # IWM 220 -> 222.2 = +1.00% (+100 bp), NOT SPY (0 bp)
+            self.assertEqual(out["benchmark"], "IWM")  # the verdict table names what spy_bps measured
+
+    def test_verdict_table_carries_small_cap_fields_and_benchmark(self):
+        from factor_rotation.paper import dataset, proposals
+        for c in ("iwm_ret_1d", "biotech", "smallcap_warning"):
+            self.assertEqual(dataset.ROLE[c], "decision", c)
+        self.assertEqual(dataset.ROLE["benchmark"], "outcome")
+        # the screen's small-cap tags survive into the verdict's stored signal, where the table reads them
+        sig = proposals._signal({"why": "x", "biotech": True, "smallcap_warning": "fades"})
+        self.assertEqual((sig["biotech"], sig["smallcap_warning"]), (True, "fades"))
+        self.assertNotIn("biotech", proposals._signal({"why": "x"}))
+
+    def test_fingerprint_is_per_book(self):
+        from factor_rotation.paper import versions
+        profiles.apply("swing")
+        main = versions.book_parts()
+        main_prompts = [f.name for rel in main["prompts"] for f in versions._files(rel)]
+        self.assertTrue(main_prompts and not any(n.startswith("smallcap-") for n in main_prompts))
+        self.assertNotIn("src/factor_rotation/smallcap_stocks.json", main["screen"])
+        profiles.apply("smallcap")
+        sc = versions.book_parts()
+        sc_prompts = [f.name for rel in sc["prompts"] for f in versions._files(rel)]
+        self.assertTrue(all(n.startswith("smallcap-") or n == "profiles.py" for n in sc_prompts))
+        self.assertIn("profiles.py", sc_prompts)
+        self.assertIn("src/factor_rotation/smallcap_stocks.json", sc["screen"])
+        self.assertIn("src/factor_rotation/smallcap.py", sc["screen"])
+        # a small-cap universe edit moves only the small-cap book's screen hash
+        real = versions._hash
+        moved = lambda rels: "changed" if "src/factor_rotation/smallcap_stocks.json" in rels else real(rels)  # noqa: E731
+        with mock.patch.object(versions, "_hash", moved):
+            self.assertEqual(versions.fingerprint()["screen"], "changed")
+            profiles.apply("swing")
+            self.assertNotEqual(versions.fingerprint()["screen"], "changed")
 
     def test_night_pass_refused_on_smallcap_and_clock_opt_in(self):
         profiles.apply("smallcap")

@@ -109,7 +109,9 @@ COLUMNS = [
     ("plan_exit", "outcome", "the session it finished"),
     ("plan_due", "key", "the session its time limit ends"),
     ("plan_note", "outcome", "how it ended"),
-    ("spy_bps", "outcome", "SPY over the same days, from the screen's live price"),
+    ("spy_bps", "outcome", "the benchmark over the same days, from the screen's live price: SPY in the main book, "
+                           "IWM in the small-cap book (`benchmark` names it)"),
+    ("benchmark", "outcome", "the ETF `spy_bps` measured: SPY or IWM"),
     *[(f"held_{n}", "outcome", f"the default trade held {n} session{'s' if n > 1 else ''} with no stop, out at that close: "
                                "basis points before costs, from the screen's live price (blank until that close settles)")
       for n in range(1, rules.MAX_HORIZON + 1)],
@@ -196,6 +198,7 @@ def rows(docs: list[dict] | None = None, px=None) -> list[dict]:
                 "plan_sessions": res.get("sessions") if res else None, "plan_exit": res.get("exit_date") if done else None,
                 "plan_due": res.get("due") if res else None, "plan_note": res.get("note") if res else None,
                 "spy_bps": res.get("spy_bps") if done else None,
+                "benchmark": (res.get("benchmark") or "SPY") if done and res.get("spy_bps") is not None else None,
                 **{f"held_{n}": v for n, v in enumerate(held, 1)}, **{f"stopped_{n}": v for n, v in enumerate(stopped, 1)},
             }
             out.append({k: row.get(k) for k in NAMES})

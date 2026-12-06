@@ -414,7 +414,7 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     mature = status == "time" or (status == "stopped" and (d == due or _day_ready(due, legs, close, ix, replay, today)))
     return {"status": status, "mature": mature, "due": due.isoformat(), "note": note, "exit_date": d.isoformat(),
             "sessions": len(path), "horizon_days": horizon, "intraday": intraday,
-            "bps": round(ret * 1e4, 1), "spy_bps": round(spy * 1e4, 1), "best_bps": round(max(rets) * 1e4, 1),
+            "bps": round(ret * 1e4, 1), "spy_bps": round(spy * 1e4, 1), "benchmark": bench, "best_bps": round(max(rets) * 1e4, 1),
             "worst_bps": round(min(rets) * 1e4, 1), "hit": bool(ret > 0),
             "path": [[x[0].isoformat(), round(float(x[1]) * 1e4, 1)] for x in sorted([*marks_path, *waiting])]}   # each close so far
 
@@ -577,6 +577,8 @@ def outcomes() -> list[dict]:
             "why": (p.get("signal") or {}).get("why"),
             "plan_status": plan["status"] if plan else None, "plan_bps": plan["bps"] if done else None,
             "spy_bps": plan.get("spy_bps") if done else None,
+            # which ETF `spy_bps` measured: the profile's benchmark (IWM in the small-cap book), SPY when its mark is missing
+            "benchmark": (plan.get("benchmark") or "SPY") if done and plan.get("spy_bps") is not None else None,
             "plan_mature": bool(plan and plan.get("mature")), "plan_due": plan.get("due") if plan else None,
             "plan_so_far_bps": plan["bps"] if plan and not done and "bps" in plan else None,
             "plan_note": plan.get("note") if plan else None, "plan_exit": plan.get("exit_date") if done else None,
