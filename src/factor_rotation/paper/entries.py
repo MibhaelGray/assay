@@ -28,7 +28,7 @@ whatever it didn't fill at once is cancelled before the run ends, so nothing is 
 (IBKR's overnight venue takes only limit orders, so the order is a limit at the bid or ask; cancelling the
 rest makes it a hit and nothing more.) Whatever is left is tried again every RETRY, or every FOLLOW while a
 trade is part of the way in, until the session's entry window ends (entry_end: 20 minutes before the close), in whichever session is trading:
-  overnight    8:00 PM-3:50 AM ET  IBKR's OVERNIGHT venue, Sunday to Thursday nights
+  overnight    8:00 PM-3:50 AM ET  EARLY until 9:00 PM ET, then SMART (broker.overnight_exchange), Sunday to Thursday nights
   pre-market   4:00-9:10 AM ET
   regular      9:30 AM-3:40 PM ET
   after-hours  4:00-8:00 PM ET     (for the next session's night pass)
@@ -106,7 +106,7 @@ def venue(now: datetime) -> str | None:
     if trading and (close <= t < after_end or time(4, 0) <= t < PREMARKET_END):
         return "extended"       # after-hours and pre-market, on SMART
     if (t >= time(20, 0) and journal.is_trading_day(today + timedelta(days=1))) or (t < time(3, 50) and trading):
-        return "overnight"      # IBKR's OVERNIGHT venue, the night before any NYSE trading day
+        return "overnight"      # the night before any NYSE trading day (broker.overnight_exchange names the venue)
     return None
 
 

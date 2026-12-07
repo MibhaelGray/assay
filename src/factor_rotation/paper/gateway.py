@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 import numpy as np
 
 from ..config import CT, NY
-from .broker import IBPaper, PaperSettings
+from .broker import IBPaper, PaperSettings, overnight_exchange
 
 log = logging.getLogger(__name__)
 
@@ -78,9 +78,10 @@ class IBMarket:
                 if timeouts >= max_timeouts:
                     raise TimeoutError(f"gateway timed out qualifying contracts {timeouts} batches in a row") from None
                 continue
+            venue = overnight_exchange() if overnight else None   # the venue an overnight order would go to
             for c in got:
                 if c and getattr(c, "conId", 0):
-                    out[by_ib.get(c.symbol, c.symbol)] = Contract(conId=c.conId, exchange="OVERNIGHT") if overnight else c
+                    out[by_ib.get(c.symbol, c.symbol)] = Contract(conId=c.conId, exchange=venue) if venue else c
         return out
 
     async def quotes(self, symbols: list[str], overnight: bool, tries: int = 1, need_books: bool = False) -> dict[str, float]:

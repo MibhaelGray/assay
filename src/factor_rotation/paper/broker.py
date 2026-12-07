@@ -17,8 +17,9 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, time
 
-from ..config import settings
+from ..config import NY, settings
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +35,18 @@ WORKING = {"PendingSubmit", "ApiPending", "PreSubmitted", "Submitted", "PendingC
 COMMISSION_WAITS = 40                               # of 0.05 s, so 2 s at most, as long as a report ever took
 CONNECT_TRIES, CONNECT_WAIT = 3, 10                 # the gateway may still be reconnecting when the Mac wakes
 REQUEST_TIMEOUT = 30  # seconds; while the gateway has lost IBKR's servers these requests never answer
+EARLY_UNTIL = time(21, 0)   # New York: when the exchanges' own overnight session, and with it SMART, opens
+
+
+def overnight_exchange(now: datetime | None = None) -> str:
+    """Where an overnight order goes and where its quote comes from. IBKR retired its OVERNIGHT venue on 2026-12-06,
+    when Nasdaq and NYSE Arca began trading 23 hours a day: it now answers every request there with error 200 (no
+    security definition). SMART trades 9:00 PM to 8:00 PM ET and routes overnight to the exchanges, IBEOS (IBKR's
+    own overnight venue) and Blue Ocean. In the hour before that, while the exchanges are down for maintenance
+    (8:00-9:00 PM ET), IBKR trades on a venue it calls EARLY. Read from the gateway's own trading hours for each
+    venue on 2026-12-06; a what-if day limit order with outsideRth was accepted on both."""
+    t = (now or datetime.now(NY)).astimezone(NY).time()
+    return "EARLY" if time(18, 0) <= t < EARLY_UNTIL else "SMART"
 
 
 class GuardError(RuntimeError):
@@ -167,8 +180,8 @@ class IBPaper:
             contract = q
             if o["kind"] == "LMT":
                 order.lmtPrice, order.outsideRth = round(float(o["limit"]), 2), o["venue"] != "regular"
-                if o["venue"] == "overnight":   # only day limit orders trade overnight, routed to that venue
-                    contract = Contract(conId=q.conId, exchange="OVERNIGHT")
+                if o["venue"] == "overnight":   # only day limit orders trade overnight (see overnight_exchange)
+                    contract = Contract(conId=q.conId, exchange=overnight_exchange())
                 elif o.get("good_till"):        # a pre-market order must not run on into the regular session
                     order.tif, order.goodTillDate = "GTD", o["good_till"]
             placed.append((o, self.ib.placeOrder(contract, order)))
