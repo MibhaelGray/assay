@@ -134,10 +134,11 @@ def intraday_symbols(today: date | None = None) -> list[str]:
 
 
 def _checks(day: date, after: datetime | None = None) -> list[datetime]:
-    """The order job's stop checks on `day`, New York time: every STOP_EVERY from 10 minutes after the open to
-    20 minutes before the close (entries.entry_end), and only after `after` (when the pass was acted on)."""
+    """The order job's stop checks replayed on `day`'s 5-minute bars (New York time): every `max(STOP_EVERY, 5m)`
+    from the first completed 5-minute bar after the open (`9:30 + step`) to 20 minutes before the close
+    (`entries.entry_end`), and only after `after` (when the pass was acted on)."""
     from . import entries
-    step = entries.STOP_EVERY
+    step = max(entries.STOP_EVERY, timedelta(minutes=5))
     t, end = datetime.combine(day, time(9, 30), NY) + step, datetime.combine(day, entries.entry_end(day), NY)
     out = []
     while t <= end:
@@ -359,7 +360,9 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
     anchor_day = anchor or (journal.previous_trading_day(session) if p.get("pass") in proposals.NIGHT_KINDS else session)
     f0 = {s: anchor_factor(s, anchor_day) for s in [*legs, bench]}
     adj_entry = {s: entry[s] * f0[s] for s in [*legs, bench]}
-    w = journal._weights({"long": longs or None, "short": shorts or None})
+    hedge = rules._hedge(longs, shorts)
+    w = journal._weights({"long": longs or None, "short": shorts or None, "hedge": hedge,
+                          "hedge_ratio": p.get("hedge_ratio") if hedge else None})
     stop = plan_cfg.get("stop") or {}
     close_only = bool(stop.get("close_only"))
     intraday_stop_pct = stop.get("catastrophe_pct") if close_only else stop.get("spread_pct")
@@ -383,7 +386,7 @@ def _mark_outcome(p: dict, px: pd.DataFrame, ix: dict | None = None, today: date
                 status = "stopped"
                 kind_lbl = "catastrophe stop" if close_only else "stop"
                 note = (f"Stopped at {when.astimezone(CT):%-I:%M %p} CT on {d}: down {abs(ret) * 100:.1f}% "
-                        f"at a 10-minute check, past the {abs(intraday_stop_pct):g}% {kind_lbl}")
+                        f"at an intraday check, past the {abs(intraday_stop_pct):g}% {kind_lbl}")
                 break
         ret = sum(w[s] * (close[s][d] / adj_entry[s] - 1) for s in legs)
         path.append((d, ret, close[bench][d] / adj_entry[bench] - 1))

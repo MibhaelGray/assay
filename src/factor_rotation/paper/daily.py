@@ -73,10 +73,25 @@ def _reviews(raws: list, session: date) -> list[dict]:
         if r.get("action") not in ACTIONS or r.get("thesis") not in THESIS or not proposals._text(r.get("reason")):
             raise ValueError(f"{who}: needs action ({'/'.join(ACTIONS)}), thesis ({'/'.join(THESIS)}) and a reason")
         rec = {"trade_id": who, "action": r["action"], "thesis": r["thesis"], "reason": r["reason"].strip()}
+        unfilled_waiting = bool(t["waiting"]) and not any((t.get("filled") or {}).values())
+        if r["action"] == "exit" and not unfilled_waiting:
+            if r["thesis"] != "broken":
+                raise ValueError(
+                    f"{who}: open trades may only exit early for a verified hard thesis break (thesis='broken'), "
+                    f"not '{r['thesis']}' — let the stop and time limit manage price action"
+                )
+            if not proposals._text(r.get("primary_source")):
+                raise ValueError(
+                    f"{who}: an open-trade early exit needs primary_source naming the verifiable primary event "
+                    "(e.g., SEC filing, company press release/guidance walkback, regulatory/FDA ruling, deal break, or halt)"
+                )
+            rec["primary_source"] = r["primary_source"].strip()
+        elif proposals._text(r.get("primary_source")):
+            rec["primary_source"] = r["primary_source"].strip()
         if r["action"] == "extend":
             n = r.get("sessions")
             planned = t.get("planned_horizon_days", t["horizon_days"])
-            if t["waiting"] and not any(t["filled"].values()):
+            if unfilled_waiting:
                 raise ValueError(f"{who} hasn't entered yet, so there is nothing to extend: hold, or exit to stand it down")
             if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= rules.MAX_EXTENSION:
                 raise ValueError(f"{who}: an extension is 1-{rules.MAX_EXTENSION} sessions")

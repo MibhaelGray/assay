@@ -91,6 +91,7 @@ async def keep(now: datetime | None = None, quotes=None) -> list[tuple[str, str]
     for kind, moment in todo:
         prev = doc["passes"].get(kind, {}).get(moment) or {}
         rec = {"at": now.isoformat(timespec="seconds"), "venue": where, "limit": entries.spread_limit(where),
+               **({"atr_scaled": True} if where == "regular" else {}),
                "gateway_ok": working,
                "books": {s: [round(b, 4) for b in books[s]] for s in legs[kind] if rules.spread_pct(books.get(s)) is not None},
                "missing": {s: missing.get(s) or "no bid and ask" for s in legs[kind] if rules.spread_pct(books.get(s)) is None}}
@@ -103,7 +104,7 @@ async def keep(now: datetime | None = None, quotes=None) -> list[tuple[str, str]
 
 
 # ---- Reading it back (dataset.py) --------------------------------------------------------------------------------
-def _look(rec: dict | None, legs: list[str]) -> tuple[bool | None, float | None]:
+def _look(rec: dict | None, legs: list[str], atr_pct: float | None = None) -> tuple[bool | None, float | None]:
     """(tradeable, widest leg's spread) at one look. None when the look says nothing: no look, or a gateway fault."""
     if not rec or rec.get("why") or not legs:
         return None, None
@@ -111,7 +112,8 @@ def _look(rec: dict | None, legs: list[str]) -> tuple[bool | None, float | None]
     if any(s is None for s in spreads):
         return (False if rec.get("gateway_ok") else None), None   # SPY quoted and a leg not: no market for that leg
     widest = max(spreads)
-    return widest <= rec["limit"], round(widest, 5)
+    lim = entries.spread_limit("regular", atr_pct) if (rec.get("atr_scaled") and rec.get("venue") == "regular") else rec["limit"]
+    return widest <= lim, round(widest, 5)
 
 
 def verdict(p: dict, doc: dict | None, fill_status: str | None = None, unfilled_reason: str | None = None) -> dict:
@@ -122,9 +124,11 @@ def verdict(p: dict, doc: dict | None, fill_status: str | None = None, unfilled_
     A take's own fill settles it either way: it traded, or the order job passed on it for its spread. A take the
     gateway failed on or the capital cap skipped is judged by the look, like a pass."""
     legs = [*p["long"], *p["short"]]
+    nums = ((p.get("signal") or {}).get("numbers") or {})
+    atr_pct = nums.get("atr_pct") or nums.get("sd_20d")
     looks = ((doc or {}).get("passes") or {}).get(p.get("pass"), {})
-    at, at_spread = _look(looks.get("at_pass"), legs)
-    nxt, nxt_spread = _look(looks.get("next_open"), legs) if p.get("pass") in proposals.NIGHT_KINDS else (None, None)
+    at, at_spread = _look(looks.get("at_pass"), legs, atr_pct=atr_pct)
+    nxt, nxt_spread = _look(looks.get("next_open"), legs, atr_pct=atr_pct) if p.get("pass") in proposals.NIGHT_KINDS else (None, None)
     out = {"spread_at_pass": at_spread, "tradeable_at_pass": at, "spread_next_open": nxt_spread}
     if fill_status == "filled":
         return {**out, "tradeable": True, "tradeable_source": "fill"}

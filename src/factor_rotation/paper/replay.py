@@ -374,11 +374,36 @@ def list_experiments(root: Path | None = None) -> list[dict]:
     return out
 
 
+SUMMARY_CARD_MAX_CHARS = 3_000
+_SUMMARY_CARD_HEAD = re.compile(r"(?im)^#{1,3}\s+summary\s+card\b[^\n]*\n?")
+_NEXT_MAJOR_HEAD = re.compile(r"(?m)^#{1,2}\s+\S")
+
+
 def _trim(text: str, limit: int) -> str:
     text = (text or "").strip()
     if len(text) <= limit:
         return text
     return text[:limit].rstrip() + f"\n\n[... trimmed at {limit:,} chars for replay context ...]"
+
+
+def extract_judge_report(text: str, limit: int) -> str:
+    """Extract the lossless `## Summary Card` from a research agent report when present, else fall back to `_trim`.
+
+    Full reports stay archived verbatim in `journal/research/agents/` for backtesting and posterity, while the
+    judge reads the structured top Summary Card without blind mid-report truncation.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    m = _SUMMARY_CARD_HEAD.search(raw)
+    if m:
+        rest = raw[m.end():]
+        nxt = _NEXT_MAJOR_HEAD.search(rest)
+        body = rest[:nxt.start()].strip() if nxt else rest.strip()
+        if len(body) >= 120:
+            card = f"## Summary Card\n{body}"
+            return _trim(card, max(limit, SUMMARY_CARD_MAX_CHARS))
+    return _trim(raw, limit)
 
 
 def _format_side_facts(facts: dict) -> str:
@@ -844,7 +869,7 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
             for r_i, a in enumerate(chosen_reps, 1):
                 tag = f"Research Agent {r_i}" if len(chosen_reps) > 1 else "Research Agent Report"
                 clines.append(f"\n#### {tag} (`{a.get('model') or 'sonnet'}`)")
-                clines.append(_trim(a.get("report") or "", per_cap))
+                clines.append(extract_judge_report(a.get("report") or "", per_cap))
         else:
             clines.append("\n#### Research Agent Report\n_No saved agent report for this candidate._")
 

@@ -158,12 +158,18 @@ def _side(idea: dict, side: str) -> list[str]:
 
 
 def _weights(idea: dict) -> dict[str, float]:
-    """Each symbol's weight: +1 split evenly over the long side, -1 over the short side."""
+    """Each symbol's weight: +1 split evenly over the long side, -1 over the short side.
+    When `hedge` and `hedge_ratio` are present (shrinkage beta-neutral hedging), the hedge ETF leg's weight
+    scales by `hedge_ratio` while the core side stays at +/-1."""
+    hedge = idea.get("hedge")
+    ratio = idea.get("hedge_ratio")
+    scale = float(ratio) if (hedge and isinstance(ratio, (int, float)) and not isinstance(ratio, bool) and ratio > 0) else 1.0
     w = {}
     for side, sign in (("long", 1), ("short", -1)):
         members = _side(idea, side)
         for s in members:
-            w[s] = sign / len(members)
+            mult = scale if (hedge and s == hedge and len(members) == 1) else 1.0
+            w[s] = (sign * mult) / len(members)
     return w
 
 

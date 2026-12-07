@@ -386,7 +386,8 @@ class Enter(Taking):
         # Morning pass exits T_BIG and takes AAA ($54k gross, which would exceed $1,350k if T_BIG were still counted)
         self.screen("morning", "AAA")
         self.record("morning", MORNING, verdict("AAA", 1),
-                    reviews=[{"trade_id": "T_BIG", "action": "exit", "thesis": "played_out", "reason": "done"}])
+                    reviews=[{"trade_id": "T_BIG", "action": "exit", "thesis": "broken",
+                              "primary_source": "SEC 8-K filed 9:45 AM CT: guidance withdrawn", "reason": "done"}])
         # Even if IBKR 10197 blocks quotes during this run so T_BIG hasn't exited yet, AAA is NOT skipped on gross cap
         refused = {s: "the live IBKR login is in use somewhere else (IBKR error 10197)" for s in ("AAA", "HHH", "ZZZ", "YYY")}
         b = Broker()
@@ -560,8 +561,10 @@ class Enter(Taking):
         self.enter(SUNDAY_NIGHT, b)
         self.assertEqual([w["id"] for w in entries.waiting(DAY)], [f"{DAY}-S02"])
         self.screen("morning")
-        out = lambda tid, why: {"trade_id": tid, "action": "exit", "thesis": "broken", "reason": why}  # noqa: E731
-        self.record("morning", MORNING, reviews=[out(f"{DAY}-S01", "the guide was cut"), out(f"{DAY}-S02", "it gapped away")])
+        out = lambda tid, why: {"trade_id": tid, "action": "exit", "thesis": "broken",
+                                "primary_source": "SEC 8-K 9:30 AM CT: guidance cut", "reason": why}  # noqa: E731
+        self.record("morning", MORNING, reviews=[out(f"{DAY}-S01", "the guide was cut"),
+                                                 {"trade_id": f"{DAY}-S02", "action": "exit", "thesis": "played_out", "reason": "it gapped away"}])
         b.fill = lambda o: True
         r = self.enter(MORNING, b)
         self.assertEqual(r["stood_down"], [f"{DAY}-S02"])
@@ -574,7 +577,9 @@ class Enter(Taking):
         self.write("entries", date(2026, 11, 6), {"trades": [take_trade("T1")]})
         self.write("fills", date(2026, 11, 6), {"fills": [fill("T1", "AAA", "BOT", 25), fill("T1", "HHH", "SLD", 25)]})
         self.screen("night")
-        self.record("night", SUNDAY_NIGHT, reviews=[{"trade_id": "T1", "action": "exit", "thesis": "played_out", "reason": "the move is done"}])
+        self.record("night", SUNDAY_NIGHT, reviews=[{"trade_id": "T1", "action": "exit", "thesis": "broken",
+                                                     "primary_source": "Company press release 7:00 PM CT: deal terminated",
+                                                     "reason": "the deal broke"}])
         b = Broker()
         self.assertEqual(self.enter(SUNDAY_NIGHT, b)["orders"], [])
         r = self.enter(MORNING, b)
@@ -601,8 +606,8 @@ class Enter(Taking):
         r = self.enter(MORNING, Broker(), marks={"AAA": 96.0})        # down 4%
         self.assertEqual((r["exits"], r["orders"]), ([], []))
         self.assertEqual(entries.load(DAY)["last_stop_check"], MORNING.isoformat())
-        soon = self.enter(MORNING + timedelta(minutes=1), Broker(), marks={"AAA": 90.0})
-        self.assertEqual(soon["exits"], [])                           # a minute later: not due yet
+        soon = self.enter(MORNING + timedelta(seconds=20), Broker(), marks={"AAA": 90.0})
+        self.assertEqual(soon["exits"], [])                           # 20 seconds later: not due yet
         later = self.enter(MORNING + entries.STOP_EVERY, Broker(), marks={"AAA": 90.0})
         self.assertEqual([e["trade_id"] for e in later["exits"]], ["T1"])
 
@@ -620,12 +625,11 @@ class Enter(Taking):
         again = self.enter(MORNING + entries.STOP_EVERY, Broker(), marks={"AAA": 94.0})
         self.assertEqual([e["trade_id"] for e in again["exits"]], ["T1"])
 
-    def test_stops_check_every_ten_minutes_in_the_opening_half_hour_too(self):
-        # The same step all day (2026-11-26): the opening half-hour was every two minutes from 11-23 to 11-25.
+    def test_stops_check_every_minute_from_the_open(self):
         self.held_trade()
-        t0 = datetime(2026, 11, 9, 9, 32, tzinfo=NY)
+        t0 = datetime(2026, 11, 9, 9, 30, tzinfo=NY)
         self.enter(t0, Broker(), marks={"AAA": 96.0})
-        self.assertEqual(self.enter(t0 + timedelta(minutes=2), Broker(), marks={"AAA": 90.0})["exits"], [])
+        self.assertEqual(self.enter(t0 + timedelta(seconds=20), Broker(), marks={"AAA": 90.0})["exits"], [])
         later = self.enter(t0 + entries.STOP_EVERY, Broker(), marks={"AAA": 90.0})
         self.assertEqual([e["trade_id"] for e in later["exits"]], ["T1"])
 
@@ -719,7 +723,8 @@ class Enter(Taking):
         self.held_trade()
         self.prices.update({"AAA": 100.0})
         self.screen("morning")
-        self.record("morning", MORNING, reviews=[{"trade_id": "T1", "action": "exit", "thesis": "broken", "reason": "the guide was cut"}])
+        self.record("morning", MORNING, reviews=[{"trade_id": "T1", "action": "exit", "thesis": "broken",
+                                                 "primary_source": "SEC 8-K 9:35 AM CT: Q4 guide cut", "reason": "the guide was cut"}])
         b = Broker()
         r = self.enter(MORNING, b, books={"HHH": (99.95, 100.05), "SPY": (499.95, 500.05)})
         self.assertEqual(r["exits"], [])
@@ -993,10 +998,10 @@ class IntradayStopReplayTests(unittest.TestCase):
         idx = pd.date_range(datetime.combine(day, datetime.min.time()).replace(hour=9, minute=30), periods=len(prices), freq="5min", tz=NY)
         return pd.Series(prices, index=idx)
 
-    def test_checks_every_ten_minutes_until_twenty_before_close(self):
+    def test_checks_every_five_minutes_until_twenty_before_close(self):
         from factor_rotation.paper import learn
         c = learn._checks(date(2026, 11, 20))
-        self.assertEqual((c[0].hour, c[0].minute), (9, 40))
+        self.assertEqual((c[0].hour, c[0].minute), (9, 35))
         self.assertEqual((c[-1].hour, c[-1].minute), (15, 40))
         h = learn._checks(date(2026, 11, 27))
         self.assertEqual((h[-1].hour, h[-1].minute), (12, 40))

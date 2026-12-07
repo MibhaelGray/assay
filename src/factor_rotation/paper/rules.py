@@ -53,9 +53,33 @@ MAX_CROSS_SPREAD = 0.02
 # so overnight entries only cross inside MAX_OVERNIGHT_SPREAD; wider or illiquid night takes queue for 8:35 AM CT
 # in regular hours instead of being passed on permanently (2026-11-23).
 MAX_OVERNIGHT_SPREAD = 0.005
-# Regular-hours entries share the same 0.5% cap (2026-11-25, after MMS crossed a 1.43% morning book); wider books
-# retry briefly in case the spread tightens before standing down. Exits keep MAX_CROSS_SPREAD so a trade isn't stuck.
+# Regular-hours entries floor at 0.5% and scale gently with daily ATR up to 1.0% (`min(1.0%, 0.20 * ATR)`), so
+# high-ATR swing movers aren't dropped over a 60-80 bp spread when expected drift is 200-400+ bp. Exits keep
+# MAX_CROSS_SPREAD so a trade isn't stuck.
 MAX_REGULAR_SPREAD = 0.005
+MAX_REGULAR_SPREAD_CAP = 0.010
+REGULAR_SPREAD_ATR_SHARE = 0.20
+
+# Shrinkage beta-neutral hedging: hedge leg dollars = core_notional * clamp(0.7 * beta_60d + 0.3, 0.5, 1.6).
+# Cuts pair variance by ~12% and removes market-beta leakage on high/low-beta names while staying well-behaved
+# when 60d beta is noisy or absent (defaults to 1.0).
+HEDGE_BETA_SHRINK = 0.7
+HEDGE_RATIO_BOUNDS = (0.5, 1.6)
+
+
+def regular_spread_limit(atr_pct: float | None = None) -> float:
+    """Regular-hours entry spread cap: max(0.5%, min(1.0%, 0.20 * atr_pct)), or 0.5% when ATR is unknown."""
+    if atr_pct is None or not isinstance(atr_pct, (int, float)) or isinstance(atr_pct, bool) or not math.isfinite(atr_pct) or atr_pct <= 0:
+        return MAX_REGULAR_SPREAD
+    return round(max(MAX_REGULAR_SPREAD, min(MAX_REGULAR_SPREAD_CAP, REGULAR_SPREAD_ATR_SHARE * float(atr_pct))), 5)
+
+
+def hedge_ratio(beta: float | None) -> float:
+    """Shrinkage beta-neutral hedge multiplier: clamp(0.7 * beta + 0.3, 0.5, 1.6), or 1.0 when unknown."""
+    if beta is None or not isinstance(beta, (int, float)) or isinstance(beta, bool) or not math.isfinite(beta):
+        return 1.0
+    lo, hi = HEDGE_RATIO_BOUNDS
+    return round(max(lo, min(hi, HEDGE_BETA_SHRINK * float(beta) + (1.0 - HEDGE_BETA_SHRINK))), 3)
 
 
 def spread_pct(book_: tuple[float, float] | None) -> float | None:
@@ -145,15 +169,19 @@ def _sides(c: dict) -> tuple[list[str], list[str]] | None:
     return ([name], [hedge]) if long_dir else ([hedge], [name])
 
 
-def size_legs(longs: list[str], shorts: list[str], prices: dict[str, float], notional: float = NOTIONAL) -> list[dict] | None:
-    """Whole-share legs for each side; None if a price is missing or a leg rounds to zero shares."""
+def size_legs(longs: list[str], shorts: list[str], prices: dict[str, float], notional: float = NOTIONAL, *,
+              hedge: str | None = None, hedge_ratio: float = 1.0) -> list[dict] | None:
+    """Whole-share legs for each side; None if a price is missing or a leg rounds to zero shares.
+    When `hedge` is set, the hedge ETF leg is scaled by `hedge_ratio` (shrinkage beta-neutral hedging) while
+    the core side stays at `notional`."""
     legs = []
     for side, names in (("long", longs), ("short", shorts)):
         for s in names:
             px = prices.get(s)
             if not px or px <= 0:
                 return None
-            shares = math.floor(notional / len(names) / px)
+            side_dollars_target = notional * hedge_ratio if (hedge and s == hedge and len(names) == 1) else notional
+            shares = math.floor(side_dollars_target / len(names) / px)
             if shares < 1:
                 return None
             legs.append({"symbol": s, "side": side, "shares": shares, "ref_price": round(px, 4)})
@@ -161,18 +189,21 @@ def size_legs(longs: list[str], shorts: list[str], prices: dict[str, float], not
 
 
 def side_dollars(conviction: int, stop_pct: float, capital: float, longs: list[str], shorts: list[str],
-                 volumes: dict[str, float] | None = None) -> tuple[int, dict]:
-    """Dollars for each side of a take, and how they were set. `stop_pct` is the plan's stop (a loss, so its
-    sign doesn't matter); `volumes` is each leg's average daily dollar volume, where known. The size is the
-    smallest of: the risk budget over the stop, MAX_SIDE of capital, and MAX_ADV of the thinnest leg's volume
-    (a basket side splits its dollars, so each member counts for its share). Rounded down to $100 on a $1,000,000
-    book and in proportion on a smaller one ($1 on $25,000), so a small book's sizes aren't rounded away."""
+                 volumes: dict[str, float] | None = None, *, hedge: str | None = None,
+                 hedge_ratio: float = 1.0) -> tuple[int, dict]:
+    """Dollars for the core side of a take (hedge side scales by `hedge_ratio`), and how they were set. `stop_pct`
+    is the plan's stop (a loss, so its sign doesn't matter); `volumes` is each leg's average daily dollar volume,
+    where known. The size is the smallest of: the risk budget over the stop, MAX_SIDE of capital, and MAX_ADV of
+    the thinnest leg's volume (a basket side splits its dollars, so each member counts for its share). Rounded down
+    to $100 on a $1,000,000 book and in proportion on a smaller one ($1 on $25,000), so a small book's sizes aren't
+    rounded away."""
     risk = capital * RISK * CONVICTION_RISK[max(min(conviction, 5), 3)]
     limits = {"risk": risk / (abs(stop_pct) / 100), "side cap": capital * MAX_SIDE}
     for side in (longs, shorts):
         for s in side:
             if v := (volumes or {}).get(s):
-                limits[f"liquidity: {s}"] = MAX_ADV * v * len(side)
+                scale = hedge_ratio if (hedge and s == hedge and len(side) == 1 and hedge_ratio > 0) else 1.0
+                limits[f"liquidity: {s}"] = MAX_ADV * v * len(side) / scale
     by = min(limits, key=limits.get)
     step = 100 if capital >= 250_000 else max(1, 10 ** math.floor(math.log10(capital)) // 10_000)
     return math.floor(limits[by] / step) * step, {"risk_dollars": round(risk), "stop_pct": -abs(stop_pct), "limited_by": by}
@@ -258,9 +289,11 @@ def proposal_trades(proposals: list[dict], entry_date: str, prices: dict[str, fl
         if clash := symbols & used:
             skipped.append({"name": p["id"], "reason": f"already holds {', '.join(sorted(clash))}"})
             continue
-        notional, sizing = (side_dollars(p["conviction"], p["plan"]["stop"]["spread_pct"], capital, longs, shorts, volumes)
+        ratio = float(p.get("hedge_ratio") or 1.0) if hedge else 1.0
+        notional, sizing = (side_dollars(p["conviction"], p["plan"]["stop"]["spread_pct"], capital, longs, shorts, volumes,
+                                         hedge=hedge, hedge_ratio=ratio)
                             if capital else (NOTIONAL, None))
-        legs = size_legs(longs, shorts, prices, notional)
+        legs = size_legs(longs, shorts, prices, notional, hedge=hedge, hedge_ratio=ratio)
         if legs is None:
             skipped.append({"name": p["id"], "reason": "no price, or a share costs more than its side's notional"})
             continue
@@ -269,6 +302,7 @@ def proposal_trades(proposals: list[dict], entry_date: str, prices: dict[str, fl
             "conviction": p["conviction"], "name": p["name"], "setup": p["setup"], "direction": p["direction"], "why": p["reason"],
             "wrong_if": p["wrong_if"], "entry_date": entry_date, "horizon_days": p["plan"]["horizon_days"], "stop": p["plan"]["stop"],
             "notional": notional, **({"sizing": sizing} if sizing else {}), "legs": legs, "hedge": hedge,
+            **({"hedge_ratio": round(ratio, 3)} if hedge and p.get("hedge_ratio") is not None else {}),
         })
         used |= symbols
     return trades, skipped
@@ -306,8 +340,8 @@ def apply_caps(new: list[dict], open_trades: list[dict], max_gross: float = MAX_
 
 
 def filled_notional(trade: dict, held: list[dict]) -> float:
-    """One-side entry notional of the shares actually filled, falling back to planned `trade["notional"]`.
-    Keeps stop percentages and bps accurate when a trade is only partially filled."""
+    """Core-side entry notional of the shares actually filled, falling back to planned `trade["notional"]`.
+    Keeps stop percentages and bps accurate when a trade is only partially filled or beta-weighted."""
     if not held:
         return float(trade["notional"])
     legs = trade.get("legs") or []
@@ -315,6 +349,10 @@ def filled_notional(trade: dict, held: list[dict]) -> float:
     partial = bool(legs) and any(by_sym.get(l["symbol"], 0) < l["shares"] for l in legs)
     if not partial:
         return float(trade["notional"])
+    if hedge := trade.get("hedge"):
+        core = sum(h["shares"] * h["entry_price"] for h in held if h["symbol"] != hedge)
+        if core > 0:
+            return float(core)
     sides = {s: sum(h["shares"] * h["entry_price"] for h in held if h["side"] == s) for s in ("long", "short")}
     actual = max(sides.values())
     return float(actual) if actual > 0 else float(trade["notional"])

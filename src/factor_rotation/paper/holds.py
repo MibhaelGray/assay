@@ -74,7 +74,9 @@ def _entry_for(p: dict, px: dict, trade: dict | None,
                marks: dict | None = None) -> tuple[dict[str, float], list[date], datetime | None, str] | None:
     """(entry prices by symbol, hold close dates, pass mark timestamp, source label), or None if unpriceable.
     `marks` stands in for the order job's prices: a screen hit is priced from its screen (paper/hits.py)."""
-    w = journal._weights({"long": p["long"] or None, "short": p["short"] or None})
+    hedge = rules._hedge(p["long"], p["short"])
+    w = journal._weights({"long": p["long"] or None, "short": p["short"] or None, "hedge": hedge,
+                          "hedge_ratio": p.get("hedge_ratio") if hedge else None})
     if not w:
         return None
     session = date.fromisoformat(p["session"])
@@ -110,7 +112,9 @@ def _path(p: dict, px: dict, settled, trade: dict | None = None,
           ix: dict | None = None, today: date | None = None,
           marks: dict | None = None) -> tuple[list[float], list[float], str] | None:
     """(held bps by hold 1..k, stopped bps by hold 1..k, entry_source), or None if no first hold has settled."""
-    w = journal._weights({"long": p["long"] or None, "short": p["short"] or None})
+    hedge = rules._hedge(p["long"], p["short"])
+    w = journal._weights({"long": p["long"] or None, "short": p["short"] or None, "hedge": hedge,
+                          "hedge_ratio": p.get("hedge_ratio") if hedge else None})
     info = _entry_for(p, px, trade, marks)
     if info is None:
         return None

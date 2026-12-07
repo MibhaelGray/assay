@@ -286,6 +286,18 @@ def _proposal(raw: dict, session: date, screen: dict | None, cands: dict, kind: 
         if isinstance(raw.get("reasoning"), dict):
             p["reasoning"] = {k: str(v).strip() for k, v in raw["reasoning"].items() if k in journal.REASONING and _text(v)}
     p["stats"] = pair_stats(p["long"], p["short"])
+    # Shrinkage beta-neutral hedge multiplier: always regress core side on the hedge ETF (never inverted on shorts).
+    hedge = rules._hedge(p["long"], p["short"])
+    if hedge:
+        sig = p.get("signal") or {}
+        beta = None
+        if sig.get("hedge") == hedge and isinstance(sig.get("hedge_fit"), dict):
+            beta = sig["hedge_fit"].get("beta_60d")
+        if beta is None:
+            core = [s for s in (*p["long"], *p["short"]) if s != hedge]
+            h_stats = pair_stats(core, [hedge]) if core else None
+            beta = h_stats.get("beta_60d") if h_stats else None
+        p["hedge_ratio"] = rules.hedge_ratio(beta)
     return p
 
 

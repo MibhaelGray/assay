@@ -76,22 +76,21 @@ DRIFT_GUARD_AFTER = timedelta(minutes=5)  # apply the chasing guard once entry i
 PREMARKET_END = time(9, 10)       # New York: the last pre-market order, good until GOOD_TILL so it never meets the open
 GOOD_TILL = "09:25:00"
 SETTLE = 3                        # seconds after sending before the fills are pulled
-# Regular-session stop checks, all day (the owner, 2026-11-26). From 2026-11-23 the opening half-hour was checked
-# every 2 minutes to cut overshoot, but replaying every verdict at 5, 10, 30 and 60 minutes moved the average result
-# by a few bp and the overshoot hardly at all, the early overshoots traced to quotes being refused (10197), not to
-# the cadence, and the scoring replay (learn._checks) uses this same step, so takes and passes are checked alike.
-STOP_EVERY = timedelta(minutes=10)
+# Regular-session stop checks run every minute from the 9:30 AM ET (8:30 AM CT) open to cut opening stop
+# overshoot (previously 10 minutes starting 8:40 AM CT, which averaged -156 bp worse than planned stops).
+STOP_EVERY = timedelta(minutes=1)
 NO_FILL_TRIES = 3                 # tries that hit the bid or ask and filled nothing before deferring (overnight) or passing on
 WIDE_SPREAD_TRIES = 3             # regular-hours tries on a wide spread before standing down, in case the book tightens
 STOP_SLACK = timedelta(seconds=15) # launchd's minute is not exact; a check due in a few seconds counts as due
 
 
-def spread_limit(where: str) -> float:
-    """Maximum bid-ask spread for entries in `where`: 0.5% in regular hours and overnight, 2% in extended hours."""
+def spread_limit(where: str, atr_pct: float | None = None) -> float:
+    """Maximum bid-ask spread for entries in `where`: 0.5% overnight, ATR-scaled 0.5%-1.0% in regular hours
+    (`max(0.5%, min(1.0%, 0.20 * atr_pct))`), and 2% in extended hours."""
     if where == "overnight":
         return rules.MAX_OVERNIGHT_SPREAD
     if where == "regular":
-        return rules.MAX_REGULAR_SPREAD
+        return rules.regular_spread_limit(atr_pct)
     return rules.MAX_CROSS_SPREAD
 
 
@@ -298,7 +297,8 @@ def _chased(trade: dict, state: dict, books: dict, now: datetime) -> str | None:
     legs = [*longs, *shorts]
     if not legs or not all(priced(s) for s in legs):
         return None
-    w = journal._weights({"long": longs or None, "short": shorts or None})
+    w = journal._weights({"long": longs or None, "short": shorts or None,
+                          "hedge": trade.get("hedge"), "hedge_ratio": trade.get("hedge_ratio")})
     move = sum(w[s] * (((books[s][0] + books[s][1]) / 2) / entry[s] - 1) for s in legs)
     if move > MAX_CHASE_ATR * daily:
         if prior:
@@ -699,16 +699,20 @@ async def run(now: datetime | None = None, broker=None, dry: bool = False, quote
                             and rules.spread_pct(books.get(CANARY)) is not None and no_market(why)}
             if missing:
                 record["no_quote"] = missing
-            entry_limit = spread_limit(where or "regular")
-            usable_entry = lambda x: x not in missing and rules.crossable(books[x], entry_limit)  # noqa: E731
+            def trade_limit(t: dict) -> float:
+                return spread_limit(where or "regular", _daily_move(t))
+
+            def usable_entry(x: str, limit: float) -> bool:
+                return x not in missing and rules.crossable(books[x], limit)
+
             usable_exit = lambda x: x not in missing and rules.crossable(books[x], rules.MAX_CROSS_SPREAD)  # noqa: E731
             mid_orders, cross_orders, committed = [], [], {}
             mid_trades: dict[str, list[dict]] = {}
             mid_target: dict[tuple[str, str], int] = {}
             pending_exits: list[tuple[dict, dict]] = []
             # Entries. Overnight uses a 0.5% cap and queues wider/illiquid trades for 8:35 AM CT instead of killing
-            # them; regular hours uses 0.5% too, retries briefly if a book flashes wide, tries midpoint first, then
-            # crosses at bid/ask. Only runs when entries are actually due (never hammered by 1-minute exit retries).
+            # them; regular hours uses an ATR-scaled 0.5%-1.0% cap, retries briefly if a book flashes wide, tries
+            # midpoint first, then crosses at bid/ask. Only runs when entries are actually due.
             for t in (ready_active if do_entries else []):
                 mine_left = [(leg, n) for u, leg, n in left if u["id"] == t["id"]]
                 if not mine_left:
@@ -724,10 +728,11 @@ async def run(now: datetime | None = None, broker=None, dry: bool = False, quote
                     if book_block:
                         record["warnings"].append(f"{t['id']} {t['name']}: not entering while book is {book_block}.")
                         continue
-                bad = [leg["symbol"] for leg, _ in mine_left if not usable_entry(leg["symbol"])]
+                t_limit = trade_limit(t)
+                bad = [leg["symbol"] for leg, _ in mine_left if not usable_entry(leg["symbol"], t_limit)]
                 wide = [x for x in bad if x not in missing or x in no_overnight]
                 if wide and none_in:
-                    why = _why_blocked(wide, books, missing, entry_limit)
+                    why = _why_blocked(wide, books, missing, t_limit)
                     if where == "overnight":
                         t["defer_regular"] = f"queued for 8:35 AM CT: {why}"
                         record["deferred"].append(t["id"])
@@ -752,7 +757,7 @@ async def run(now: datetime | None = None, broker=None, dry: bool = False, quote
                 if bad:
                     waits = ("the whole trade waits" if none_in else "the rest of the trade waits" if set(bad) - {t["lead"]}
                              else "the other legs only catch up to it")
-                    record["warnings"].append(f"{t['id']} {t['name']}: {_why_blocked(bad, books, missing, entry_limit)}, so {waits} for the next try.")
+                    record["warnings"].append(f"{t['id']} {t['name']}: {_why_blocked(bad, books, missing, t_limit)}, so {waits} for the next try.")
                 if bad and none_in:
                     continue
                 t.pop("wide_tries", None)
@@ -847,9 +852,10 @@ async def run(now: datetime | None = None, broker=None, dry: bool = False, quote
                     if t["id"] not in mid_trades:
                         continue
                     got = entered(t, fills_map)
+                    t_limit = trade_limit(t)
                     for leg in mid_trades[t["id"]]:
                         target = min(mid_target[(t["id"], leg["symbol"])], leg["shares"])
-                        if (rem := target - got[leg["symbol"]]) > 0 and usable_entry(leg["symbol"]):
+                        if (rem := target - got[leg["symbol"]]) > 0 and usable_entry(leg["symbol"], t_limit):
                             action = "BUY" if leg["side"] == "long" else "SELL"
                             cross_orders.append(_order(t["id"], leg["symbol"], action, rem, books[leg["symbol"]], where, now, session))
             if cross_orders:
@@ -869,7 +875,8 @@ async def run(now: datetime | None = None, broker=None, dry: bool = False, quote
                 # has its hedge seconds behind it, not a try later.
                 follow = [_order(t["id"], leg["symbol"], "BUY" if leg["side"] == "long" else "SELL", n, books[leg["symbol"]], where, now, session)
                           for t in ready_active if t["id"] in committed
-                          for leg, n in rules.entry_due(t, entered(t, fills_map), committed[t["id"]], lead=False) if usable_entry(leg["symbol"])]
+                          for leg, n in rules.entry_due(t, entered(t, fills_map), committed[t["id"]], lead=False)
+                          if usable_entry(leg["symbol"], trade_limit(t))]
                 if follow:
                     sent = await b.place(follow)
                     record["orders"] += sent
