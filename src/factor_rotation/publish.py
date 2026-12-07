@@ -10,6 +10,8 @@ working tree are not touched. The site is public.
 
 import hashlib
 import json
+import logging
+import re
 import subprocess
 import tempfile
 from datetime import datetime
@@ -18,8 +20,35 @@ from pathlib import Path
 from . import localdash, storage
 from .config import CT
 
+log = logging.getLogger(__name__)
+
 BRANCH = "gh-pages"
 STATE = Path("data/publish.json")
+_NETWORK_ERRORS = (
+    "could not resolve host",
+    "could not resolve hostname",
+    "failed to connect",
+    "could not connect to server",
+    "network is unreachable",
+    "no route to host",
+    "connection timed out",
+    "operation timed out",
+    "temporary failure in name resolution",
+    "nodename nor servname provided",
+    "connection reset by peer",
+    "empty reply from server",
+)
+
+
+def _is_network_error(output: str) -> bool:
+    low = (output or "").lower()
+    return any(s in low for s in _NETWORK_ERRORS)
+
+
+def _sanitize_error(output: str, returncode: int) -> str:
+    lines = [line.strip() for line in (output or "").splitlines() if line.strip()]
+    summary = lines[-1] if lines else f"exit {returncode}"
+    return re.sub(r"://[^@\s]+@", "://***@", summary)
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -71,6 +100,15 @@ def run(root: Path = Path("."), pull: bool = False, force: bool = False) -> dict
         _git("config", "user.email", _git("log", "-1", "--format=%ae", cwd=root), cwd=site)
         _git("add", "-A", cwd=site)
         _git("commit", "-q", "-m", f"Dashboard published {now:%Y-%m-%d %-I:%M %p} CT", cwd=site)
-        _git("push", "-q", "-f", remote, BRANCH, cwd=site)
+        try:
+            _git("push", "-q", "-f", remote, BRANCH, cwd=site)
+        except subprocess.CalledProcessError as e:
+            output = e.stderr or e.stdout or ""
+            summary = _sanitize_error(output, e.returncode)
+            if _is_network_error(output):
+                log.warning("publish_push_offline error=%s", summary)
+                return {**out, "offline": True}
+            log.error("publish_push_failed error=%s", summary)
+            raise
     storage.atomic_write_text(STATE, json.dumps({"hash": digest, "at": now.isoformat(timespec="seconds")}))
     return {**out, "pushed": True}

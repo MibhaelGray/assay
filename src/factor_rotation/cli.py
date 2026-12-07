@@ -507,7 +507,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "publish":
         from . import publish
         info = publish.run(pull=a.pull, force=a.force)
-        what = "published" if info["pushed"] else "nothing changed, not pushed"
+        what = "published" if info["pushed"] else ("offline, not pushed" if info.get("offline") else "nothing changed, not pushed")
         extra = "".join(f"; {k}: {info[k]}" for k in ("paper", "failed") if info.get(k))
         print(f"{what} at {info['at']} ({info['market']}): {info['url']}{extra}")
     elif a.cmd == "replay":
