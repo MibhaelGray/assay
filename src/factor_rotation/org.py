@@ -54,6 +54,8 @@ MERGE_PROBATION = 3    # the merge rule only reports until the owner has merged 
 VAULT_MIN = 15         # settled holdout passes before the one look a finalist gets (the lab's own floor is 6)
 SHADOW_MIN = 5         # sessions a finalist is replayed on after its vault look, before it can be promoted
 LIVE_MIN = 10          # sessions a live version runs before the next promotion
+LAB_WEEKLY = 10        # hypotheses the lab may queue in a week: every one is a try the best result is read against
+LAB_QUEUE = 2          # the nightly follow-up tops the queue up to this many waiting, and starts no agent above it
 # Beyond `fr ops guard`: what an agent's own merge may never touch. The order path, the scoring code (the ruler the
 # lab is measured with), and the rules the agents themselves run under.
 OWNER_ONLY = (
@@ -112,6 +114,9 @@ RUNBOOKS = {r.key: r for r in (
     Runbook("chief", "digest", ("17:30",), "trading", SONNET, "low", 15,
             tools=(*GH_READ, "Write(data/org/digest/**)", "Write(data/org/decisions.md)", "Edit(data/org/decisions.md)",
                    "Write(data/org/inbox/**)", "Edit(data/org/inbox/**)")),
+    Runbook("lab", "next", ("21:45",), "mon-thu", SONNET, "medium", 30,
+            tools=(*REPLAY_READ, "Bash(uv run fr replay lab add:*)", "Bash(uv run fr features study:*)",
+                   "Bash(uv run fr lake study:*)", "Write(data/replays/prompts/**)")),
     Runbook("lab", "cycle", ("22:30", "23:30"), "mon-thu", None, None, 0, second_chance=True),
     Runbook("evaluation", "weekly", ("20:15",), "fri", FABLE, "high", 60,
             tools=(*REPLAY_READ, "Bash(uv run fr paper learn)", "Bash(uv run fr paper holds)",
@@ -379,6 +384,26 @@ def facts_cycle(now: datetime) -> dict:
             "summary": f"{len(s['pending'])} hypothesis(es) waiting." if s["pending"] else "Nothing queued; no cycle run.", "text": _lab_md()}
 
 
+def queued_this_week(now: datetime) -> int:
+    from .paper import lab
+    monday = (now - timedelta(days=now.weekday())).date().isoformat()
+    return sum(1 for it in lab.load_queue() if str(it.get("added_at", ""))[:10] >= monday)
+
+
+def facts_next(now: datetime) -> dict:
+    """The nightly follow-up: an agent only when the queue is running low and the week's count has room."""
+    s, n = lab_state(), queued_this_week(now)
+    last = latest_reports(5).get("lab/cycle")
+    room = LAB_WEEKLY - n
+    needed = room > 0 and len(s["pending"]) < LAB_QUEUE
+    why = (f"the week's {LAB_WEEKLY} hypotheses are used" if room <= 0 else
+           f"{len(s['pending'])} already waiting" if not needed else f"{len(s['pending'])} waiting; room for {min(room, LAB_QUEUE)} more")
+    text = (f"## Room\nQueued this week: {n} of {LAB_WEEKLY}. Waiting now: {len(s['pending'])}. You may queue at most "
+            f"{max(0, min(room, LAB_QUEUE - len(s['pending'])))} tonight.\n\n## The lab now\n{_lab_md()}\n"
+            f"## The last cycle's report\n{_clip(last.read_text(), 3000) if last else 'No cycle has run yet.'}\n")
+    return {"needed": needed, "key": "", "status": "green", "summary": f"No follow-up: {why}." if not needed else f"Follow-up: {why}.", "text": text}
+
+
 def facts_plan(now: datetime) -> dict:
     board = REPLAYS / "LEADERBOARD.md"
     ev = latest_reports(8).get("evaluation/weekly")
@@ -470,7 +495,7 @@ def facts_weekly_chief(now: datetime) -> dict:
     return {"needed": True, "key": "", "status": "green", "summary": "Weekly priorities.", "text": text}
 
 
-FACTS = {"data/check": facts_data, "engineering/triage": facts_triage, "engineering/hygiene": facts_hygiene,
+FACTS = {"lab/next": facts_next, "data/check": facts_data, "engineering/triage": facts_triage, "engineering/hygiene": facts_hygiene,
          "desk/execution": facts_execution, "lab/cycle": facts_cycle, "lab/plan": facts_plan,
          "evaluation/weekly": facts_weekly_evaluation, "evaluation/verdict": facts_verdict,
          "chief/digest": facts_digest, "chief/weekly": facts_weekly_chief,

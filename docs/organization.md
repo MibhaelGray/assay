@@ -34,10 +34,11 @@ Times are Central. "Code" means no agent ever runs.
 | `evaluation/verdict` | 4:00 PM, trading days | Fable 5.2 high, only when a finalist is waiting and a gate step has opened | Works the promotion gate for the lab's one finalist |
 | `desk/execution` | 4:15 PM, trading days | Code | How each pass ran, and what happened to its takes |
 | `chief/digest` | 4:30 PM, trading days | Sonnet 5.5 low | The owner's digest; routes each department's asks; keeps the decisions file |
+| `lab/next` | 8:45 PM, Mon to Thu | Sonnet 5.5 medium, only when fewer than two hypotheses are waiting and the week's ten aren't used | Reads the last cycle's results and queues one or two follow-ups, each written before its test |
 | `lab/cycle` | 9:30 PM, Mon to Thu | Code (the replays it runs are Sonnet 5.5) | Runs the queued hypotheses: canary, full sandbox, shuffle check |
 | `evaluation/weekly` | 7:15 PM Friday | Fable 5.2 high | The fixed tests, the versions' records, the lab audited against its number of tries, integrity checks |
 | `chief/weekly` | 8:00 PM Friday | Fable 5.2 medium | Next week's three priorities; rewrites every inbox |
-| `lab/plan` | 8:45 PM Friday | Fable 5.2 high | At most five hypotheses, each written before its test; at most one nomination |
+| `lab/plan` | 8:45 PM Friday | Fable 5.2 high | The week reviewed; at most three hypotheses to start the next one; at most one nomination |
 | `engineering/hygiene` | 9:30 PM Friday | Sonnet 5.5 high | The week's commits read for real faults; up to two pull requests |
 
 Fable runs three or four times a week, on the judgments that set direction. The daily work is Haiku, Sonnet or code. Friday evening holds the weekly runs because there is no night pass on a Friday.

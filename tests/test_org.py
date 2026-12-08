@@ -178,7 +178,7 @@ class Tick(OrgCase):
             self.assertEqual(seen, ["chief/digest", "data/check"])   # the digest again, and the evening feed check
             seen.clear()
             org.tick(at("23:30"), runner)
-            self.assertEqual(seen, ["lab/cycle"])                   # once, not at both of its times
+            self.assertEqual(seen, ["lab/next", "lab/cycle"])       # the cycle once, not at both of its times
 
     def test_weekly_runbooks_wait_for_friday(self):
         seen = []
@@ -246,6 +246,21 @@ class MergeRule(OrgCase):
             self.assertTrue(org.on_probation())
             states["3"] = "MERGED"
             self.assertFalse(org.on_probation())
+
+
+class LabFollowUp(OrgCase):
+    def facts(self, pending, queued):
+        state = {"pending": pending, "finished": [], "vault": {"sandbox_until": "2026-11-24", "vault_settled": 8, "vault_pending": 15}, "champion": None}
+        with mock.patch.object(org, "lab_state", return_value=state), mock.patch.object(org, "queued_this_week", return_value=queued), \
+             mock.patch.object(org, "_lab_md", return_value=""):
+            return org.facts_next(at("21:45"))
+
+    def test_an_agent_starts_only_when_the_queue_is_low_and_the_week_has_room(self):
+        self.assertTrue(self.facts([], 0)["needed"])              # an empty queue is filled the same night
+        self.assertTrue(self.facts(["a"], 4)["needed"])
+        self.assertFalse(self.facts(["a", "b"], 4)["needed"])     # enough waiting for tonight's cycle
+        self.assertFalse(self.facts([], org.LAB_WEEKLY)["needed"])  # the week's tries are used
+        self.assertIn("at most 1 tonight", self.facts([], org.LAB_WEEKLY - 1)["text"])
 
 
 class Tests(unittest.TestCase):
