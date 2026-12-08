@@ -30,8 +30,8 @@ Pure quant struggles to read nuance in an 8-K or weigh a filing against live tap
   2. RESEARCH one Sonnet agent per name (web + primary filings), checked by fr paper depth;
               all screens and agent reports frozen point-in-time in journal/
                             ▼
-  3. JUDGE    fr paper judge (v8_jury): 3 parallel Sonnet 5.5 medium ballots across forward/shuffled/reverse
-              candidate orders, calibrated rubric + 5m micro + 5y regime + lean reports, taking on 3/3
+  3. JUDGE    fr paper judge (v9 jury): 3 parallel Sonnet 5.5 medium ballots across forward/shuffled/reverse
+              candidate orders, meridian_v9 rubric + PIT Meridian data + 5m micro + 5y regime + lean reports, taking on 3/3
               unanimous consensus; Fable 5.2 orchestrates open-trade reviews & recording (no scorecards/lessons)
                             │  fr paper propose writes journal/paper/proposals/<day>.json
                             ▼
@@ -79,7 +79,7 @@ Everything runs on one Mac through launchd (times Central, trading days):
 | every 5 minutes | `fr watch` | phone alert (ntfy and Telegram) on job failures, missed passes, quote refusals, or gateway downtime |
 | every 15 minutes | `fr publish --pull` | refreshes the public copy of the dashboard |
 
-Each live pass runs Claude Code headless (`fr pass <name>`). Fable 5.2 at high effort orchestrates the pass (open-trade reviews, post-mortems, recording), research agents run on Sonnet 5.5 at medium effort (one per candidate), and screen judging runs via `fr paper judge` (`v8_jury`: 3 parallel Sonnet 5.5 medium ballots).
+Each live pass runs Claude Code headless (`fr pass <name>`). Fable 5.2 at high effort orchestrates the pass (open-trade reviews, post-mortems, recording), research agents run on Sonnet 5.5 at medium effort (one per candidate), and screen judging runs via `fr paper judge` (v9 jury, `meridian_v9` rubric + PIT Meridian data: 3 parallel Sonnet 5.5 medium ballots).
 
 ## The swing book
 
@@ -96,7 +96,7 @@ One paper book of $1,000,000 on an IBKR paper account, live since the night of 2
 A dedicated, fully isolated small-cap version of Assay lives in the same repo via `FR_PROFILE=smallcap` / `fr --profile smallcap` (`profiles.py`, `smallcap.py`):
 
 - **Universe (`fr smallcap --write`):** US-listed operating common stocks worth **$250M–$2.5B** (`$175M–$3.25B` hysteresis), median 60d dollar volume **>= $5M/day** (`$3.5M` to stay), price `>= $5`, and `>= 200` sessions of history. Strips CEFs, BDCs, REITs, SPACs, trusts, warrants, units, and preferreds, and tags clinical biotech/pharma names (`biotech: true`).
-- **Tuned screening & benchmark:** Reuses the `v8` two-channel screen + `v8_jury` 3-ballot judge with `IWM` (Russell 2000) as benchmark and fallback hedge (sector/industry ETF used when `corr_60d >= 0.50`), `min_atr_pct = 1.5%`, `max_candidates = 20`, lower Form 4 insider thresholds (`$50k` single / `$25k` cluster), Channel A disclosure ERV boost (`+0.40`), and an explicit small-cap base-rate warning on heavy-volume no-filing up-spikes.
+- **Tuned screening & benchmark:** Reuses the `v8` two-channel screen + v9 jury (`meridian_v9`) 3-ballot judge with `IWM` (Russell 2000) as benchmark and fallback hedge (sector/industry ETF used when `corr_60d >= 0.50`), `min_atr_pct = 1.5%`, `max_candidates = 20`, lower Form 4 insider thresholds (`$50k` single / `$25k` cluster), Channel A disclosure ERV boost (`+0.40`), and an explicit small-cap base-rate warning on heavy-volume no-filing up-spikes.
 - **Regular hours & shadow-scored isolation:** Runs 2 regular-hours passes/day (`morning` 8:55 AM CT, `midday` 12:15 PM CT — skips noisy small-cap overnight venues) into completely separate storage (`journal_smallcap/`, `data/smallcap/`). Shadow-scored by default (`live_orders = False`): automatically archives live pass-time marks, real IBKR bid/ask spreads, and IBKR borrow/short facts without touching the main IBKR paper account.
 
 ```bash

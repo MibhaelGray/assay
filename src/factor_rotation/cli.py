@@ -291,7 +291,7 @@ def main(argv: list[str] | None = None) -> None:
     rsh.add_argument("--variant", default="calibrated_flat", help="rubric variant (default: calibrated_flat)")
     rsh.add_argument("--stage2-model", default="claude-sonnet-5-5", help="Stage-2 PM model (default: claude-sonnet-5-5)")
     rsh.add_argument("--stage2-effort", default="high", help="Stage-2 PM effort (default: high)")
-    rj = rsub.add_parser("jury", help="run v8_jury 3-ballot permutation consensus (Sonnet 5.5 medium) in shadow mode on one pass")
+    rj = rsub.add_parser("jury", help="run the 3-ballot jury (meridian_v9 rubric, Sonnet 5.5 medium) in shadow mode on one pass")
     rj.add_argument("session", help="session date YYYY-MM-DD")
     rj.add_argument("slot", help="pass slot: night, morning, midday, late")
     rj.add_argument("--meridian", action="store_true", help="include point-in-time Meridian SEC financials, dilution & FRED credit regime")
@@ -769,7 +769,7 @@ def _replay(a) -> None:
             if a.json:
                 print(json.dumps(out, indent=2))
             else:
-                print(f"v8_jury ({a.session}-{a.slot}): {len(out['jury_takes'])} raw takes, {len(out['full_takes'])} full takes "
+                print(f"jury shadow ({a.session}-{a.slot}): {len(out['jury_takes'])} raw takes, {len(out['full_takes'])} full takes "
                       f"in {out['seconds']:.1f}s, cost=${out['cost_usd']:.2f}")
                 print(f"  raw  -> {out['jury_path']}")
                 for t in out["jury_takes"]:
@@ -935,9 +935,10 @@ def _paper(a) -> None:
             res = replay.judge_live_pass(slot, session=sess)
         except (ValueError, FileNotFoundError, RuntimeError) as e:
             sys.exit(f"fr paper judge refused: {e}")
+        from .paper import jury
         cost_s = f" ${res['cost_usd']:.2f}" if res.get("cost_usd") else ""
         sec_s = f" in {res['seconds']:.0f}s" if res.get("seconds") is not None else ""
-        print(f"v8_jury judge ({res['session']}-{res['pass']}): {res['verdicts']} verdicts, "
+        print(f"v9 jury judge [{jury.JURY_VARIANT}] ({res['session']}-{res['pass']}): {res['verdicts']} verdicts, "
               f"{len(res['takes'])} takes{sec_s}{cost_s} -> {res['path']}")
         print(f"  summary: {res['summary']}")
         for t in res["takes"]:

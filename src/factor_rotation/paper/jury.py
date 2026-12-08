@@ -1,4 +1,8 @@
-"""v8_jury — 3-Ballot Permutation Self-Consistency Judge (`fr replay jury`).
+"""The jury — 3-Ballot Permutation Self-Consistency Judge (live `fr paper judge`, shadow `fr replay jury`).
+
+Live since v8 (2026-12-07); from v9 (2026-12-08 morning) it judges with the `meridian_v9` rubric
+and the point-in-time Meridian primary dossier (`JURY_VARIANT`). The shadow names below keep their
+original `v8` experiment identifiers.
 
 Runs 3 independent single-shot `claude-sonnet-5-5` (medium) ballots in parallel across 3 distinct
 candidate orderings (forward, seeded shuffle, exact reverse — 100% Fable-free, ~$0.72/pass, ~25s):
@@ -361,10 +365,11 @@ def _majority_hedge(votes_list: list[dict[str, Any]], default_hedge: str | None)
 
 
 def judge_live_jury(session: str, slot: str, *, runner=None) -> dict[str, Any]:
-    """v8 live production judge: pure 3-ballot permutation consensus (`forward`, `shuffle`, `reverse`).
+    """v9 live production judge: pure 3-ballot permutation consensus (`forward`, `shuffle`, `reverse`).
 
     Runs 3 independent hermetic single-shot Sonnet 5.5 (medium) ballots in parallel over the frozen pass
-    dossier (`calibrated` rubric, Market Context essay, `--micro`, `--regime`, 2,400-char lean single report).
+    dossier (`meridian_v9` rubric via `JURY_VARIANT`, PIT Meridian credit block and per-stock primary card,
+    Market Context essay, `--micro`, `--regime`, 2,400-char lean single report).
     A candidate is TAKEN iff all 3 ballots vote `take` (3/3 unanimous consensus), eliminating list-order bias
     while preserving side-by-side pass calibration. Validates every verdict via `replay._validate_draft`.
     """
@@ -404,7 +409,7 @@ def judge_live_jury(session: str, slot: str, *, runner=None) -> dict[str, Any]:
 
     bad = [b for b in ballots if not b.get("ok")]
     if bad:
-        raise RuntimeError(f"v8_jury ballot failed: {bad[0].get('error')}")
+        raise RuntimeError(f"jury ballot failed: {bad[0].get('error')}")
 
     total_cost = sum(float(b.get("cost_usd") or 0.0) for b in ballots)
 
@@ -480,7 +485,7 @@ def judge_live_jury(session: str, slot: str, *, runner=None) -> dict[str, Any]:
                 item["pass_case"] = pass_ref["pass_case"]
         raw_props.append(item)
 
-    summary = ballots[0].get("summary") or f"v8_jury 3-ballot consensus ({session}-{slot})"
+    summary = ballots[0].get("summary") or f"{JURY_VARIANT} 3-ballot consensus ({session}-{slot})"
     validated = replay._validate_draft(
         {"summary": summary, "proposals": raw_props},
         session, slot, screen, compact=True, auto_repair=True,

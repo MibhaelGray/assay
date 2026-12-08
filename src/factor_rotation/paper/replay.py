@@ -2762,13 +2762,13 @@ def _proposal_to_draft_item(p: dict, cand: dict | None) -> dict:
 
 
 def judge_live_pass(slot: str, *, session: date | None = None, out_path: Path | None = None,
-                    runner=None, engine: str = "v8_jury") -> dict:
-    """v8 live production judge (`fr paper judge <slot>`): pure 3-ballot permutation consensus (`v8_jury`).
+                    runner=None, engine: str = "jury") -> dict:
+    """v9 live production judge (`fr paper judge <slot>`): pure 3-ballot permutation consensus (the jury, `meridian_v9`).
 
     1. Snapshots this pass's completed subagent reports into `journal/research/agents/<session>-<slot>.json`.
     2. Extracts point-in-time 5m microstructure features into `data/features/<session>-<slot>.json`.
-    3. Runs `v8_jury` (3 parallel single-shot Sonnet 5.5 medium ballots in forward, shuffled, and reverse
-       candidate orders; 3/3 unanimous TAKE consensus; `calibrated` rubric, Market Context essay, `--micro`,
+    3. Runs the jury (3 parallel single-shot Sonnet 5.5 medium ballots in forward, shuffled, and reverse
+       candidate orders; 3/3 unanimous TAKE consensus; `meridian_v9` rubric + PIT Meridian dossier, Market Context essay, `--micro`,
        `--regime`, lean 2,400-char single report per stock). Pass `engine="v7_chunk1"` for legacy 2-stage chunk1.
     4. Writes a ready-to-submit draft JSON (`data/pass-drafts/<slot>-judged.json`) compatible with `fr paper propose`.
     """
@@ -2807,7 +2807,7 @@ def judge_live_pass(slot: str, *, session: date | None = None, out_path: Path | 
     except Exception as e:  # noqa: BLE001
         log.warning("live_judge_features_failed session=%s slot=%s error=%r", sess_str, slot, e)
 
-    # 3. Run live judge engine (default: pure v8_jury 3-ballot unanimous consensus)
+    # 3. Run live judge engine (default: the jury, meridian_v9 3-ballot unanimous consensus)
     if engine == "v7_chunk1":
         res = judge_pass(
             sess_str,

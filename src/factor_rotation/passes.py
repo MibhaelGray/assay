@@ -83,10 +83,10 @@ PASSES = {slot: {"prompt": f"swing-{'late' if slot.startswith('late') else slot}
           for slot in ("night", "late", "late2", "late3", "late4", "morning", "midday")}
 HEADLESS = f"""
 
-Running as a background job, not in the Claude app (the owner's setup, 2026-11-16; v8 live screen + v8_jury judge 2026-12-07):
+Running as a background job, not in the Claude app (the owner's setup, 2026-11-16; v8 live screen + jury judge 2026-12-07; v9 Meridian judge 2026-12-08):
 - You orchestrate the pass on Fable 5.2 at high effort (open-trade reviews, post-mortems, depth check, recording). Start every research agent with the Agent tool's `model: "sonnet"`
   and `effort: "medium"`, one name to an agent, as the skill says.
-- After `uv run fr paper depth` (and any thin-name second round), run `uv run fr paper judge <pass>` (v8_jury 3-ballot permutation consensus: 3 parallel Sonnet 5.5 medium ballots in forward/shuffled/reverse order, pure 3/3 unanimous TAKE consensus, calibrated rubric, Market Context essay, 5m microstructure + 5y regime, 2,400-char lean reports). It writes `{DRAFTS}/<pass>-judged.json`. Merge its `proposals` intact with your `market` quotes and `reviews` into `{DRAFTS}/<pass>.json`, then record with `uv run fr paper propose {DRAFTS}/<pass>.json`.
+- After `uv run fr paper depth` (and any thin-name second round), run `uv run fr paper judge <pass>` (v9 jury, `meridian_v9` rubric: 3 parallel Sonnet 5.5 medium ballots in forward/shuffled/reverse order, pure 3/3 unanimous TAKE consensus, point-in-time Meridian primary data (FRED credit and VIX/VXV regime, SF1 financials, offerings and distress filings), Market Context essay, 5m microstructure + 5y regime, 2,400-char lean reports). It writes `{DRAFTS}/<pass>-judged.json`. Merge its `proposals` intact with your `market` quotes and `reviews` into `{DRAFTS}/<pass>.json`, then record with `uv run fr paper propose {DRAFTS}/<pass>.json`.
 - The working directory is already the repository root. Run every `uv run fr ...` command directly without prefixing
   `cd ... &&` (chained `cd` commands are refused by the tool allowlist).
 - There is no IBKR connector here. Take market numbers from `uv run fr quotes` (for example

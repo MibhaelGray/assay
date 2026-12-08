@@ -79,7 +79,7 @@ VERSIONS = (
 
 # What each part of the fingerprint hashes, relative to the repository.
 PARTS = {
-    "skill": [".claude/skills/swing-pass", "src/factor_rotation/paper/replay.py", "src/factor_rotation/paper/jury.py"],  # judge instructions & v8_jury engine
+    "skill": [".claude/skills/swing-pass", "src/factor_rotation/paper/replay.py", "src/factor_rotation/paper/jury.py"],  # judge instructions & jury engine
     "prompts": ["deploy/passes"],                      # what each headless pass is started with
     "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/screen_v8.py",
                "src/factor_rotation/meridian.py", "src/factor_rotation/universe.py",
