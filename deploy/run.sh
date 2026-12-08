@@ -192,6 +192,7 @@ case "$1" in
     mkdir -p "$backup" && rsync -a --exclude '.clock.lock' --exclude '.keep-awake.pid' --exclude 'x/profile/' --exclude 'x/profile-audit/' data/ "$backup/" ||
       echo "data/ backup to iCloud Drive failed; tomorrow's run tries again" >&2
     uv run fr earnings || echo "earnings dates failed; keeping the last pull" >&2
+    uv run fr lake sync || echo "Meridian lake sync failed; keeping cached parquet tables" >&2
     uv run fr brief
     uv run fr screen || echo "screen failed; run it by hand tonight" >&2
     # The verdict table (paper/dataset.py): every verdict with its outcome so far, rebuilt from the journal.

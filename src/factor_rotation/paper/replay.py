@@ -34,7 +34,7 @@ from statistics import mean, median
 
 import pandas as pd
 
-from .. import bars, journal, passes, profiles, storage
+from .. import bars, journal, meridian, passes, profiles, storage
 from ..config import NY
 from . import entries, learn, options, proposals, rules, side, spreads, versions
 
@@ -211,6 +211,28 @@ Pay special attention to **calibrated conviction and probability spread** (past 
   - 5 = standout A+ take (2.0x risk): USE THIS (~5-10% of takes) when primary-source evidence is unambiguous, the market is clearly still digesting/repricing, the main bear/bull counter-case is structurally neutralized inside the window, and liquidity/hedge fit are clean.
 - **p_win (5–95):** Use the FULL calibrated range—do NOT cluster around 46–54%. Weak passes with negative skew belong in 25–42%; coin-flip passes in 43–52%; standard takes in 52–60%; strong conviction-4/5 takes with clean catalysts in 60–75%.
 - **Hedge & Plan:** Prefer high-correlation sector/industry hedges (`corr >= 0.60`) when isolating company-specific news; go outright (`"hedge": null`) when no ETF moves with the stock (`weak`) or the macro/sector trend itself is the trade. Set stops wide enough to sit outside normal daily noise (typically ~1.5x ATR) rather than getting chopped out early.
+""".strip(),
+    },
+    "meridian_v9": {
+        "description": "v9 challenger: calibrated rubric + 5 Meridian-validated empirical priors (FCF/dilution, 8-K 3.02 vs 424B5, biotech inversion guard, anti-chase Day-1/tape bar, HY credit stress).",
+        "include_side": False,
+        "rubric": """
+Judge every candidate in the dossier for a 1-to-10-session swing trade (S&P 500 benchmark).
+
+Pay special attention to **calibrated conviction and probability spread** (past judges compressed every take into conviction 3 and p_win 53-55%, making risk-scaling useless):
+- **Conviction (1–5):**
+  - 1 = clearly unattractive / negative expected value (e.g., stretched with no catalyst, broken thesis, or noisy basket move).
+  - 2 = plausible story but insufficient edge or uncompensated risk (pass).
+  - 3 = valid take (1.0x risk): real catalyst or mispricing, but meaningful counter-risk or weaker hedge fit (`corr < 0.60`).
+  - 4 = high-conviction take (1.5x risk): USE THIS actively (expect ~25-40% of takes to be 4s) whenever a concrete, company-specific disclosure/earnings/news catalyst has clear follow-through mechanics AND either a tight hedge (`corr >= 0.60`) or an aligned directional thesis without an imminent binary counter-event.
+  - 5 = standout A+ take (2.0x risk): USE THIS (~5-10% of takes) when primary-source evidence is unambiguous, the market is clearly still digesting/repricing, the main bear/bull counter-case is structurally neutralized inside the window, and liquidity/hedge fit are clean.
+- **p_win (5–95):** Use the FULL calibrated range—do NOT cluster around 46–54%. Weak passes with negative skew belong in 25–42%; coin-flip passes in 43–52%; standard takes in 52–60%; strong conviction-4/5 takes with clean catalysts in 60–75%.
+- **Empirical Meridian Priors (apply using the point-in-time Meridian & Credit lines, without overriding strong company-specific earnings/catalyst follow-through):**
+  1. **FCF quality & serial dilution:** Positive FCF yield and low share dilution strengthen long theses; heavy serial diluters (`ShrChg >= +15% YoY`) raise the hurdle for longs. Do NOT short stocks solely because of cash burn if they are already deeply oversold at 52-week lows without a fresh negative catalyst.
+  2. **Offerings vs. distress:** Non-biotech `8-K 3.02` (unregistered equity sale/private placement), `8-K 4.01/4.02`, `NT`, and `S-3ASR` carry genuine post-open short drift; `424B5/424B3` takedowns mostly price in overnight—treat `424B5` as a **long-trap warning**, NOT a blind post-open short.
+  3. **Biotech inversion guard:** Do NOT short biotech/clinical-stage pharma purely on cash burn, short runway, dilution, or `8-K 3.02` PIPEs (raises frequently accompany clinical catalysts and squeeze shorts).
+  4. **Credit-stress caution:** When FRED HY OAS widens `>= +15 bp` over 5 sessions, be more selective on speculative longs.
+- **Hedge & Plan:** Prefer high-correlation sector/industry hedges (`corr >= 0.60`) when isolating company-specific news; go outright (`"hedge": null`) when no ETF moves with the stock (`weak`) or the macro/sector trend itself is the trade. Set stops wide enough to sit outside normal daily noise (1.5x–2.0x ATR) rather than tight 1.0x ATR whipsaw stops.
 """.strip(),
     },
     "calibrated_flat": {
@@ -702,7 +724,8 @@ def _format_edgar_facts(sym: str, session: str, *, lookback_days: int = 14) -> s
 def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
                         include_regime: bool = False, include_market: bool = True,
                         include_market_tape: bool = False, include_peer: bool = False,
-                        include_edgar: bool = False, include_options: bool = False, shuffle: bool = False,
+                        include_edgar: bool = False, include_options: bool = False,
+                        include_meridian: bool = False, include_meridian_borrow: bool = False, shuffle: bool = False,
                         max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
                         single_report: bool = False) -> tuple[str, list[tuple[str, str]], dict]:
     """Build `(shared_header_and_market_md, [(cand_name, cand_block_md), ...], meta)` strictly point-in-time."""
@@ -777,6 +800,11 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
     if include_market_tape:
         if tape_md := _format_market_tape(session):
             head_lines += ["", tape_md]
+
+    pass_as_of = screen.get("prices_at") or screen.get("built_at") or session
+    if include_meridian:
+        if credit_md := meridian.format_credit_markdown(pass_as_of):
+            head_lines += ["", credit_md]
 
     if include_market and market_reports:
         head_lines += ["", "## Market Context (Frozen Research Agent)"]
@@ -858,6 +886,13 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
             if of and (otxt := options.format_options_line(of)):
                 clines.append(f"- **Options IV & flow (point-in-time):** {otxt}")
 
+        if include_meridian and c.get("kind") in ("stock", None):
+            if m_card := meridian.format_primary_card_line(name, pass_as_of):
+                clines.append(f"- **Meridian SEC financials & dilution (point-in-time):** {m_card}")
+        if include_meridian_borrow and c.get("kind") in ("stock", None):
+            if b_line := meridian.format_borrow_line(name, pass_as_of):
+                clines.append(f"- **Meridian IBKR borrow velocity (shadow PIT):** {b_line}")
+
         reps = by_name.get(name) or []
         if reps:
             covered += 1
@@ -891,6 +926,7 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
         "include_peer": include_peer,
         "include_edgar": include_edgar,
         "include_options": include_options,
+        "include_meridian": include_meridian,
         "shuffle": shuffle,
         "single_report": single_report,
         "max_report_chars": max_report_chars,
@@ -902,7 +938,8 @@ def build_dossier_parts(session: str, slot: str, *, include_side: bool = False, 
 def build_dossier(session: str, slot: str, *, include_side: bool = False, include_micro: bool = False,
                   include_regime: bool = False, include_market: bool = True,
                   include_market_tape: bool = False, include_peer: bool = False,
-                  include_edgar: bool = False, include_options: bool = False, shuffle: bool = False,
+                  include_edgar: bool = False, include_options: bool = False,
+                  include_meridian: bool = False, shuffle: bool = False,
                   max_report_chars: int = MAX_REPORT_CHARS, max_market_chars: int = MAX_MARKET_CHARS,
                   single_report: bool = False) -> tuple[str, dict]:
     """Assemble a strictly leak-free, point-in-time markdown dossier for `(session, slot)` from frozen files."""
@@ -911,8 +948,8 @@ def build_dossier(session: str, slot: str, *, include_side: bool = False, includ
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
         include_market=include_market, include_market_tape=include_market_tape,
         include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
-        shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
-        single_report=single_report,
+        include_meridian=include_meridian, shuffle=shuffle, max_report_chars=max_report_chars,
+        max_market_chars=max_market_chars, single_report=single_report,
     )
     parts = [header_md, "", "## Candidates"]
     for _, block in cand_blocks:
@@ -1244,7 +1281,7 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
                         include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
                         include_market: bool = True, include_market_tape: bool = False,
                         include_peer: bool = False, include_edgar: bool = False, include_options: bool = False,
-                        shuffle: bool = False, compact: bool = True,
+                        include_meridian: bool = False, include_meridian_borrow: bool = False, shuffle: bool = False, compact: bool = True,
                         single_report: bool = True, max_report_chars: int = MAX_REPORT_CHARS,
                         max_market_chars: int = MAX_MARKET_CHARS, auto_repair: bool = True,
                         timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
@@ -1263,8 +1300,8 @@ def _judge_pass_chunked(session: str, slot: str, *, rubric: str, chunk_size: int
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
         include_market=include_market, include_market_tape=include_market_tape,
         include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
-        shuffle=shuffle, max_report_chars=max_report_chars, max_market_chars=max_market_chars,
-        single_report=single_report,
+        include_meridian=include_meridian, shuffle=shuffle, max_report_chars=max_report_chars,
+        max_market_chars=max_market_chars, single_report=single_report,
     )
     dmeta["chunk_size"] = chunk_size
     if stage2_model:
@@ -1461,7 +1498,7 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
                include_side: bool = False, include_micro: bool = False, include_regime: bool = False,
                include_market: bool = True, include_market_tape: bool = False,
                include_peer: bool = False, include_edgar: bool = False, include_options: bool = False,
-               shuffle: bool = False, compact: bool = False,
+               include_meridian: bool = False, shuffle: bool = False, compact: bool = False,
                single_report: bool = False, max_report_chars: int = MAX_REPORT_CHARS,
                max_market_chars: int = MAX_MARKET_CHARS, chunk_size: int | None = None,
                auto_repair: bool = True, timeout: int = DEFAULT_TIMEOUT, runner=None) -> dict:
@@ -1478,7 +1515,7 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
             include_side=include_side, include_micro=include_micro, include_regime=include_regime,
             include_market=include_market, include_market_tape=include_market_tape,
             include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
-            shuffle=shuffle, compact=compact, single_report=single_report,
+            include_meridian=include_meridian, shuffle=shuffle, compact=compact, single_report=single_report,
             max_report_chars=max_report_chars, max_market_chars=max_market_chars,
             auto_repair=auto_repair, timeout=timeout, runner=runner,
         )
@@ -1489,7 +1526,8 @@ def judge_pass(session: str, slot: str, *, rubric: str, model: str = DEFAULT_MOD
         session, slot,
         include_side=include_side, include_micro=include_micro, include_regime=include_regime,
         include_market=include_market, include_market_tape=include_market_tape,
-        include_peer=include_peer, include_edgar=include_edgar, include_options=include_options, shuffle=shuffle,
+        include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
+        include_meridian=include_meridian, shuffle=shuffle,
         max_report_chars=max_report_chars, max_market_chars=max_market_chars,
         single_report=single_report,
     )
@@ -1627,7 +1665,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
                    include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
                    include_market: bool = True, include_market_tape: bool = False,
                    include_peer: bool = False, include_edgar: bool = False, include_options: bool = False,
-                   shuffle: bool = False, chunk_size: int | None = None,
+                   include_meridian: bool = False, shuffle: bool = False, chunk_size: int | None = None,
                    fast: bool = False, compact: bool = False, single_report: bool = False,
                    max_report_chars: int | None = None, hypothesis: str = "",
                    since: str | None = None, until: str | None = None, limit: int | None = None, force: bool = False,
@@ -1674,6 +1712,7 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
         "include_peer": include_peer,
         "include_edgar": include_edgar,
         "include_options": include_options,
+        "include_meridian": include_meridian,
         "shuffle": shuffle,
         "chunk_size": chunk_size,
         "fast": fast,
@@ -1713,7 +1752,8 @@ def run_experiment(name: str, *, variant: str = "v6", prompt_file: Path | None =
                 stage2_model=stage2_model, stage2_effort=stage2_effort,
                 include_side=use_side, include_micro=include_micro, include_regime=include_regime,
                 include_market=include_market, include_market_tape=include_market_tape,
-                include_peer=include_peer, include_edgar=include_edgar, include_options=include_options, shuffle=shuffle,
+                include_peer=include_peer, include_edgar=include_edgar, include_options=include_options,
+                include_meridian=include_meridian, shuffle=shuffle,
                 compact=use_compact, single_report=use_single,
                 max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
                 chunk_size=chunk_size,
@@ -1764,7 +1804,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
               passes_spec: str = "settled", workers: int | None = None,
               include_side: bool | None = None, include_micro: bool = False, include_regime: bool = False,
               include_market: bool = True, include_market_tape: bool = False,
-              include_peer: bool = False, include_edgar: bool = False,
+              include_peer: bool = False, include_edgar: bool = False, include_meridian: bool = False,
               shuffle: bool = False,
               fast: bool = True, compact: bool = True, single_report: bool = True,
               max_report_chars: int | None = None, since: str | None = None, until: str | None = None,
@@ -1803,7 +1843,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
             "name": name, "variant": vlabel, "model": model, "effort": use_effort,
             "include_side": use_side, "include_micro": include_micro, "include_regime": include_regime,
             "include_market": include_market, "include_market_tape": include_market_tape,
-            "include_peer": include_peer, "include_edgar": include_edgar,
+            "include_peer": include_peer, "include_edgar": include_edgar, "include_meridian": include_meridian,
             "shuffle": shuffle, "fast": fast,
             "compact": use_compact, "single_report": use_single, "max_report_chars": use_rep_chars,
             "passes_spec": passes_spec, "prompt_sha": hashlib.sha256(rubric.encode()).hexdigest()[:12],
@@ -1830,7 +1870,7 @@ def run_sweep(specs: list[tuple[str, str]], *, model: str = DEFAULT_MODEL, effor
             rubric=arm["rubric"], model=model, effort=use_effort,
             include_side=arm["include_side"], include_micro=include_micro, include_regime=include_regime,
             include_market=include_market, include_market_tape=include_market_tape,
-            include_peer=include_peer, include_edgar=include_edgar, shuffle=shuffle,
+            include_peer=include_peer, include_edgar=include_edgar, include_meridian=include_meridian, shuffle=shuffle,
             compact=use_compact, single_report=use_single,
             max_report_chars=use_rep_chars, max_market_chars=use_mkt_chars,
             runner=runner,
@@ -2464,6 +2504,7 @@ def build_registry(*, baseline: str = "fast_v6", split: str = "2026-11-20",
             "include_peer": bool(meta.get("include_peer")),
             "include_edgar": bool(meta.get("include_edgar")),
             "include_options": bool(meta.get("include_options")),
+            "include_meridian": bool(meta.get("include_meridian")),
             "shuffle": bool(meta.get("shuffle")),
             "chunk_size": meta.get("chunk_size"),
             "prompt_sha": meta.get("prompt_sha"),
@@ -2671,6 +2712,8 @@ def format_leaderboard_md(reg: dict) -> str:
             flags.append("edgar=True")
         if e.get("include_options"):
             flags.append("options=True")
+        if e.get("include_meridian"):
+            flags.append("meridian=True")
         if e.get("stage2_model"):
             flags.append(f"s2={str(e['stage2_model']).replace('claude-', '')}/{e.get('stage2_effort') or e.get('effort')}")
         if e.get("chunk_size"):

@@ -107,6 +107,23 @@ uv run fr --profile smallcap paper learn     # score small-cap verdicts vs IWM
 python3 deploy/launchd/install.py --smallcap # opt-in launchd schedule (Mon-Fri)
 ```
 
+## Meridian R2 Data Lake & Quant Lab (`fr lake`)
+
+When `/Users/michael/.config/assay/r2.env` is configured, Assay integrates read-only, strictly point-in-time (`available_at <= as_of`, Sharadar `SF1` `ART`/`ARQ` `datekey <= as_of`) feeds from the `meridian-lake` R2 warehouse across both the main swing book and the small-cap book (`meridian.py`, `quant_lab.py`):
+
+- **Primary & hygiene (live-safe):** Deterministic Sharadar `ACTIONS.parquet` cash-buyout/delisting guard + `8-K Item 3.02` / `424B5` / `S-3ASR` dilution & distress alerts in `screen_v8.py`, Sharadar `security_master` operating-company hygiene in `smallcap.py`, exact daily market caps (`fr caps --meridian`), FRED credit spreads & `VIX/VXV` vol term structure in `MARKET.md`, and point-in-time SEC 10-Q/10-K financials, cash runway, share dilution, and SMID `sleeve2` 10-Q extractions in candidate packets (`paper/packets.py`).
+- **Compounding dataset & replay lab:** Multi-day IBKR borrow fee/lendable velocity, FINRA short interest, Nasdaq 4w EPS revision breadth, and small-cap SIP NBBO spreads feed `paper/side.py` and `fr features study`, plus opt-in `--meridian` cards in `fr replay` / `fr replay lab`.
+- **Survivorship-free 1–5 session backtester (`fr lake study`):** Vectorized multi-year point-in-time backtesting on Sharadar `SEP`/`SFP`/`DAILY`/`SF1(ART)` + 8-K 2.02 BMO/AMC earnings calendar with calendar-date-clustered t-stats and Train/OOS splits for both Normal and Small-Cap cohorts.
+
+```bash
+uv run fr lake status                     # local Meridian cache status
+uv run fr lake sync                       # sync hot PIT feeds (also runs nightly in deploy/run.sh)
+uv run fr lake sync --backtest            # sync multi-year survivorship-free Sharadar warehouse
+uv run fr lake inspect ZYME               # inspect PIT financials, dilution, 10-Q signals & positioning
+uv run fr lake study                      # run survivorship-free 1-5d swing quant study (Swing + SmallCap)
+uv run fr caps --meridian                 # refresh exact daily market caps from Sharadar DAILY
+```
+
 ## Safety
 
 - **Paper only.** `paper/broker.py` is the only code that sends orders. It refuses anything except a paper port and a paper (`DU`) account.
@@ -135,7 +152,7 @@ Setting up the Mac (paper gateway, launchd): [docs/operations.md](docs/operation
 
 ## Dashboard
 
-`fr serve` serves `dashboard/page.html`, with views for **Today**, **Portfolio**, **Swing research**, **Market**, **Baskets**, **Earnings**, and **Chart**. The same dashboard publishes every 15 minutes to the [public site](https://mibhaelgray.github.io/assay/) (older archive on claude.ai: [Factor Rotation Ledger](https://claude.ai/artifact/TVknCZmSXjToEPbmMGPSKv)).
+`fr serve` serves `dashboard/page.html`, with views for **Today**, **Portfolio**, **Swing research**, **Market**, **Baskets**, **Earnings**, and **Chart**. On the Baskets view the Refresh button becomes **Refresh baskets**: it pulls one bulk quote for the baskets' names and redraws the baskets in place in about half a second, where a full refresh rebuilds every panel and takes about ten seconds. The same dashboard publishes every 15 minutes to the [public site](https://mibhaelgray.github.io/assay/) (older archive on claude.ai: [Factor Rotation Ledger](https://claude.ai/artifact/TVknCZmSXjToEPbmMGPSKv)).
 
 ## Layout
 

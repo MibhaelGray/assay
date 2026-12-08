@@ -81,6 +81,7 @@ MATERIAL_8K = {
     "2.05": "exit or restructuring costs (8-K 2.05)",
     "2.06": "material impairment (8-K 2.06)",
     "3.01": "delisting notice or listing-rule failure (8-K 3.01)",
+    "3.02": "unregistered equity sale / private placement (8-K 3.02)",
     "4.01": "auditor change or resignation (8-K 4.01)",
     "4.02": "past financials can no longer be relied on (8-K 4.02)",
     "5.01": "change in control of registrant (8-K 5.01)",

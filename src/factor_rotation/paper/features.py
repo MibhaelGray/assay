@@ -24,7 +24,7 @@ from statistics import mean
 import numpy as np
 import pandas as pd
 
-from .. import bars, journal, profiles, storage
+from .. import bars, journal, meridian, profiles, storage
 from ..analytics.technicals import atr
 from ..config import NY
 from . import learn, proposals, replay
@@ -51,6 +51,23 @@ STUDY_SPECS: list[tuple[str, str, bool]] = [
     ("gap_pct", "Daily Overnight Gap % (signed)", True),
     ("vol_surge_20d", "Daily Volume / 20d Average", False),
     ("range_vs_atr", "Daily Range / 14d ATR", False),
+    # Meridian strictly point-in-time fundamental, dilution, positioning & credit features
+    ("meridian_log_mcap", "Meridian Log10 Market Cap (PIT Daily)", False),
+    ("meridian_ps", "Meridian Price/Sales (signed)", True),
+    ("meridian_rev_yoy", "Meridian SF1 TTM Revenue YoY (signed)", True),
+    ("meridian_gross_margin", "Meridian SF1 Gross Margin (signed)", True),
+    ("meridian_net_cash_mcap", "Meridian SF1 Net Cash / MCap (signed)", True),
+    ("meridian_fcf_yield", "Meridian SF1 FCF Yield (signed)", True),
+    ("meridian_share_dilution_yoy", "Meridian SF1 YoY Share Dilution (signed)", True),
+    ("meridian_has_takedown_30d", "Meridian 424B5/424B3 Offering <=30d (signed)", True),
+    ("meridian_has_distress_30d", "Meridian 8-K Distress/NT <=30d (signed)", True),
+    ("meridian_rev_breadth_4w", "Meridian Nasdaq 4w EPS Rev Breadth (signed)", True),
+    ("meridian_borrow_fee_pct", "Meridian IBKR Borrow Fee % (signed)", True),
+    ("meridian_borrow_fee_chg_5d", "Meridian IBKR Borrow Fee 5d Chg (signed)", True),
+    ("meridian_finra_dtc", "Meridian FINRA Days-to-Cover (signed)", True),
+    ("meridian_finra_si_chg", "Meridian FINRA Short Interest Chg (signed)", True),
+    ("meridian_hy_oas_chg_5d", "Meridian FRED HY OAS 5d Chg (signed)", True),
+    ("meridian_vix_vxv_ratio", "Meridian FRED VIX/VXV Term Ratio (signed)", True),
 ]
 
 
@@ -205,6 +222,58 @@ def _add_aligned_features(feats: dict, direction: str) -> dict:
     return out
 
 
+def extract_meridian_features(symbol: str, as_of_dt: datetime, *, credit_reg: dict | None = None) -> dict:
+    """Strictly point-in-time (`available_at <= as_of_dt`, `datekey <= as_of_day`) Meridian quant features."""
+    out: dict[str, object] = {}
+    try:
+        fc = meridian.fundamental_card(symbol, as_of_dt)
+        if fc:
+            if fc.get("market_cap_usd") and fc["market_cap_usd"] > 0:
+                out["meridian_log_mcap"] = round(math.log10(float(fc["market_cap_usd"])), 4)
+            for src, dst in (
+                ("ps", "meridian_ps"),
+                ("evebitda", "meridian_ev_ebitda"),
+                ("rev_yoy", "meridian_rev_yoy"),
+                ("gross_margin", "meridian_gross_margin"),
+                ("net_cash_to_mcap", "meridian_net_cash_mcap"),
+                ("fcf_yield", "meridian_fcf_yield"),
+                ("share_dilution_yoy", "meridian_share_dilution_yoy"),
+                ("cash_runway_qtrs", "meridian_cash_runway_qtrs"),
+            ):
+                if fc.get(src) is not None:
+                    out[dst] = float(fc[src])
+        dd = meridian.dilution_distress(symbol, as_of_dt)
+        if dd:
+            out["meridian_has_takedown_30d"] = 1.0 if dd.get("has_takedown_30d") else 0.0
+            out["meridian_has_shelf_90d"] = 1.0 if dd.get("has_shelf_90d") else 0.0
+            out["meridian_has_distress_30d"] = 1.0 if dd.get("has_distress_30d") else 0.0
+        pos = meridian.positioning(symbol, as_of_dt)
+        if pos:
+            for src, dst in (
+                ("rev_breadth_4w", "meridian_rev_breadth_4w"),
+                ("borrow_fee_pct", "meridian_borrow_fee_pct"),
+                ("borrow_fee_chg_5d", "meridian_borrow_fee_chg_5d"),
+                ("borrow_avail_chg_5d", "meridian_borrow_avail_chg_5d"),
+                ("finra_dtc", "meridian_finra_dtc"),
+                ("finra_si_chg", "meridian_finra_si_chg"),
+                ("smallcap_spread_bps", "meridian_smallcap_spread_bps"),
+                ("etf_weight_chg", "meridian_etf_weight_chg"),
+            ):
+                if pos.get(src) is not None:
+                    out[dst] = float(pos[src])
+        if credit_reg:
+            for src, dst in (
+                ("hy_oas", "meridian_hy_oas"),
+                ("hy_oas_chg_5d", "meridian_hy_oas_chg_5d"),
+                ("vix_vxv_ratio", "meridian_vix_vxv_ratio"),
+            ):
+                if credit_reg.get(src) is not None:
+                    out[dst] = float(credit_reg[src])
+    except Exception as e:  # noqa: BLE001
+        log.debug("extract_meridian_features_failed symbol=%s error=%r", symbol, e)
+    return out
+
+
 def extract_pass_features(session: str, slot: str, *, out_dir: Path | None = None,
                           daily_by_sym: dict[str, pd.DataFrame] | None = None,
                           ix_by_sym: dict[str, pd.DataFrame] | None = None) -> dict:
@@ -228,9 +297,11 @@ def extract_pass_features(session: str, slot: str, *, out_dir: Path | None = Non
     if ix_by_sym is None:
         ix_by_sym = bars.load_intraday_frame(need_syms)
 
+    credit_reg = meridian.credit_regime(as_of_dt)
     cand_feats: dict[str, dict] = {}
     ix_cov = 0
     daily_cov = 0
+    meridian_cov = 0
     for c in cands:
         nm = c["name"]
         if c.get("kind") not in ("stock", "etf"):
@@ -239,11 +310,14 @@ def extract_pass_features(session: str, slot: str, *, out_dir: Path | None = Non
         h_df = ix_by_sym[hedge] if hedge in ix_by_sym else ix_by_sym.get("SPY")
         ix_f = extract_intraday_features(ix_by_sym.get(nm), as_of_dt, hedge_df=h_df)
         dy_f = extract_daily_microstructure(daily_by_sym.get(nm), as_of_day)
+        md_f = extract_meridian_features(nm, as_of_dt, credit_reg=credit_reg) if c.get("kind") == "stock" else {}
         if ix_f:
             ix_cov += 1
         if dy_f:
             daily_cov += 1
-        merged = _add_aligned_features({**dy_f, **ix_f}, c.get("direction") or "long")
+        if md_f:
+            meridian_cov += 1
+        merged = _add_aligned_features({**dy_f, **ix_f, **md_f}, c.get("direction") or "long")
         merged["setup"] = c.get("setup")
         merged["direction"] = c.get("direction")
         merged["hedge"] = c.get("hedge")
@@ -259,6 +333,7 @@ def extract_pass_features(session: str, slot: str, *, out_dir: Path | None = Non
         "candidates": len(cand_feats),
         "intraday_covered": ix_cov,
         "daily_covered": daily_cov,
+        "meridian_covered": meridian_cov,
         "features": cand_feats,
     }
     dest = _root(out_dir) / f"{session}-{slot}.json"

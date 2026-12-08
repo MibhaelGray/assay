@@ -83,7 +83,16 @@ $1,000,000 on the IBKR paper account, trades held 1 to 10 sessions. It is the cl
   ellipse over sector-adjusted residual return + abnormal volume, with ATR >= 1.0% and 8-K 3.01 buyout hygiene)—a
   zero-tool Stage-0 Headline Bouncer (Sonnet 5.5 low) on SEC excerpts, Expected Research Value (ERV), and greedy
   submodular sector/hedge diversity with dynamic early stopping on quiet tapes (coordinated basket moves move to
-  `MARKET.md` as read-only macro context). Every candidate gets a verdict and a rank.
+  `MARKET.md` as read-only macro context). From **v9 (2026-12-08 morning; 2026-12-08 night stays v8)**, live screens,
+  packets, and the 3-ballot jury integrate strictly point-in-time primary data from the Meridian R2 cache (`meridian.py`):
+  `8-K Item 3.02` unregistered equity sales enter Channel A, Sharadar `ACTIONS` deterministically kills cash
+  buyouts/delistings/liquidations, `screen_v8.py` attaches PIT `424B5`/`S-3ASR`/distress alerts (with a biotech PIPE
+  caution guard) and non-biotech low-runway/high-dilution flags, `MARKET.md` adds prior-close FRED credit spreads &
+  `VIX/VXV` term structure, `<SYMBOL>.md` adds PIT `SF1` (`ART`/`ARQ`) financials, offering/distress filings, and SMID
+  `sleeve2` 10-Q extractions, and `jury.py` runs `v9_primary` (`meridian_v9` rubric + PIT primary Meridian dossier +
+  instructions-after-candidates prompt layout, promoted after beating `v8_jury` Control on both Sandbox and 8-pass Holdout
+  Vault); IBKR borrow velocity, FINRA SI/DTC, Nasdaq consensus (`side/`), and OPRA IV remain strictly shadow/replay-only.
+  Every candidate gets a verdict and a rank.
 - **One judge, the same every time.** The passes run as background jobs outside the Claude app, so the models are
   pinned: Fable 5.2 at high effort orchestrates the pass (open-trade reviews, post-mortems, recording), and each
   research agent is Sonnet 5.5 at medium effort. From **v7 (2026-12-03 morning)**, screen candidate judging moved to

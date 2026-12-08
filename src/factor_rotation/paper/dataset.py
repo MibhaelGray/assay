@@ -256,7 +256,7 @@ def _judge_meta(p: dict, version: str, fp: dict) -> tuple[str | None, str | None
     Sonnet 5.5 (medium) while Fable 5.2 (high) orchestrates the pass; report the true candidate judge."""
     if p.get("judge_model"):
         return p["judge_model"], p.get("judge_effort")
-    if version in ("v7", "v8") and p.get("kind") != "own":
+    if (version in ("v7", "v8", "v9") or version.startswith(("v8.", "v9."))) and p.get("kind") != "own":
         return "claude-sonnet-5-5", "medium"
     return fp.get("judge_model") or p.get("judge"), fp.get("judge_effort")
 

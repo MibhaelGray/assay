@@ -59,12 +59,32 @@ def is_biotech(industry: str) -> bool:
     return bool(BIOTECH_RE.search((industry or "").strip()))
 
 
-def operating(row: dict[str, Any]) -> bool:
+def _meridian_non_operating() -> set[str]:
+    """Optional Sharadar security_master hygiene set: strips REITs, Shell Companies/SPACs, CEFs, and delisted names."""
+    from . import meridian
+
+    df = meridian._read_cached("security_master.parquet")
+    if df.empty or "ticker" not in df.columns:
+        return set()
+    ind = df["industry"].fillna("").astype(str)
+    cat = df["category"].fillna("").astype(str)
+    bad = (
+        (df["isdelisted"].fillna("") == "Y")
+        | ind.str.startswith("REIT -")
+        | ind.isin({"Shell Companies", "Closed-End Fund - Debt", "Closed-End Fund - Equity", "Closed-End Fund - Foreign"})
+        | cat.str.contains("ETF|CEF|Preferred", case=False, regex=True)
+    )
+    return set(df.loc[bad, "ticker"].astype(str).tolist())
+
+
+def operating(row: dict[str, Any], *, non_operating_syms: set[str] | None = None) -> bool:
     """True if `row` from Nasdaq's screener is a clean operating common stock."""
     sym = (row.get("symbol") or "").strip()
     if not sym or not sym.isalpha():
         return False
     if sym in ETFS or sym in BARS_ONLY:
+        return False
+    if non_operating_syms and sym in non_operating_syms:
         return False
     if (row.get("industry") or "") in NOT_OPERATING_INDUSTRIES:
         return False
@@ -140,11 +160,12 @@ def build(
     if len(rows) < MIN_LISTING and vols is None:
         raise ValueError(f"the listing came back with {len(rows)} rows; not rebuilding from that")
     now = current() if now is None else now
+    non_op = _meridian_non_operating() if vols is None else set()
     pool: dict[str, dict[str, Any]] = {}
     for r in rows:
         s = r["symbol"]
         lo, hi = KEEP_CAP if s in now else CAP
-        if operating(r) and lo <= r["cap"] <= hi:
+        if operating(r, non_operating_syms=non_op) and lo <= r["cap"] <= hi:
             pool[s] = r
     seen = (vols or volumes)(sorted(pool))
     built: dict[str, dict[str, Any]] = {}

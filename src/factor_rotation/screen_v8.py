@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 from . import caps as caps_mod
-from . import earnings, edgar, journal, screen, universe
+from . import earnings, edgar, journal, meridian, screen, universe
 from .config import NY
 from .market import basket_library
 from .universe import BARS_ONLY, ETFS
@@ -59,7 +59,7 @@ VOL_SURGE_RANGE_ATR = 1.0                      # intraday true range / ATR60 gua
 VOL_SURGE_MIN_ABS_RET = 0.015                  # fallback |ret_1d| guard when partial/intraday range is unavailable
 EARLY_MORNING_MINUTES = 45                     # cap noisy projected volume early in regular session
 EARLY_MORNING_VR_CAP = 3.0
-RARE_8K_ITEMS = frozenset({"1.03", "1.05", "2.01", "2.04", "4.01", "4.02", "5.01"})
+RARE_8K_ITEMS = frozenset({"1.03", "1.05", "2.01", "2.04", "3.02", "4.01", "4.02", "5.01"})
 DELISTING_8K_ITEM = "3.01"
 
 # --- Part 2: Candidate selection & bouncer parameters ---
@@ -222,10 +222,14 @@ def _symbol_candidate(sym: str, f: dict, hedge: str, hedge_fit: dict | None, hed
                       hedge_ret1: float | None, reports: dict, days: screen._Days,
                       edgar_hits: list[dict] | None, groups: dict[str, list[dict]],
                       slot: str | None = None, *, min_dollar_volume: float | None = None,
-                      min_atr_pct: float | None = None, smallcap_info: dict | None = None) -> dict | None:
+                      min_atr_pct: float | None = None, smallcap_info: dict | None = None,
+                      corp_action: dict | None = None) -> dict | None:
     """Part 1: Two-channel state-change detector for one operating stock, or None."""
     # Operating-stock & pinned-buyout hygiene
     if sym in ETFS or sym in BARS_ONLY:
+        return None
+    # Deterministic Sharadar corporate-action kill guard (cash buyouts, delistings, liquidations)
+    if corp_action and corp_action.get("kill"):
         return None
     dv_floor = MIN_DOLLAR_VOLUME if min_dollar_volume is None else min_dollar_volume
     atr_floor = MIN_ATR_PCT if min_atr_pct is None else min_atr_pct
@@ -436,6 +440,11 @@ def _symbol_candidate(sym: str, f: dict, hedge: str, hedge_fit: dict | None, hed
             cand["why"] = f"{cand['why']}; small-cap base rate: {warn}"
     if filed:
         cand["filed"] = filed
+    if corp_action and corp_action.get("events"):
+        ev0 = corp_action["events"][-1]
+        note = f"corporate action: {ev0['action']} ({ev0['date']})"
+        cand["corp_action_note"] = note
+        cand["also"].append(f"corp_action:{ev0['action']}")
     return cand
 
 
@@ -744,6 +753,15 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
     raw_found: list[dict] = []
     held_back: list[dict] = []
     feats: dict[str, dict] = {}
+    corp_killed: list[str] = []
+
+    # Deterministic Sharadar corporate-action hygiene (cash buyouts, delistings, splits, spinoffs)
+    all_frame_syms = [str(s) for s in frame["symbol"].unique() if s not in ETFS and s not in BARS_ONLY]
+    try:
+        corp_map = meridian.corporate_actions(all_frame_syms, as_of, lookback_days=90, forward_days=14 if live_ else 0)
+    except Exception as e:  # noqa: BLE001
+        log.debug("screen_v8_meridian_actions_failed error=%r", e)
+        corp_map = {}
 
     for sym, df in frame.groupby("symbol"):
         sym_max = df["date"].max()
@@ -768,6 +786,10 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
         feats[sym] = f
         if sym in ETFS or sym in BARS_ONLY:
             continue
+        ca = corp_map.get(sym)
+        if ca and ca.get("kill"):
+            corp_killed.append(sym)
+            continue
         hedge, fit = screen._pick_hedge(
             sym, r60, groups[sym][0]["hedge"] if sym in groups else None,
             default_hedge=prof.default_hedge, min_corr=prof.min_hedge_corr,
@@ -779,9 +801,49 @@ def run_v8(frame: pd.DataFrame, live_: dict | None = None, edgar_events: dict | 
             edgar_hits=edgar_by_sym.get(sym), groups=groups, slot=slot,
             min_dollar_volume=prof.min_dollar_volume, min_atr_pct=prof.min_atr_pct,
             smallcap_info=sc_map.get(sym) if prof.name == "smallcap" else None,
+            corp_action=ca,
         )
         if cand is None:
             continue
+        # Attach strictly PIT SEC equity-offering/distress & balance-sheet primary alerts from Meridian cache
+        try:
+            is_bio = bool(cand.get("biotech"))
+            dd = meridian.dilution_distress(sym, as_of, takedown_days=14, distress_days=14)
+            if dd.get("has_takedown_30d"):
+                t0 = dd["takedowns"][0]
+                tag = f"SEC {t0['form']} offering filed {t0['filed']}"
+                cand["dilution_alert"] = tag
+                cand["also"].append(f"dilution:{t0['form']}")
+                cand["why"] = f"{cand['why']}; {tag}"
+            elif dd.get("has_shelf_90d"):
+                recent_asr = [s for s in dd["shelves"] if s["form"] == "S-3ASR" and s["filed"] >= (as_of - pd.Timedelta(days=14)).isoformat()]
+                if recent_asr:
+                    s0 = recent_asr[0]
+                    tag = f"SEC {s0['form']} auto-shelf filed {s0['filed']}"
+                    cand["dilution_alert"] = tag
+                    cand["also"].append("dilution:S-3ASR")
+                    cand["why"] = f"{cand['why']}; {tag}"
+            if dd.get("has_distress_30d"):
+                d0 = dd["distress"][0]
+                itm = f" {d0['items']}" if d0.get("items") else ""
+                tag = f"SEC {d0['form']}{itm} distress filed {d0['filed']}"
+                if is_bio and "3.02" in (d0.get("items") or ""):
+                    tag += " (biotech PIPE — verify clinical catalyst before shorting)"
+                cand["distress_alert"] = tag
+                cand["also"].append(f"distress:{d0['form']}")
+                cand["why"] = f"{cand['why']}; {tag}"
+            fc = meridian.fundamental_card(sym, as_of)
+            if fc:
+                runway = fc.get("cash_runway_qtrs")
+                dil = fc.get("share_dilution_yoy")
+                if runway is not None and runway <= 6.0 and not is_bio:
+                    cand["also"].append(f"low_runway:{runway:.1f}Q")
+                    cand["why"] = f"{cand['why']}; SEC 10-Q cash runway ~{runway:.1f}Q"
+                if dil is not None and dil >= 0.15:
+                    cand["also"].append(f"dilution_yoy:{dil * 100:+.0f}%")
+                    cand["why"] = f"{cand['why']}; SEC 10-Q share count {dil * 100:+.0f}% YoY"
+        except Exception as e:  # noqa: BLE001
+            log.debug("screen_v8_meridian_dilution_failed symbol=%s error=%r", sym, e)
         # Hold back non-disclosure hits reporting inside the next session
         nxt = cand.get("next_earnings")
         out_already = after_close and nxt and nxt["date"] == as_of.isoformat() and nxt["when"] == "after_close"

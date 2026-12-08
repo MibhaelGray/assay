@@ -34,15 +34,15 @@ Small-cap book adjustments ($250M–$2.5B Russell 2000 / IWM benchmark):
 """.strip()
 
 
-def _active_rubric() -> str:
-    base = replay.VARIANTS[JURY_VARIANT]["rubric"]
+def _active_rubric(variant: str | None = None) -> str:
+    base = replay.VARIANTS[variant or JURY_VARIANT]["rubric"]
     if profiles.is_smallcap():
         return base.replace("S&P 500 benchmark", "Russell 2000 / IWM benchmark") + "\n\n" + SMALLCAP_RUBRIC_ADDENDUM
     return base
 
 JURY_MODEL = "claude-sonnet-5-5"
 JURY_EFFORT = "medium"
-JURY_VARIANT = "calibrated"
+JURY_VARIANT = "meridian_v9"
 PREFILTER_DROP_SETUPS = frozenset({
     "stretched", "basket_stretched", "factor_stretched",
     "breakout", "basket_breakout", "basket_big_move", "peer_readthrough",
@@ -79,8 +79,8 @@ def _run_one_ballot(
 
     body = replay._renumber_chunk_blocks(blocks)
     prompt = (
-        f"{header_md}\n\n---\n\n## Judging Instructions\n\n"
-        f"{rubric}\n\n{replay._COMPACT_SCHEMA_INSTRUCTIONS}\n\n---\n\n## Candidates\n\n{body}"
+        f"{header_md}\n\n## Candidates\n\n{body}\n\n---\n\n## Judging Instructions\n\n"
+        f"{rubric}\n\n{replay._COMPACT_SCHEMA_INSTRUCTIONS}"
     )
     call = runner or _shadow_claude_runner
     cand_names = [nm for nm, _ in blocks]
@@ -189,6 +189,11 @@ def run_shadow_jury(
     session: str,
     slot: str,
     *,
+    include_meridian: bool = False,
+    include_meridian_borrow: bool = False,
+    variant: str | None = None,
+    exp_name: str | None = None,
+    save_full: bool = True,
     root: Path | None = None,
     runner=None,
 ) -> dict[str, Any]:
@@ -208,10 +213,12 @@ def run_shadow_jury(
         include_side=False, include_micro=True, include_regime=True,
         include_market=True, include_market_tape=False,
         include_peer=False, include_edgar=False, include_options=False,
+        include_meridian=include_meridian,
+        include_meridian_borrow=include_meridian_borrow,
         shuffle=False, max_report_chars=replay.FAST_REPORT_CHARS,
         max_market_chars=replay.FAST_MARKET_CHARS, single_report=True,
     )
-    rubric = _active_rubric()
+    rubric = _active_rubric(variant)
 
     # Run all 3 orderings in parallel (~25s total wall time!)
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
@@ -270,16 +277,29 @@ def run_shadow_jury(
                 else:
                     long_legs, short_legs = ([hdg] if hdg else []), [nm]
             return {
+                "id": f"{session}-{slot}-R{rank_i:02d}",
                 "session": session,
                 "pass": slot,
                 "name": nm,
                 "kind": c.get("kind", "stock"),
                 "setup": c.get("setup"),
+                "door": c.get("door"),
+                "route": c.get("route"),
                 "direction": c.get("direction"),
+                "signal": {
+                    "why": c.get("why"),
+                    "chart": c.get("chart"),
+                    "numbers": c.get("numbers") or {},
+                    "hedge": c.get("hedge"),
+                    "hedge_fit": c.get("hedge_fit"),
+                    "next_earnings": c.get("next_earnings"),
+                    "also": c.get("also") or [],
+                },
                 "long": long_legs,
                 "short": short_legs,
                 "hedge": hdg,
                 "rank": rank_i,
+                "ranked": len(scored_items),
                 "decision": "take" if is_take else "pass",
                 "conviction": 3 if is_take else (2 if n_take >= 1 else 1),
                 "p_win": int(round(avg_pwin)),
@@ -297,18 +317,24 @@ def run_shadow_jury(
         full_props.append(_make_prop(f_take, f_reason, force_hedge=True))
 
     summ = ballots[0].get("summary") or f"3-ballot jury ({session}-{slot})"
+    sfx = "_meridian" if include_meridian else ""
+    base_name = exp_name or f"shadow_v8_jury{sfx}"
+    var_lbl = variant or JURY_VARIANT
     p_jury = _save_shadow_pass(
-        "shadow_v8_jury", session, slot, jury_props,
+        base_name, session, slot, jury_props,
         summary=summ, cost_usd=total_cost, seconds=elapsed,
-        hypothesis="v8_jury: 3x shuffled single-shot Sonnet 5.5 medium, pure 3/3 unanimous consensus (Fable-free)",
+        hypothesis=f"{base_name}: 3x shuffled Sonnet 5.5 medium ({var_lbl}), pure 3/3 unanimous consensus (meridian={include_meridian}, borrow={include_meridian_borrow})",
         root=root,
     )
-    p_full = _save_shadow_pass(
-        "shadow_v8_jury_full", session, slot, full_props,
-        summary=summ, cost_usd=total_cost, seconds=elapsed,
-        hypothesis="v8_jury_full: 3/3 unanimous + pre-filter gate (no baskets/stretched/fading) + hedge rule (corr>=0.45)",
-        root=root,
-    )
+    p_full = None
+    if save_full:
+        full_name = f"{exp_name}_full" if exp_name else f"shadow_v8_jury_full{sfx}"
+        p_full = _save_shadow_pass(
+            full_name, session, slot, full_props,
+            summary=summ, cost_usd=total_cost, seconds=elapsed,
+            hypothesis=f"{full_name}: 3/3 unanimous + pre-filter gate + hedge rule ({var_lbl}, meridian={include_meridian}, borrow={include_meridian_borrow})",
+            root=root,
+        )
 
     return {
         "ok": True,
@@ -317,7 +343,7 @@ def run_shadow_jury(
         "cost_usd": round(total_cost, 4),
         "seconds": round(elapsed, 1),
         "jury_path": str(p_jury),
-        "full_path": str(p_full),
+        "full_path": str(p_full) if p_full else None,
         "jury_takes": [{"name": p["name"], "direction": p["direction"], "hedge": p["hedge"], "p_win": p["p_win"], "reason": p["reason"]}
                        for p in jury_props if p["decision"] == "take"],
         "full_takes": [{"name": p["name"], "direction": p["direction"], "hedge": p["hedge"], "p_win": p["p_win"], "reason": p["reason"]}
@@ -357,6 +383,7 @@ def judge_live_jury(session: str, slot: str, *, runner=None) -> dict[str, Any]:
         include_side=False, include_micro=True, include_regime=True,
         include_market=True, include_market_tape=False,
         include_peer=False, include_edgar=False, include_options=False,
+        include_meridian=True, include_meridian_borrow=False,
         shuffle=False, max_report_chars=replay.FAST_REPORT_CHARS,
         max_market_chars=replay.FAST_MARKET_CHARS, single_report=True,
     )

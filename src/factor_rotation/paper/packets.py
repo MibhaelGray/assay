@@ -25,7 +25,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .. import edgar, journal, profiles, quotes, storage
+from .. import edgar, journal, meridian, profiles, quotes, storage
 from ..config import CT, NY
 
 log = logging.getLogger(__name__)
@@ -113,6 +113,12 @@ def market_packet(now: datetime | None = None, quotes_fn=None, rss_fn=None,
         for t in theme_notes:
             lines.append(f"- **{t.get('name', 'Theme')} ({t.get('direction', '')}):** {t.get('summary', '')}")
 
+    try:
+        if credit_md := meridian.format_credit_markdown(now):
+            lines += ["", credit_md]
+    except Exception as e:  # noqa: BLE001
+        log.debug("packet_meridian_credit_failed error=%r", e)
+
     cal = _calendar_notes(now.date())
     lines += ["", "## Official Schedule (Next 14 Days)"]
     lines += cal if cal else ["- No FOMC decisions, holidays, or half-days in the next 14 days."]
@@ -126,15 +132,17 @@ def market_packet(now: datetime | None = None, quotes_fn=None, rss_fn=None,
     return "\n".join(lines) + "\n"
 
 
-def _format_stock_packet(symbol: str, filings: list[dict], as_of: date) -> str:
+def _format_stock_packet(symbol: str, filings: list[dict], as_of: date, *, meridian_md: str = "") -> str:
     lines = [
-        f"# {symbol} — Pre-Fetched SEC EDGAR Primary Filings (as of {as_of.isoformat()})",
+        f"# {symbol} — Pre-Fetched Primary Filings & Financial Profile (as of {as_of.isoformat()})",
         "",
-        "Fetched directly from sec.gov using the project's SEC_USER_AGENT (no 403s). "
-        "Press releases (Exhibit 99.1) are preferred over 8-K cover stubs and trimmed to keep context lean. "
-        "Use `uv run fr edgar read <sec-url>` to inspect any other sec.gov filing you find.",
+        "Primary public sources only: SEC EDGAR filings (sec.gov) and point-in-time SEC 10-Q/10-K financial & "
+        "equity-offering records (Sharadar ART/ARQ + EDGAR via Meridian). "
+        "Use `uv run fr edgar read <sec-url>` to inspect any other sec.gov filing.",
         "",
     ]
+    if meridian_md:
+        lines += [meridian_md, ""]
     for f in filings:
         items = f" (Items {', '.join(f['items'])})" if f.get("items") else ""
         lines += [
@@ -199,35 +207,40 @@ def build(slot: str, screen_doc: dict | None = None, now: datetime | None = None
         t2c = {}
 
     packets: dict[str, str] = {}
-    if t2c:
-        for c in screen_doc.get("candidates") or []:
-            kind, name = c.get("kind"), c.get("name") or ""
-            if kind == "stock":
+    for c in screen_doc.get("candidates") or []:
+        kind, name = c.get("kind"), c.get("name") or ""
+        if kind == "stock":
+            filings: list[dict] = []
+            if t2c:
                 cik = t2c.get(name) or t2c.get(name.replace(".", "-")) or t2c.get(name.replace(" ", "-"))
+                if cik:
+                    filings = edgar.recent_filings_text(name, cik, as_of, fetcher=fetch)
+            meridian_md = ""
+            try:
+                meridian_md = meridian.format_primary_packet_section(name, now)
+            except Exception as e:  # noqa: BLE001
+                log.debug("packet_meridian_stock_failed symbol=%s error=%r", name, e)
+            if not filings and not meridian_md:
+                continue
+            p = out_dir / f"{_safe_name(name)}.md"
+            storage.atomic_write_text(p, _format_stock_packet(name, filings, as_of, meridian_md=meridian_md))
+            packets[name] = str(p)
+        elif kind == "basket" and t2c:
+            members = [m["symbol"] if isinstance(m, dict) else str(m) for m in (c.get("members") or [])][:6]
+            by_member: dict[str, list[dict]] = {}
+            for sym in members:
+                cik = t2c.get(sym) or t2c.get(sym.replace(".", "-")) or t2c.get(sym.replace(" ", "-"))
                 if not cik:
                     continue
-                filings = edgar.recent_filings_text(name, cik, as_of, fetcher=fetch)
-                if not filings:
-                    continue
+                filings = edgar.recent_filings_text(
+                    sym, cik, as_of, max_filings=1, primary_chars=2_200, secondary_chars=1_600, fetcher=fetch,
+                )
+                if filings:
+                    by_member[sym] = filings
+            if by_member:
                 p = out_dir / f"{_safe_name(name)}.md"
-                storage.atomic_write_text(p, _format_stock_packet(name, filings, as_of))
+                storage.atomic_write_text(p, _format_basket_packet(name, by_member, as_of))
                 packets[name] = str(p)
-            elif kind == "basket":
-                members = [m["symbol"] if isinstance(m, dict) else str(m) for m in (c.get("members") or [])][:6]
-                by_member: dict[str, list[dict]] = {}
-                for sym in members:
-                    cik = t2c.get(sym) or t2c.get(sym.replace(".", "-")) or t2c.get(sym.replace(" ", "-"))
-                    if not cik:
-                        continue
-                    filings = edgar.recent_filings_text(
-                        sym, cik, as_of, max_filings=1, primary_chars=2_200, secondary_chars=1_600, fetcher=fetch,
-                    )
-                    if filings:
-                        by_member[sym] = filings
-                if by_member:
-                    p = out_dir / f"{_safe_name(name)}.md"
-                    storage.atomic_write_text(p, _format_basket_packet(name, by_member, as_of))
-                    packets[name] = str(p)
 
     index_lines = [
         f"# Pre-Fetched Pass Packets — {session_str} ({slot})",

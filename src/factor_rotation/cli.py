@@ -70,6 +70,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("earnings", help="refresh the earnings dates for the radar, from Yahoo Finance")
     c = sub.add_parser("caps", help="refresh the market value of every stock in the universe, about monthly (caps.py)")
     c.add_argument("--past", action="store_true", help="instead, look up the value on its own day of every stock verdict recorded without one")
+    c.add_argument("--meridian", action="store_true", help="prefer exact daily Sharadar market caps from Meridian cache (DAILY.parquet)")
     c = sub.add_parser("smallmid", help="rebuild the small/mid tier of the universe (smallmid.py); shows what would change")
     c.add_argument("--write", action="store_true", help="write smallmid_stocks.json and pull bar history for the names added")
     c = sub.add_parser("smallcap", help="rebuild the dedicated small-cap universe ($250M-$2.5B, $5M+ ADV; smallcap.py)")
@@ -111,6 +112,21 @@ def main(argv: list[str] | None = None) -> None:
     es = esub.add_parser("study", help="score a backfilled EDGAR corpus against forward 1d/3d/5d/10d SPY-hedged returns")
     es.add_argument("--file", type=Path, default=None, help="backfill JSON path (default: latest under data/edgar/backfill/)")
     es.add_argument("--json", action="store_true", help="print machine-readable JSON")
+
+    c = sub.add_parser("lake", help="Meridian R2 data lake: sync local PIT cache, inspect symbols, and run survivorship-free swing studies")
+    lsub = c.add_subparsers(dest="lake_cmd", required=True)
+    lsub.add_parser("status", help="show Meridian R2 configuration and local cache freshness")
+    lsy = lsub.add_parser("sync", help="sync hot Meridian feeds (and optionally 5y Sharadar backtest slices) to local disk")
+    lsy.add_argument("--backtest", action="store_true", help="also sync multi-year survivorship-free Sharadar SEP/SFP/DAILY/SF1/ACTIONS slices")
+    lsy.add_argument("--start", default="2022-01-01", help="backtest start date YYYY-MM-DD (default: 2022-01-01)")
+    lin = lsub.add_parser("inspect", help="inspect strictly point-in-time Meridian data for one symbol")
+    lin.add_argument("symbol", help="ticker symbol")
+    lin.add_argument("--as-of", default=None, help="point-in-time cutoff YYYY-MM-DD or ISO timestamp (default: now)")
+    lin.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    lst = lsub.add_parser("study", help="run survivorship-free 1–5 session swing quant study across Normal and Small-Cap books")
+    lst.add_argument("--start", default="2022-01-01", help="study start date YYYY-MM-DD (default: 2022-01-01)")
+    lst.add_argument("--oos-split", default="2025-01-01", help="train/OOS cutoff YYYY-MM-DD (default: 2025-01-01)")
+    lst.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     c = sub.add_parser("features", help="point-in-time intraday 5m & daily microstructure feature store and IC study (paper/features.py)")
     fsub = c.add_subparsers(dest="feat_cmd", required=True)
@@ -167,6 +183,7 @@ def main(argv: list[str] | None = None) -> None:
     rd.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
     rd.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
     rd.add_argument("--options", action="store_true", help="include 1-line point-in-time options IV, skew & unusual flow")
+    rd.add_argument("--meridian", action="store_true", help="include point-in-time Meridian SEC financials, dilution & FRED credit regime")
     rd.add_argument("--shuffle", action="store_true", help="shuffle candidate presentation order")
     rd.add_argument("--meta-only", action="store_true", help="print dossier metadata only")
     rr = rsub.add_parser("run", help="run (or resume) an offline judge replay experiment in parallel")
@@ -194,6 +211,7 @@ def main(argv: list[str] | None = None) -> None:
     rr.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
     rr.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
     rr.add_argument("--options", action="store_true", help="include 1-line point-in-time options IV, skew & unusual flow")
+    rr.add_argument("--meridian", action="store_true", help="include point-in-time Meridian SEC financials, dilution & FRED credit regime")
     rr.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates (e.g. 1 or 5)")
     rr.add_argument("--stage2-model", default=None, help="override Stage-2 PM model when --chunk-size is set (e.g. claude-fable-5-2)")
     rr.add_argument("--stage2-effort", default=None, help="override Stage-2 PM effort when --chunk-size is set (e.g. high)")
@@ -217,6 +235,7 @@ def main(argv: list[str] | None = None) -> None:
     rw.add_argument("--market-tape", action="store_true", help="include compact point-in-time macro & 11-sector ETF scorecard on all arms")
     rw.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run on all arms")
     rw.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d) on all arms")
+    rw.add_argument("--meridian", action="store_true", help="include point-in-time Meridian SEC financials, dilution & FRED credit regime on all arms")
     rw.add_argument("--shuffle", action="store_true", help="shuffle candidate order")
     rw.add_argument("--since", default=None, help="only replay passes strictly after YYYY-MM-DD")
     rw.add_argument("--limit", type=int, default=None, help="cap number of passes")
@@ -247,6 +266,7 @@ def main(argv: list[str] | None = None) -> None:
     rla.add_argument("--peer", action="store_true", help="include 1-line point-in-time stock vs hedge ETF relative run")
     rla.add_argument("--edgar", action="store_true", help="include 1-line point-in-time structured SEC filings (last 14d)")
     rla.add_argument("--options", action="store_true", help="include 1-line point-in-time options IV, skew & unusual flow")
+    rla.add_argument("--meridian", action="store_true", help="include point-in-time Meridian SEC financials, dilution & FRED credit regime")
     rla.add_argument("--chunk-size", type=int, default=None, help="enable 2-stage Map-Reduce judging in chunks of K candidates")
     rla.add_argument("--stage2-model", default=None, help="optional Stage-2 PM model (e.g. claude-fable-5-2)")
     rla.add_argument("--stage2-effort", default=None, help="optional Stage-2 PM effort (e.g. high)")
@@ -272,6 +292,7 @@ def main(argv: list[str] | None = None) -> None:
     rj = rsub.add_parser("jury", help="run v8_jury 3-ballot permutation consensus (Sonnet 5.5 medium) in shadow mode on one pass")
     rj.add_argument("session", help="session date YYYY-MM-DD")
     rj.add_argument("slot", help="pass slot: night, morning, midday, late")
+    rj.add_argument("--meridian", action="store_true", help="include point-in-time Meridian SEC financials, dilution & FRED credit regime")
     rj.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
     a = p.parse_args(argv)
@@ -424,7 +445,7 @@ def main(argv: list[str] | None = None) -> None:
             print(caps.write_past(doc))
             return print(json.dumps(change))
         try:
-            doc, change = caps.build()
+            doc, change = caps.build(use_meridian=a.meridian)
         except ValueError as e:
             sys.exit(f"fr caps refused: {e}")
         print(caps.write(doc))
@@ -470,6 +491,44 @@ def main(argv: list[str] | None = None) -> None:
                 print(json.dumps(res, indent=1) if a.json else edgar.format_study_md(res))
         except (ValueError, FileNotFoundError, RuntimeError) as e:
             sys.exit(f"fr edgar refused: {e}")
+    elif a.cmd == "lake":
+        from . import meridian, quant_lab
+        try:
+            if a.lake_cmd == "status":
+                print(json.dumps(meridian.status(), indent=2))
+            elif a.lake_cmd == "sync":
+                res = meridian.sync()
+                out = {"hot": res}
+                if a.backtest:
+                    out["backtest"] = meridian.sync_backtest(start_date=a.start)
+                print(json.dumps(out, indent=2))
+            elif a.lake_cmd == "inspect":
+                sym = a.symbol.strip().upper()
+                as_of = a.as_of or _today().isoformat()
+                doc = {
+                    "symbol": sym,
+                    "as_of": as_of,
+                    "corporate_actions": meridian.corporate_actions([sym], as_of, forward_days=0).get(sym),
+                    "fundamentals": meridian.fundamental_card(sym, as_of),
+                    "dilution_distress": meridian.dilution_distress(sym, as_of),
+                    "sleeve2": meridian.sleeve2_signals(sym, as_of),
+                    "positioning": meridian.positioning(sym, as_of),
+                    "opra_iv_shadow": meridian.opra_iv(sym, as_of),
+                    "credit_regime": meridian.credit_regime(as_of),
+                }
+                if a.json:
+                    print(json.dumps(doc, indent=2))
+                else:
+                    print(meridian.format_primary_packet_section(sym, as_of) or f"{sym}: no primary Meridian data")
+                    if line := meridian.format_primary_card_line(sym, as_of):
+                        print(f"\nCard: {line}")
+                    if pos := doc["positioning"]:
+                        print(f"Positioning (shadow): {json.dumps(pos)}")
+            elif a.lake_cmd == "study":
+                rep = quant_lab.run_study(start_date=a.start, oos_split=a.oos_split)
+                print(json.dumps(rep, indent=2) if a.json else quant_lab.format_report(rep))
+        except (ValueError, FileNotFoundError, RuntimeError) as e:
+            sys.exit(f"fr lake refused: {e}")
     elif a.cmd == "features":
         from .paper import features
         out_dir = (journal.JOURNAL / "features") if a.journal else None
@@ -539,7 +598,8 @@ def _replay(a) -> None:
                 a.session, a.slot,
                 include_side=a.side, include_micro=a.micro, include_regime=a.regime,
                 include_market=a.market, include_market_tape=a.market_tape,
-                include_peer=a.peer, include_edgar=a.edgar, include_options=a.options, shuffle=a.shuffle,
+                include_peer=a.peer, include_edgar=a.edgar, include_options=a.options,
+                include_meridian=a.meridian, shuffle=a.shuffle,
             )
             print(json.dumps(meta, indent=1) if a.meta_only else text)
         elif a.replay_cmd == "run":
@@ -569,6 +629,7 @@ def _replay(a) -> None:
                 include_peer=a.peer,
                 include_edgar=a.edgar,
                 include_options=a.options,
+                include_meridian=a.meridian,
                 shuffle=a.shuffle,
                 chunk_size=a.chunk_size,
                 fast=a.fast,
@@ -615,6 +676,7 @@ def _replay(a) -> None:
                 include_market_tape=a.market_tape,
                 include_peer=a.peer,
                 include_edgar=a.edgar,
+                include_meridian=a.meridian,
                 shuffle=a.shuffle,
                 fast=use_fast,
                 compact=use_fast,
@@ -662,7 +724,7 @@ def _replay(a) -> None:
                     a.name, variant=a.variant, prompt_file=a.prompt_file,
                     micro=a.micro, regime=a.regime, side=a.side,
                     market=a.market, market_tape=a.market_tape, peer=a.peer, edgar=a.edgar, options=a.options,
-                    chunk_size=a.chunk_size, stage2_model=a.stage2_model, stage2_effort=a.stage2_effort,
+                    meridian=a.meridian, chunk_size=a.chunk_size, stage2_model=a.stage2_model, stage2_effort=a.stage2_effort,
                     effort=a.effort, hypothesis=a.hypothesis,
                 )
                 ck = f", chunk_size={it['chunk_size']}" if it.get("chunk_size") else ""
@@ -698,7 +760,7 @@ def _replay(a) -> None:
             sys.exit(0 if out["ok"] == out["total"] else 1)
         elif a.replay_cmd == "jury":
             from .paper import jury
-            out = jury.run_shadow_jury(a.session, a.slot)
+            out = jury.run_shadow_jury(a.session, a.slot, include_meridian=a.meridian)
             if a.json:
                 print(json.dumps(out, indent=2))
             else:

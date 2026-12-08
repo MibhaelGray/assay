@@ -66,21 +66,35 @@ def _yahoo(symbol: str) -> float | None:
 
 
 def build(today: date | None = None, rows: list[dict] | None = None, ask=None, want: list[str] | None = None,
-          now: dict | None = None) -> tuple[dict, dict]:
+          now: dict | None = None, *, use_meridian: bool = False) -> tuple[dict, dict]:
     """(the file's new contents, what happened). `rows`, `ask`, `want` and `now` stand in for the listing, the
-    Yahoo fallback, the universe's names and the file as it is, for the tests."""
-    from . import smallmid
+    Yahoo fallback, the universe's names and the file as it is, for the tests.
 
-    today = (today or date.today()).isoformat()
-    listed = _listed(smallmid.listing() if rows is None else rows)
+    When `use_meridian=True`, prefers exact daily Sharadar market caps from Meridian (`DAILY.parquet`, scaled
+    from `$M` to `$`) before falling back to Nasdaq / Yahoo.
+    """
+    from . import meridian, smallmid
+
+    today_d = today or date.today()
+    today_s = today_d.isoformat()
+    meridian_map: dict[str, dict] = {}
+    if use_meridian:
+        try:
+            meridian_map = meridian.market_caps(today_d)
+        except Exception as e:  # noqa: BLE001
+            log.warning("caps_meridian_failed error=%r", e)
+    listed = _listed(smallmid.listing() if rows is None else rows) if (rows is not None or not meridian_map) else {}
     want = names() if want is None else want
     was = (load() if now is None else now).get("caps", {})
     caps, kept, missing = {}, [], []
     for s in want:
-        if s in listed:
-            caps[s] = {"cap": round(listed[s]), "as_of": today, "source": "nasdaq"}
+        m_row = meridian_map.get(meridian.norm_ticker(s)) if meridian_map else None
+        if m_row and m_row.get("cap"):
+            caps[s] = {"cap": round(m_row["cap"]), "as_of": m_row.get("as_of") or today_s, "source": "meridian_sharadar"}
+        elif s in listed:
+            caps[s] = {"cap": round(listed[s]), "as_of": today_s, "source": "nasdaq"}
         elif (v := (ask or _yahoo)(s)) is not None:
-            caps[s] = {"cap": round(v), "as_of": today, "source": "yahoo"}
+            caps[s] = {"cap": round(v), "as_of": today_s, "source": "yahoo"}
         elif s in was:
             caps[s] = was[s]
             kept.append(s)
@@ -90,15 +104,19 @@ def build(today: date | None = None, rows: list[dict] | None = None, ask=None, w
     if want and fresh < MIN_COVER * len(want):
         raise ValueError(f"the pull valued {fresh} of {len(want)} names; not writing that")
     doc = {
-        "note": "Market value in dollars of every stock the screen can list, from Nasdaq's stock screener (Yahoo for "
-                "the few it doesn't list); the whole company for a foreign listing. Refreshed by hand about monthly "
-                "(`fr caps`, or with `fr smallmid --write`; caps.py) and stamped on every verdict and screen hit. "
-                "No pass is shown it.",
-        "updated": today,
+        "note": "Market value in dollars of every stock the screen can list, from Meridian Sharadar DAILY or Nasdaq's "
+                "stock screener (Yahoo for the few neither lists); the whole company for a foreign listing. Refreshed "
+                "via `fr caps` (caps.py) and stamped on every verdict and screen hit. No pass is shown it.",
+        "updated": today_s,
         "caps": dict(sorted(caps.items())),
     }
-    return doc, {"names": len(caps), "kept_old": kept, "missing": missing,
-                 "from_yahoo": sorted(s for s, c in caps.items() if c["source"] == "yahoo" and c["as_of"] == today)}
+    return doc, {
+        "names": len(caps),
+        "kept_old": kept,
+        "missing": missing,
+        "from_meridian": sum(1 for c in caps.values() if c.get("source") == "meridian_sharadar"),
+        "from_yahoo": sorted(s for s, c in caps.items() if c.get("source") == "yahoo" and c.get("as_of") == today_s),
+    }
 
 
 def write(doc: dict):

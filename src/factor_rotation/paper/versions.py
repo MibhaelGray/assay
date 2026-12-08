@@ -65,13 +65,24 @@ VERSIONS = (
              "from v7 2-stage chunk1 to pure `v8_jury`: 3 parallel Sonnet 5.5 (medium) ballots in forward/shuffled/reverse candidate order, "
              "calibrated rubric + Market Context + 5m micro + 5y regime + 2,400-char lean reports, taking strictly on 3/3 unanimous consensus "
              "(conviction 3 on unanimous takes; majority hedge choice; passes ranked by vote count then average p_win)."},
+    {"label": "v9", "from": "2026-12-08",
+     "note": "v9 Primary Meridian Judge + Live Primary Data-Lake Integration (from 2026-12-08 morning; 2026-12-08 night stays stamped v8). "
+             "Promotes replay-validated `v9_primary` (`meridian_v9` rubric + PIT primary Meridian dossier + fixed `jury.py` prompt ordering with "
+             "Judging Instructions after Candidates; +177.5 bp / 59.4% win / +0.205 IC across 16 paired passes, +353.8 bp / 71.4% win on 8-pass "
+             "Holdout Vault vs +125.4 bp / +321.3 bp Control). Live `jury.judge_live_jury` feeds strictly public PIT Meridian primary data "
+             "(FRED HY/IG credit & VIX/VXV regime, Sharadar SF1 ART/ARQ FCF yield / cash runway / YoY dilution, 424B5/S-3ASR offerings, 8-K 3.02/4.01/4.02/NT "
+             "distress) under the `meridian_v9` guardrails (FCF/dilution quality, no blind 52w-low cash-burn shorts, 8-K 3.02 vs 424B5 long-trap, "
+             "biotech PIPE inversion guard, credit-stress caution, 1.5x-2.0x ATR stops). Live screens add 8-K 3.02 to Channel A, deterministic Sharadar "
+             "ACTIONS M&A/delist kills, offering/distress/runway alerts, and SMID 10-Q extractions in `<SYMBOL>.md`; small-cap universe strips "
+             "non-operating REITs/SPACs/BDCs via `security_master`. IBKR borrow velocity, FINRA SI/DTC, Nasdaq consensus, and OPRA IV remain strictly shadow/replay-only."},
 )
 
 # What each part of the fingerprint hashes, relative to the repository.
 PARTS = {
     "skill": [".claude/skills/swing-pass", "src/factor_rotation/paper/replay.py", "src/factor_rotation/paper/jury.py"],  # judge instructions & v8_jury engine
     "prompts": ["deploy/passes"],                      # what each headless pass is started with
-    "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/screen_v8.py", "src/factor_rotation/universe.py",
+    "screen": ["src/factor_rotation/screen.py", "src/factor_rotation/screen_v8.py",
+               "src/factor_rotation/meridian.py", "src/factor_rotation/universe.py",
                "src/factor_rotation/index_stocks.json", "src/factor_rotation/foreign_stocks.json",
                "src/factor_rotation/smallmid_stocks.json",
                "src/factor_rotation/paper/packets.py"],

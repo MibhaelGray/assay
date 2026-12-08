@@ -28,7 +28,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from statistics import mean
 
-from .. import bars, journal, storage
+from .. import bars, journal, meridian, storage
 from ..config import NY
 from ..universe import ETFS
 from . import proposals
@@ -55,6 +55,13 @@ FACTS = {
     "insider_sales_6m": "insider sales, 6 months",
     "borrow_fee": "IBKR's fee to borrow the stock, percent a year",
     "borrow_shares": "shares IBKR has to lend (it stops counting at 10 million)",
+    # Meridian point-in-time positioning & revision facts (available_at <= as_of)
+    "meridian_rev_breadth_4w": "Meridian Nasdaq 4w EPS revision breadth (up - down) / denom",
+    "meridian_borrow_fee_chg_5d": "Meridian IBKR borrow fee 5-session change (pct pts)",
+    "meridian_borrow_avail_chg_5d": "Meridian IBKR lendable share 5-session fractional change",
+    "meridian_finra_dtc": "Meridian FINRA short interest days to cover",
+    "meridian_finra_si_chg": "Meridian FINRA bi-monthly short interest change",
+    "meridian_smallcap_spread_bps": "Meridian SIP NBBO median bid-ask spread (bps, small caps)",
 }
 
 
@@ -163,6 +170,35 @@ def pull(symbol: str, now: datetime) -> dict:
     return {**out, "errors": errors} if errors else out
 
 
+def _enrich_meridian(got: dict, symbol: str, as_of: datetime) -> None:
+    """Attach strictly point-in-time (`available_at <= as_of`) Meridian positioning/revision/borrow facts."""
+    try:
+        pos = meridian.positioning(symbol, as_of)
+    except Exception as e:  # noqa: BLE001
+        log.debug("side_meridian_failed symbol=%s error=%r", symbol, e)
+        return
+    if not pos:
+        return
+    f = got.setdefault("facts", {})
+    mapping = {
+        "rev_breadth_4w": "meridian_rev_breadth_4w",
+        "borrow_fee_chg_5d": "meridian_borrow_fee_chg_5d",
+        "borrow_avail_chg_5d": "meridian_borrow_avail_chg_5d",
+        "finra_dtc": "meridian_finra_dtc",
+        "finra_si_chg": "meridian_finra_si_chg",
+        "smallcap_spread_bps": "meridian_smallcap_spread_bps",
+    }
+    for src, dst in mapping.items():
+        if pos.get(src) is not None:
+            f[dst] = float(pos[src])
+    # Fill base borrow_fee/borrow_shares from Meridian if live IBKR pull missed it
+    if "borrow_fee" not in f and pos.get("borrow_fee_pct") is not None:
+        f["borrow_fee"] = float(pos["borrow_fee_pct"])
+    if "borrow_shares" not in f and pos.get("borrow_avail_shares") is not None:
+        f["borrow_shares"] = float(pos["borrow_avail_shares"])
+    got.setdefault("raw", {})["meridian"] = pos
+
+
 def _loan(borrower) -> dict:
     """IBKR's stock-loan file for this run, or why it couldn't be read: a failure costs only the borrow facts."""
     from .. import borrow
@@ -205,6 +241,8 @@ def record(now: datetime | None = None, puller=pull, dry: bool = False, pause: f
         if got.get("facts") and (row := (loan.get("rows") or {}).get(s)):
             got["facts"].update({"borrow_fee": row["fee"], "borrow_shares": float(row["shares"])})
             got.setdefault("raw", {})["borrow"] = {**row, "as_of": loan.get("as_of")}
+        if got.get("facts"):
+            _enrich_meridian(got, s, now)
         doc["symbols"][s] = got
         (out["pulled"] if got.get("facts") else out["failed"]).append(s)
     if todo:
