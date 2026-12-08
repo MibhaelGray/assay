@@ -159,6 +159,8 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--max-lines", type=int, default=250, help="guard: max added+removed lines allowed in an ops PR")
     c.add_argument("--allow-screen", action="store_true", help="guard: permit changes to screen/universe/packet code")
     c.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    c = sub.add_parser("org", help="the organisation that runs Assay day to day: departments, budgets and code gates (org.py)")
+    c.add_argument("org_args", nargs=argparse.REMAINDER)
     c = sub.add_parser("quotes", help="current prices from Yahoo for stocks, ETFs, indexes (VIX, TNX) and futures (ES=F, CL=F)")
     c.add_argument("names", nargs="+")
     c = sub.add_parser("dashboard", help="build a local copy of the dashboard (dashboard/local.html) and open it")
@@ -368,6 +370,9 @@ def main(argv: list[str] | None = None) -> None:
             res = ops.guard(base=a.base, allow_screen=a.allow_screen, max_lines=a.max_lines)
             print(json.dumps(res, indent=1) if a.json else ops.format_guard(res))
             sys.exit(0 if res["ok"] else 1)
+    elif a.cmd == "org":
+        from . import org
+        sys.exit(org.main(a.org_args))
     elif a.cmd == "trading-day":
         if a.tomorrow:
             sys.exit(0 if journal.is_trading_day(_today() + timedelta(days=1)) else 1)

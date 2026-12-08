@@ -26,7 +26,7 @@ fi
 # One job of a kind at a time. Paper jobs share /tmp/fr-paper.lock so gateway-preflight can't restart Docker in the
 # middle of an order run, and paper-enter uses a non-blocking lock (exiting 0 if busy) so minute ticks never pile up
 # behind gateway-preflight and starve paper-close before the MOC cutoff.
-case "${1:-}" in watch) lock=/tmp/fr-watch.lock ;; publish) lock=/tmp/fr-publish.lock ;; paper-*|gateway-preflight) lock=/tmp/fr-paper.lock ;; pass-*) lock=/tmp/fr-pass.lock ;; side-*) lock=/tmp/fr-side.lock ;; smallcap-*) lock=/tmp/fr-smallcap.lock ;; *) lock=/tmp/fr-ib.lock ;; esac
+case "${1:-}" in watch) lock=/tmp/fr-watch.lock ;; publish) lock=/tmp/fr-publish.lock ;; paper-*|gateway-preflight) lock=/tmp/fr-paper.lock ;; pass-*) lock=/tmp/fr-pass.lock ;; side-*) lock=/tmp/fr-side.lock ;; smallcap-*) lock=/tmp/fr-smallcap.lock ;; org) lock=/tmp/fr-org.lock ;; *) lock=/tmp/fr-ib.lock ;; esac
 if [ -z "${FR_LOCKED:-}" ]; then
   export FR_LOCKED=1
   if [ "${1:-}" = paper-enter ]; then
@@ -170,6 +170,12 @@ case "$1" in
       retry git push --quiet || echo "smallcap push failed; main nightly push will carry it" >&2
     fi
     ;;
+  org)
+    # The organisation (org.py, docs/organization.md): starts whichever department runbooks are due. One at a time
+    # (its own lock), never while a pass runs. A department that fails says so in its report and the digest, not
+    # here: this job always exits 0, so the watchdog's phone alerts stay for the book.
+    uv run fr org tick || echo "fr org tick exited $?" >&2
+    exit 0 ;;
   nightly)
     uv run fr trading-day || exit 0
     # The repo may be a working checkout with edits in progress: stash them around the pull, and commit only

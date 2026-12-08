@@ -58,6 +58,10 @@ DISALLOWED = [
     "Read(**/screens/hits/**)", "Grep(**/screens/hits/**)", "Glob(**/screens/hits/**)",
     "Read(**/screens/delta/**)", "Grep(**/screens/delta/**)", "Glob(**/screens/delta/**)",
     "Read(**/research/delta/**)", "Grep(**/research/delta/**)", "Glob(**/research/delta/**)",
+    # The organisation's working files (org.py: reports, scorecards, the lab's results) and the replay lab's own
+    # outcomes. Departments read results; a pass never does.
+    "Read(**/data/org/**)", "Grep(**/data/org/**)", "Glob(**/data/org/**)",
+    "Read(**/data/replays/**)", "Grep(**/data/replays/**)", "Glob(**/data/replays/**)",
     "Read(**/market_caps.json)", "Grep(**/market_caps.json)",
     "Read(**/market_caps_past.json)", "Grep(**/market_caps_past.json)",
     "Bash(uv run fr paper dataset*)", "Bash(*fr paper dataset*)",

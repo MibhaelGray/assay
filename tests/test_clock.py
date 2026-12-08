@@ -26,6 +26,21 @@ def ny(day: str, hhmm: str) -> datetime:
 
 
 class ClockTests(unittest.TestCase):
+    def setUp(self):
+        # The opt-in jobs (small-cap, the organisation) are on the schedule only where their launchd agent is
+        # installed. These tests are about the standard schedule, whatever this Mac has installed.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.object(clock, "AGENTS", Path(tmp.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_the_organisations_job_is_on_the_schedule_only_where_it_is_installed(self):
+        day = ny("2026-12-08", "12:00").date()
+        self.assertNotIn("org", [job for _, job in clock.todays(day)])
+        (clock.AGENTS / "com.factor-rotation.org.plist").write_text("")
+        self.assertEqual([t for t, job in clock.todays(day) if job == "org"], install.ORG_SCHEDULE["org"])
+
     def test_morning_pass_starts_at_945_new_york_and_only_once(self):
         state = {"day": "2026-11-27", "started": []}
         early, state = clock.due(ny("2026-11-27", "09:44"), state)
