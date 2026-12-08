@@ -91,7 +91,10 @@ class HistoricalImmutability(unittest.TestCase):
             "plan": {"horizon_days": 3, "stop": {"spread_pct": -3.0}},
         }
         marks = {"at": "2026-11-15T20:30:00-05:00", "prices": {"NWE": 60.0, "SPY": 500.0}}
-        res = learn._mark_outcome(p, px, None, today=date(2026, 12, 6), marks=marks)
+        # Whether a day's bars are settled is read from the stored SPY file's own date: a checkout with no data/
+        # has none, and this test is about the bars it was given.
+        with mock.patch("factor_rotation.journal._bars_settled", return_value=True):
+            res = learn._mark_outcome(p, px, None, today=date(2026, 12, 6), marks=marks)
         self.assertEqual(res["status"], "unpriced")
         self.assertIn("NWE", res["note"])
 
