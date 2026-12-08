@@ -1,11 +1,11 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-12-06T14:45-05:00, 0 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-12-07T19:22-05:00, 15 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
 - `columns.csv`: every column with its role and meaning, for scripts.
-- `hits.csv` (0 rows; columns in `hits_columns.csv`): every name that hit a setup on a pass's screen from 2026-11-29, on the judge's list or not, scored on the default trade and plan from the screen's live price. It answers what the list left out. Its replay is not a verdict's: the entry is the screen's price, the stop is checked at closes only, and nothing says a hit could have been entered (src/factor_rotation/paper/hits.py). Keep `run` = 1 to count a name that hits pass after pass once.
+- `hits.csv` (25 rows; columns in `hits_columns.csv`): every name that hit a setup on a pass's screen from 2026-11-29, on the judge's list or not, scored on the default trade and plan from the screen's live price. It answers what the list left out. Its replay is not a verdict's: the entry is the screen's price, the stop is checked at closes only, and nothing says a hit could have been entered (src/factor_rotation/paper/hits.py). Keep `run` = 1 to count a name that hits pass after pass once.
 
 Every column has a role, which says when its value became known:
 
