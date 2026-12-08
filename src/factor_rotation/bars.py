@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 
+import numpy as np
 import pandas as pd
 
 from . import storage
@@ -33,6 +34,7 @@ OVERLAP_TOLERANCE = 0.002
 QUOTE_URL = "https://query1.finance.yahoo.com/v7/finance/quote"
 QUOTE_FIELDS = "regularMarketOpen,regularMarketDayHigh,regularMarketDayLow,regularMarketPrice,regularMarketVolume,regularMarketTime"
 _read_cache: dict[str, tuple[int, pd.DataFrame]] = {}
+_close_cache: dict[str, tuple[pd.DataFrame, np.ndarray, np.ndarray]] = {}
 _yahoo = threading.Lock()  # yf.download keeps its results in shared state, so one call at a time
 
 
@@ -256,32 +258,47 @@ def collect_recent(symbols: list[str], days: int = 5) -> dict:
     return {"symbols": len(symbols), "full": full, "failed": stats["failed"], "suspect": stats["suspect"]}
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=64)
 def _session_before(day: date) -> date:
     return NYSE.valid_days(day - timedelta(days=10), day - timedelta(days=1))[-1].date()
 
 
 QUOTE_CHUNK = 200
+QUOTE_THREADS = 8
 
 
 def _quotes(tickers: list[str], fields: str = QUOTE_FIELDS) -> dict[str, dict]:
     """Yahoo's bulk quote, chunked so large universes stay well under URL length limits. Through the signed-in
-    session yfinance keeps; any failure returns what succeeded so missing names take the 5-day pull instead."""
+    session yfinance keeps; any failure returns what succeeded so missing names take the 5-day pull instead.
+
+    More than one chunk is asked for at once. Yahoo takes 0.1 to 0.2 s over each 200-name chunk, so the baskets'
+    1,064 names took 0.8 to 1.2 s one chunk after another and 0.15 to 0.3 s together (measured 2026-12-07). The
+    threads are new each call, as the caller's own thread is for a single chunk, so none carries a connection or
+    cookies from before Yahoo last changed the sign-in. With no network every chunk fails at once."""
+    batches = [tickers[i:i + QUOTE_CHUNK] for i in range(0, len(tickers), QUOTE_CHUNK)]
+    out: dict[str, dict] = {}
+    with _yahoo:
+        if len(batches) > 1:
+            with ThreadPoolExecutor(max_workers=min(len(batches), QUOTE_THREADS)) as pool:
+                answers = list(pool.map(lambda batch: _quote_batch(batch, fields), batches))
+        else:
+            answers = [_quote_batch(batch, fields) for batch in batches]
+        for i, got in enumerate(answers):
+            if isinstance(got, Exception):
+                log.warning("bulk_quote_failed batch=%d error=%r", i, got)
+            else:
+                out.update(got)
+    return out
+
+
+def _quote_batch(batch: list[str], fields: str) -> dict[str, dict] | Exception:
     from yfinance.data import YfData
 
-    out: dict[str, dict] = {}
-    for i in range(0, len(tickers), QUOTE_CHUNK):
-        batch = tickers[i:i + QUOTE_CHUNK]
-        try:
-            with _yahoo:
-                body = YfData().get_raw_json(QUOTE_URL, params={"symbols": ",".join(batch), "fields": fields},
-                                             timeout=PULL_TIMEOUT)
-            out.update({q["symbol"]: q for q in body["quoteResponse"]["result"]})
-        except Exception as e:
-            log.warning("bulk_quote_failed batch=%d error=%r", i // QUOTE_CHUNK, e)
-            if type(e).__name__ == "DNSError":
-                break
-    return out
+    try:
+        body = YfData().get_raw_json(QUOTE_URL, params={"symbols": ",".join(batch), "fields": fields}, timeout=PULL_TIMEOUT)
+        return {q["symbol"]: q for q in body["quoteResponse"]["result"]}
+    except Exception as e:
+        return e
 
 
 def _quote_bar(symbol: str, q: dict) -> dict | None:
@@ -296,29 +313,93 @@ def _quote_bar(symbol: str, q: dict) -> dict | None:
             "volume": float(q.get("regularMarketVolume") or 0)}
 
 
-def _merge_quote(bar: dict, stored: pd.DataFrame, today: date) -> pd.DataFrame | None:
-    """The stored history with today's bar replaced or added. Returns `stored` itself when the quote is nothing new,
-    which includes every name before the open, and None when it can't be placed: the store is behind by more than a
-    session, or the move is big enough to be a split. Those take the 5-day pull."""
+def _place_quote(bar: dict, stored: pd.DataFrame, today: date) -> str | None:
+    """Where a quote goes in the stored history: "same" when it is nothing new, which includes every name before the
+    open, "replace" when today's bar is already stored, "add" when it follows the last one, and None when it can't
+    be placed: the store is behind by more than a session, or the move is big enough to be a split."""
     day, last = bar["date"].date(), stored["date"].iloc[-1].date()
     if day < last or (day == last and day != today):
-        return stored
+        return "same"
     if day != today or (day > last and _session_before(day) != last):
         return None
-    keep = stored.iloc[:-1] if day == last else stored
-    if bar["symbol"] not in INDEXES and not keep.empty and abs(bar["close"] / keep["close"].iloc[-1] - 1) >= SUSPECT_MOVE:
+    before = stored["close"].iloc[:-1] if day == last else stored["close"]
+    if bar["symbol"] not in INDEXES and len(before) and abs(bar["close"] / before.iloc[-1] - 1) >= SUSPECT_MOVE:
         return None
-    row = pd.DataFrame([bar])
-    cols = list(stored.columns)
-    return pd.concat([keep, row[cols].astype(stored.dtypes.to_dict())], ignore_index=True)
+    return "replace" if day == last else "add"
 
 
-def collect_quotes(symbols: list[str]) -> dict:
-    """The dashboard's fastest pull: today's bar for every name from one bulk quote. It can't see a dividend or split
-    re-basing past prices, so the server runs `collect_recent` once a day behind it and the 4:30 PM job pulls five
-    full years. Anything the quote can't place goes to `collect_recent` straight away."""
+def _merge_quote(bar: dict, stored: pd.DataFrame, today: date) -> pd.DataFrame | None:
+    """The stored history with today's bar replaced or added. Returns `stored` itself when the quote is nothing new,
+    and None when it can't be placed (`_place_quote`). Those take the 5-day pull."""
+    place = _place_quote(bar, stored, today)
+    if place is None or place == "same":
+        return stored if place else None
+    keep = stored.iloc[:-1] if place == "replace" else stored
+    # The one new row, made in the stored columns' own types: 0.4 ms a name against 1 ms for building it loose and
+    # converting it, which was over two of a refresh's seconds across 2,037 names (2026-12-07).
+    row = pd.DataFrame({c: pd.array([bar[c]], dtype=stored[c].dtype) for c in stored.columns})
+    return pd.concat([keep, row], ignore_index=True)
+
+
+def pull_quotes(symbols: list[str]) -> dict[str, dict]:
+    """One bulk quote for these names, keyed by Yahoo's ticker, for `close_history` and `collect_quotes`."""
+    return _quotes([_ticker(s) for s in symbols])
+
+
+def _stored_closes(symbol: str, df: pd.DataFrame | None) -> tuple[np.ndarray, np.ndarray] | None:
+    """A name's stored days and closes as arrays, oldest first, from its stored bars `df`; kept until they change."""
+    if df is None or df.empty:
+        return None
+    hit = _close_cache.get(symbol)
+    if hit and hit[0] is df:
+        return hit[1], hit[2]
+    days, px = df["date"].to_numpy("datetime64[D]"), df["close"].to_numpy(float)
+    if len(days) > 1 and not (days[1:] > days[:-1]).all():   # out of order or a day twice: as a pivot would read it
+        mean = df.groupby("date")["close"].mean().sort_index()
+        days, px = mean.index.to_numpy("datetime64[D]"), mean.to_numpy(float)
+    _close_cache[symbol] = (df, days, px)
+    return days, px
+
+
+def close_history(symbols: list[str], quotes: dict[str, dict] | None = None) -> tuple[dict[str, tuple[np.ndarray, np.ndarray]], list[str]]:
+    """symbol -> (days, closes) from the stored daily bars, and with `quotes` (`pull_quotes`) today's price laid over
+    them in memory, by the same rules `collect_quotes` stores it with. Nothing is written, so this is the quickest way
+    to today's closes. Also returns the names whose quote was missing or couldn't be placed: they show their stored
+    closes until `collect_quotes` has pulled them. Treat the arrays as read-only."""
+    today = datetime.now(NY).date()
+    out, unplaced = {}, []
+    for s in symbols:
+        stored = _read(bars_path(s))
+        have = _stored_closes(s, stored)
+        if quotes is None:
+            if have:
+                out[s] = have
+            continue
+        q = quotes.get(_ticker(s))
+        bar = _quote_bar(s, q) if q else None
+        place = _place_quote(bar, stored, today) if bar and have else None
+        if place is None:
+            unplaced.append(s)
+        elif place != "same":
+            days, px = have
+            if place == "replace":
+                px = px.copy()
+                px[-1] = bar["close"]
+            else:
+                days, px = np.append(days, np.datetime64(bar["date"].date(), "D")), np.append(px, bar["close"])
+            have = (days, px)
+        if have:
+            out[s] = have
+    return out, unplaced
+
+
+def collect_quotes(symbols: list[str], quotes: dict[str, dict] | None = None, pull_behind: bool = True) -> dict:
+    """The dashboard's fastest stored pull: today's bar for every name from one bulk quote (`quotes` when the caller
+    has already pulled it). It can't see a dividend or split re-basing past prices, so the server runs
+    `collect_recent` once a day behind it and the 4:30 PM job pulls five full years. Anything the quote can't place
+    goes to `collect_recent` straight away, unless `pull_behind` is off and the caller sees to the `behind` names."""
     tickers = {_ticker(s): s for s in symbols}
-    quotes = _quotes(list(tickers))
+    quotes = _quotes(list(tickers)) if quotes is None else quotes
     today = datetime.now(NY).date()
 
     behind, changed = [], []
@@ -333,7 +414,7 @@ def collect_quotes(symbols: list[str]) -> dict:
             changed.append((merged, path))
     with ThreadPoolExecutor(max_workers=8) as pool:  # only the writes: the merging is faster on one thread
         list(pool.map(lambda c: _store(*c), changed))
-    stats = collect_recent(behind) if behind else {"full": [], "failed": [], "suspect": []}
+    stats = collect_recent(behind) if behind and pull_behind else {"full": [], "failed": [], "suspect": []}
     log.info("quotes_done symbols=%d behind=%d", len(symbols), len(behind))
     return {"symbols": len(symbols), "behind": behind, "full": stats["full"], "failed": stats["failed"], "suspect": stats["suspect"]}
 
@@ -401,9 +482,37 @@ def collect_intraday(symbols: list[str], days: int = 5) -> dict:
     return stats
 
 
-def load_intraday(symbols: list[str]) -> dict[str, pd.Series]:
+class IntradayCloses(dict):
+    """symbol -> 5-minute closes indexed by each bar's start in New York time: what `load_intraday` returns, and a
+    plain dict to anything that reads it as one. It also keeps each name's bar times and closes as arrays, so one
+    session's bars are found by a search, not by filtering the whole series each time. The stop replay
+    (paper/learn.py) asks for a session's bars several thousand times in one dashboard build."""
+
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self._arrays: dict[str, tuple[pd.Series, np.ndarray, np.ndarray, bool]] = {}
+
+    def session(self, symbol: str, start: int, end: int) -> tuple[np.ndarray, np.ndarray] | None:
+        """The name's bar times (UTC nanoseconds) and closes from `start` up to but not including `end`, in stored
+        order; None when the name has no bars at all."""
+        x = self.get(symbol)
+        if x is None:
+            return None
+        hit = self._arrays.get(symbol)
+        if hit is None or hit[0] is not x:
+            at = x.index.as_unit("ns").asi8
+            hit = self._arrays[symbol] = (x, at, x.to_numpy(), bool((at[1:] >= at[:-1]).all()))
+        _, at, px, in_order = hit
+        if in_order:
+            lo, hi = np.searchsorted(at, start, "left"), np.searchsorted(at, end, "left")
+            return at[lo:hi], px[lo:hi]
+        keep = (at >= start) & (at < end)
+        return at[keep], px[keep]
+
+
+def load_intraday(symbols: list[str]) -> IntradayCloses:
     """symbol -> stored 5-minute closes, indexed by each bar's start in New York time."""
-    out = {}
+    out = IntradayCloses()
     for s in symbols:
         df = _read(intraday_path(s))
         if df is not None and not df.empty:

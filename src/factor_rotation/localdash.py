@@ -29,6 +29,7 @@ D3 = "https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"
 LEDGER_FONTS = "https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
 # Chart lines for the Ledger look: the logo's navy first, then brass, then quieter hues that read on ivory.
 LEDGER_COLORS = ["#13294B", "#9A7430", "#2F7F86", "#7A4E7E", "#B5562B", "#5E6B85", "#6F7A2E", "#8A8F9C"]
+_local: dict | None = None   # the rows of the local copy this process last built, for `replace_sections`
 
 
 def _latest_brief() -> date | None:
@@ -113,14 +114,36 @@ def _html(page: str, market, replays=None, ledger: bool = False) -> str:
 """
 
 
+def _write_local(market, replays, look: str) -> None:
+    page = (DASHBOARD / "page.html").read_text()
+    DEFAULT_OUT.write_text(_html(page, market, replays=replays, ledger=look == "ledger"))
+    CLASSIC_OUT.write_text(_html(page, market, replays=replays))   # the look before Ledger stays one address away
+
+
+def replace_sections(rows: list[dict]) -> bool:
+    """Puts `rows` in place of the local copy's rows of the same sections and writes the page again, without building
+    anything else: the baskets-only refresh (serve.py). False when this process hasn't built the local copy yet."""
+    if _local is None or _local["market"] is None:
+        return False
+    sections = {r["section"] for r in rows}
+    old = _local["market"]
+    at = next((i for i, r in enumerate(old) if r.get("section") in sections), len(old))
+    _local["market"] = [*(r for r in old[:at] if r.get("section") not in sections), *rows,
+                        *(r for r in old[at:] if r.get("section") not in sections)]
+    _write_local(_local["market"], _local["replays"], _local["look"])
+    return True
+
+
 def build(out: Path = DEFAULT_OUT, as_of: date | None = None, workers=None, look: str = "ledger") -> dict:
+    global _local
     if look not in LOOKS:
         raise ValueError(f"look must be one of {LOOKS}, not {look!r}")
     market, market_note = _market_rows(as_of, workers)
     replays = _replay_data()
-    page = (DASHBOARD / "page.html").read_text()
-    out.write_text(_html(page, market, replays=replays, ledger=look == "ledger"))
-    if out == DEFAULT_OUT:  # the look before Ledger stays one address away and refreshes with the local copy
-        CLASSIC_OUT.write_text(_html(page, market, replays=replays))
+    if out == DEFAULT_OUT:  # the local copy, which refreshes with the Classic look beside it
+        _write_local(market, replays, look)
+        _local = {"market": market, "replays": replays, "look": look} if as_of is None else None
+    else:
+        out.write_text(_html((DASHBOARD / "page.html").read_text(), market, replays=replays, ledger=look == "ledger"))
     return {"out": str(out), "market_rows": len(market) if market is not None else None,
             "market": market_note, "replays": len((replays or {}).get("experiments") or [])}

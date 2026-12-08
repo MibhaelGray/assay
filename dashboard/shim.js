@@ -1,6 +1,6 @@
 // A stand-in for the claude.ai Dashboard runtime, so dashboard/page.html also works as a local file.
 // It implements only what the page uses: dash.calc, dash.draw, dash.data, dash.onData, dash.colors and
-// dash.setLink. Datasets come from window.__DASH_DATA__ ({ledger: [...], market: [...] or null}), embedded
+// dash.setLink. dash.setRows is the local server's own: it swaps a dataset's rows and draws the page again. Datasets come from window.__DASH_DATA__ ({ledger: [...], market: [...] or null}), embedded
 // by `fr dashboard`. A null dataset shows as "Failed to load", the same as a broken source online.
 (function () {
   const sources = window.__DASH_DATA__ || {};
@@ -52,6 +52,7 @@
     onData(cb) { listeners.push(cb); },
     setLink(id) { history.replaceState(null, '', `#${id}`); },
     redraw() { render(); },
+    setRows(id, rows) { sources[id] = rows; cache = {}; render(); },
     colors: ['#3b6fb6', '#d07a2a', '#3f9a6b', '#b8475c', '#7a5bb5', '#2b98a6', '#9c8a3a', '#6b7280'],
   };
 

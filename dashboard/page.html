@@ -900,6 +900,7 @@
     document.querySelectorAll('.fr-tabs [data-view-to]').forEach((b) => { if (b.dataset.viewTo === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (link) { try { dash.setLink(v); } catch (e) { /* the link is a convenience */ } }
     if (scroll) window.scrollTo({ top: 0 });
+    if (ui.onView) ui.onView(v);
     // Draw on the next frame so charts and bars measure the visible box with zero flash.
     requestAnimationFrame(() => { if (typeof dash.redraw === 'function') dash.redraw(); else window.dispatchEvent(new Event('resize')); });
     if (v === 'chart') loadChartNames().catch(() => {});
@@ -2581,15 +2582,35 @@ dash.draw('movers', (el) => {
   }
   if (isLocal) {
     refreshBtn.hidden = false;
+    // On the Baskets view the button refreshes only the baskets: one bulk quote and the basket rows, answered in
+    // under a second and drawn in place with no reload. Everywhere else it refreshes the whole page.
+    const basketsOnly = () => ui.view === 'baskets' && typeof dash.setRows === 'function';
+    const restLabel = () => { if (!refreshBtn.disabled) refreshBtn.textContent = basketsOnly() ? 'Refresh baskets' : 'Refresh data'; };
+    const BASKET_SECTIONS = new Set(['basket', 'basket_member']);
+    let noteTimer = null;
+    const say = (text, ms) => { clearTimeout(noteTimer); refreshNote.textContent = text; refreshNote.hidden = false; if (ms) noteTimer = setTimeout(() => { refreshNote.hidden = true; }, ms); };
+    ui.onView = restLabel;
+    restLabel();
     refreshBtn.addEventListener('click', async () => {
+      const quick = basketsOnly();
       refreshBtn.disabled = true;
       refreshBtn.textContent = 'Refreshing…';
       refreshNote.hidden = true;
-      const fail = (text) => { refreshBtn.disabled = false; refreshBtn.textContent = 'Refresh data'; refreshNote.textContent = text; refreshNote.hidden = false; };
+      const fail = (text) => { refreshBtn.disabled = false; restLabel(); say(text); };
       try {
-        const res = await fetch('/api/refresh', { method: 'POST' });
+        const res = await fetch(quick ? '/api/refresh/baskets' : '/api/refresh', { method: 'POST' });
         const body = await res.json();
         if (!res.ok) return fail(`Refresh failed: ${body.error}`);
+        if (quick) {
+          const market = dash.data('market');
+          if (market.status !== 'ok') return fail('Refresh failed: the page has no market rows. Refresh from another view first.');
+          dash.setRows('market', [...market.data.filter((r) => !BASKET_SECTIONS.has(r.section)), ...body.rows]);
+          refreshBtn.disabled = false; restLabel();
+          const n = body.waiting.length;
+          const late = n > 3 ? `${n} names` : body.waiting.join(', ');
+          say(`Baskets updated in ${body.seconds.toFixed(1)} s${n ? `, ${late} still on the stored price` : ''}`, 6000);
+          return;
+        }
         const warn = [`Updated in ${Math.round(body.seconds)} s`, ...body.failed.map((s) => `${s} failed`), ...body.suspect.map((s) => `${s} looks wrong`), ...(body.paper ? [body.paper] : []), ...(body.earnings ? [body.earnings] : [])];
         try { sessionStorage.setItem('fr-refresh-note', warn.join(', ')); sessionStorage.setItem('fr-scroll', String(window.scrollY)); } catch (e) { /* only a convenience */ }
         location.reload();

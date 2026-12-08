@@ -157,7 +157,7 @@ class CollectRecent(unittest.TestCase):
         self.assertEqual(out["full"], [])
         self.assertEqual(out["failed"], syms)
 
-    def test_quotes_stops_after_dns_error(self):
+    def test_quotes_with_no_network_fail_at_once_and_are_not_retried(self):
         class DNSError(Exception):
             pass
 
@@ -165,7 +165,20 @@ class CollectRecent(unittest.TestCase):
         with mock.patch("yfinance.data.YfData.get_raw_json", side_effect=DNSError("no dns")) as get_json:
             out = bars._quotes(syms)
         self.assertEqual(out, {})
-        self.assertEqual(get_json.call_count, 1)
+        self.assertEqual(get_json.call_count, 2)   # the two chunks, asked together: neither waits on the other
+
+    def test_quote_chunks_are_joined_and_a_failed_chunk_costs_only_its_names(self):
+        syms = [f"S{i:03d}" for i in range(bars.QUOTE_CHUNK * 2 + 5)]
+
+        def answer(url, params, timeout):
+            batch = params["symbols"].split(",")
+            if batch[0] == f"S{bars.QUOTE_CHUNK:03d}":
+                raise RuntimeError("dropped")
+            return {"quoteResponse": {"result": [{"symbol": t} for t in batch]}}
+
+        with mock.patch("yfinance.data.YfData.get_raw_json", side_effect=answer):
+            out = bars._quotes(syms)
+        self.assertEqual(sorted(out), [*syms[:bars.QUOTE_CHUNK], *syms[bars.QUOTE_CHUNK * 2:]])
 
 
 def quote(symbol="AAA", price=103.0, day="2026-11-10", **over):
@@ -448,6 +461,212 @@ class Fit(unittest.TestCase):
     def test_too_little_or_flat(self):
         self.assertIsNone(screen._fit(pd.Series(np.arange(20.0)), pd.Series(np.arange(20.0))))
         self.assertIsNone(screen._fit(pd.Series(np.arange(40.0)), pd.Series(np.ones(40))))
+
+
+class CloseHistory(unittest.TestCase):
+    """The baskets-only refresh lays today's quote over the stored closes in memory, by the rules the stored pull uses."""
+    TODAY = DAYS[-1].date()
+
+    def setUp(self):
+        bars._read_cache.clear()
+        bars._close_cache.clear()
+        self.reads = {bars.bars_path("AAA"): frame(DAYS[:-1], 100 + np.arange(29) * 0.1, "AAA"),
+                      bars.bars_path("BBB"): frame(DAYS, 50 + np.arange(30) * 0.1, "BBB")}
+
+    def history(self, quotes):
+        with mock.patch.object(bars.storage, "stamp", side_effect=lambda p: 1 if p in self.reads else None), \
+                mock.patch.object(bars.storage, "read", side_effect=lambda p: self.reads[p]), \
+                mock.patch.object(bars.storage, "write") as write, \
+                mock.patch.object(bars, "datetime", wraps=bars.datetime) as clock:
+            clock.now.return_value = pd.Timestamp(DAYS[-1]).to_pydatetime()
+            out = bars.close_history(["AAA", "BBB", "CCC"], quotes)
+        write.assert_not_called()
+        return out
+
+    def test_without_quotes_it_is_the_stored_closes(self):
+        hist, waiting = self.history(None)
+        self.assertEqual(set(hist), {"AAA", "BBB"})
+        self.assertEqual(waiting, [])
+        self.assertEqual(len(hist["AAA"][0]), 29)
+        self.assertEqual(hist["AAA"][1][-1], self.reads[bars.bars_path("AAA")]["close"].iloc[-1])
+
+    def test_a_quote_is_added_or_replaces_today_and_the_store_is_untouched(self):
+        day = self.TODAY.isoformat()
+        hist, waiting = self.history({"AAA": quote("AAA", price=103.0, day=day), "BBB": quote("BBB", price=53.5, day=day)})
+        self.assertEqual(waiting, ["CCC"])
+        days, px = hist["AAA"]
+        self.assertEqual((len(days), days[-1], px[-1]), (30, np.datetime64(day), 103.0))
+        days, px = hist["BBB"]
+        self.assertEqual((len(days), days[-1], px[-1], px[-2]), (30, np.datetime64(day), 53.5, 52.8))
+        self.assertEqual(self.reads[bars.bars_path("BBB")]["close"].iloc[-1], 52.9)
+
+    def test_a_quote_that_cannot_be_placed_leaves_the_stored_closes_and_is_named(self):
+        day = self.TODAY.isoformat()
+        hist, waiting = self.history({"AAA": quote("AAA", price=40.0, day=day), "BBB": quote("BBB", price=53.5, day="2026-11-09")})
+        self.assertEqual(waiting, ["AAA", "CCC"])   # a split-sized move; BBB's old quote is nothing new
+        self.assertEqual(len(hist["AAA"][0]), 29)
+        self.assertEqual(hist["BBB"][1][-1], 52.9)
+
+    def test_it_agrees_with_what_the_stored_pull_writes(self):
+        day = self.TODAY.isoformat()
+        quotes = {"AAA": quote("AAA", price=103.0, day=day), "BBB": quote("BBB", price=53.5, day=day)}
+        hist, _ = self.history(quotes)
+        for s in ("AAA", "BBB"):
+            merged = bars._merge_quote(bars._quote_bar(s, quotes[s]), self.reads[bars.bars_path(s)], self.TODAY)
+            self.assertEqual(list(hist[s][1]), list(merged["close"]))
+            self.assertEqual(list(hist[s][0]), list(merged["date"].to_numpy("datetime64[D]")))
+
+
+class Baskets(unittest.TestCase):
+    """The basket rows, checked against the plain pandas reading of the same closes."""
+
+    def setUp(self):
+        rng = np.random.default_rng(3)
+        days = np.array([d.to_datetime64() for d in pd.bdate_range("2026-07-01", periods=80)], "datetime64[D]")
+        walk = lambda start: start * np.cumprod(1 + rng.normal(0, 0.01, 80))  # noqa: E731
+        self.hist = {"AAA": (days, walk(100)), "BBB": (days[10:], walk(50)[10:]), "HDG": (days, walk(200)), "NEW": (days[-3:], walk(20)[-3:])}
+        self.lib = {"snapshot_at": "2026-07-01T16:00:00-04:00", "baskets": [
+            {"id": "full", "name": "Full", "hedge": "HDG", "members": [{"symbol": "AAA", "why": "a"}, {"symbol": "BBB"}]},
+            {"id": "thin", "name": "Thin", "hedge": "HDG", "hedge_change_pct": 0.5,
+             "members": [{"symbol": "AAA"}, {"symbol": "NEW"}, {"symbol": "GONE", "change_pct": 1.25}]}]}
+
+    def rows(self, **kw):
+        with mock.patch.object(market, "basket_library", return_value=self.lib), \
+                mock.patch.object(market.storage, "modified", return_value=None):
+            return market._baskets(self.hist, **kw)
+
+    def frame(self, names):
+        return pd.concat({s: pd.Series(self.hist[s][1], index=pd.DatetimeIndex(self.hist[s][0])) for s in names}, axis=1).sort_index()
+
+    def test_a_basket_with_every_bar_matches_pandas(self):
+        rows = self.rows()
+        b = next(r for r in rows if r["section"] == "basket" and r["id"] == "full")
+        closes = self.frame(["AAA", "BBB", "HDG"])
+        rets = closes.pct_change()
+        spread = (rets[["AAA", "BBB"]].mean(axis=1, skipna=False) - rets["HDG"]).dropna()
+        idx = (1 + spread).cumprod()
+        w = idx.iloc[-50:]
+        move = lambda s: round(float(closes[s].iloc[-1] / closes[s].iloc[-2] - 1) * 100, 2)  # noqa: E731
+        self.assertEqual(b["today_pct"], round((move("AAA") + move("BBB")) / 2, 2))
+        self.assertEqual(b["hedge_today_pct"], move("HDG"))
+        self.assertEqual(b["ret_5d"], round(float(idx.iloc[-1] / idx.iloc[-6] - 1), 4))
+        self.assertEqual(b["ret_20d"], round(float(idx.iloc[-1] / idx.iloc[-21] - 1), 4))
+        self.assertEqual(b["z_50d"], round(float((idx.iloc[-1] - w.mean()) / w.std()), 2))
+        self.assertEqual((b["missing_bars"], b["bars_through"]), (0, str(self.hist["AAA"][0][-1])))
+        m = next(r for r in rows if r["section"] == "basket_member" and r["basket"] == "full" and r["symbol"] == "BBB")
+        c = closes["BBB"].dropna()
+        self.assertEqual(m["ret_20d"], round(float(c.iloc[-1] / c.iloc[-21] - 1), 4))
+
+    def test_a_basket_missing_bars_shows_only_today(self):
+        rows = self.rows()
+        b = next(r for r in rows if r["section"] == "basket" and r["id"] == "thin")
+        self.assertEqual((b["missing_bars"], b["ret_5d"], b["z_50d"], b["snapshot_at"]), (1, None, None, self.lib["snapshot_at"]))
+        self.assertIsNotNone(b["today_pct"])   # the stored snapshot stands in for the name with no bars
+        members = {r["symbol"]: r for r in rows if r["section"] == "basket_member" and r["basket"] == "thin"}
+        self.assertEqual((members["GONE"]["change_pct"], members["GONE"]["bars_through"]), (1.25, None))
+        self.assertEqual((members["NEW"]["ret_5d"], members["NEW"]["bars_through"]), (None, str(self.hist["NEW"][0][-1])))
+
+    def test_the_quick_refresh_stamps_its_own_time(self):
+        at = pd.Timestamp("2026-10-20 11:00", tz="America/New_York").to_pydatetime()
+        self.assertEqual({r["snapshot_at"] for r in self.rows(snapshot_at=at) if r["section"] == "basket"}, {at.isoformat()})
+
+
+class BasketsOnlyRefresh(unittest.TestCase):
+    def setUp(self):
+        from factor_rotation import serve
+        self.serve = serve
+        for name, value in (("_stored_at", 0.0), ("_basket_pull", 0.0), ("BASKET_STORE_WAIT", 0.0)):
+            p = mock.patch.object(serve, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        serve._behind_failed.clear()
+
+    def test_it_answers_from_one_quote_and_stores_behind_the_answer(self):
+        serve = self.serve
+        with mock.patch.object(serve, "_basket_symbols", return_value=["AAA"]), \
+                mock.patch.object(serve.bars, "pull_quotes", return_value={"AAA": quote()}) as pull, \
+                mock.patch.object(serve.bars, "close_history", return_value=({"AAA": "closes"}, ["ZZZ"])) as hist, \
+                mock.patch.object(serve.market, "_baskets", return_value=[{"section": "basket"}]) as rows, \
+                mock.patch.object(serve.bars, "collect_quotes") as stored, \
+                mock.patch.object(serve.threading, "Thread") as thread:
+            out = serve.refresh_baskets()
+        pull.assert_called_once_with(["AAA"])
+        hist.assert_called_once_with(["AAA"], {"AAA": quote()})
+        self.assertEqual(rows.call_args.args[0], {"AAA": "closes"})
+        self.assertEqual((out["rows"], out["waiting"]), ([{"section": "basket"}], ["ZZZ"]))
+        stored.assert_not_called()   # the answer never waits on a write
+        self.assertIs(thread.call_args.kwargs["target"], serve._store_basket_quotes)
+
+    def test_no_quotes_is_an_error_not_a_stale_answer(self):
+        with mock.patch.object(self.serve, "_basket_symbols", return_value=["AAA"]), \
+                mock.patch.object(self.serve.bars, "pull_quotes", return_value={}):
+            self.assertRaises(RuntimeError, self.serve.refresh_baskets)
+
+    def store(self, pulled, behind=()):
+        serve = self.serve
+        with mock.patch.object(serve.bars, "collect_quotes", return_value={"behind": list(behind), "failed": [], "suspect": []}) as stored, \
+                mock.patch.object(serve.bars, "collect_recent", return_value={"full": [], "failed": [], "suspect": []}) as recent, \
+                mock.patch.object(serve.market, "_baskets", return_value=[{"section": "basket"}]), \
+                mock.patch.object(serve.localdash, "replace_sections") as page:
+            serve._store_basket_quotes(["AAA"], {"AAA": quote()}, pulled)
+        return stored, recent, page
+
+    def test_storing_writes_the_bars_and_the_page(self):
+        stored, recent, page = self.store(5.0)
+        stored.assert_called_once_with(["AAA"], {"AAA": quote()}, pull_behind=False)
+        recent.assert_not_called()
+        page.assert_called_once_with([{"section": "basket"}])
+        self.assertEqual(self.serve._stored_at, 5.0)
+
+    def test_older_quotes_never_replace_newer_ones(self):
+        self.serve._stored_at = 9.0   # a full refresh stored its quotes after this click pulled
+        stored, _, page = self.store(5.0)
+        stored.assert_not_called()
+        page.assert_not_called()
+        self.serve._stored_at, self.serve._basket_pull = 0.0, 7.0   # a later click is on its way
+        stored, _, _ = self.store(5.0)
+        stored.assert_not_called()
+
+    def test_a_name_whose_pull_failed_is_not_pulled_again_on_every_refresh(self):
+        serve = self.serve
+        serve._behind_failed.clear()
+        failed = {"full": [], "failed": ["SPLIT"], "suspect": []}
+        with mock.patch.object(serve.bars, "collect_recent", return_value=failed) as recent:
+            self.assertEqual(serve._pull_behind(["SPLIT"])["failed"], ["SPLIT"])
+            self.assertEqual(serve._pull_behind(["SPLIT"])["failed"], ["SPLIT"])   # waiting its turn, and the page says so
+        recent.assert_called_once_with(["SPLIT"])
+        serve._behind_failed["SPLIT"] -= serve.BEHIND_RETRY
+        with mock.patch.object(serve.bars, "collect_recent", return_value={"full": ["SPLIT"], "failed": [], "suspect": []}) as recent:
+            self.assertEqual(serve._pull_behind(["SPLIT", "NEW"])["failed"], [])
+        recent.assert_called_once_with(["SPLIT", "NEW"])
+        self.assertEqual(serve._behind_failed, {})
+
+    def test_when_the_quote_call_is_down_every_refresh_still_pulls_every_name(self):
+        serve = self.serve
+        serve._behind_failed.clear()
+        fine = {"full": [], "failed": [], "suspect": []}
+        with mock.patch.object(serve.bars, "collect_recent", return_value=fine) as recent:
+            serve._pull_behind(["AAA", "BBB"])
+            serve._pull_behind(["AAA", "BBB"])
+        self.assertEqual(recent.call_count, 2)
+
+
+class ReplaceSections(unittest.TestCase):
+    def test_new_rows_take_the_place_of_the_old_and_nothing_else_moves(self):
+        from factor_rotation import localdash
+        old = [{"section": "meta"}, {"section": "basket", "v": 1}, {"section": "basket_member", "v": 1}, {"section": "paper"}]
+        new = [{"section": "basket", "v": 2}, {"section": "basket_member", "v": 2}, {"section": "basket_member", "v": 3}]
+        with mock.patch.object(localdash, "_local", {"market": old, "replays": None, "look": "ledger"}), \
+                mock.patch.object(localdash, "_write_local") as write:
+            self.assertTrue(localdash.replace_sections(new))
+            self.assertEqual(localdash._local["market"], [{"section": "meta"}, *new, {"section": "paper"}])
+            write.assert_called_once_with(localdash._local["market"], None, "ledger")
+
+    def test_nothing_built_yet(self):
+        from factor_rotation import localdash
+        with mock.patch.object(localdash, "_local", None), mock.patch.object(localdash, "_write_local") as write:
+            self.assertFalse(localdash.replace_sections([{"section": "basket"}]))
+        write.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -1032,6 +1032,29 @@ class IntradayStopReplayTests(unittest.TestCase):
         how, hit = learn._intraday_hit(half, *args, {"AAA": self._bars(half, dipped)}, None, date(2026, 11, 28))
         self.assertEqual((how, hit[0].hour, hit[0].minute), ("hit", 12, 10))
 
+    def test_the_replay_reads_one_session_out_of_many_whatever_holds_the_bars(self):
+        # The dashboard gives the replay bars.IntradayCloses, which finds a session by search; a plain dict of the
+        # same series has to give the same answer. Bars stored out of order are read in stored order either way.
+        from factor_rotation import bars
+        from factor_rotation.paper import learn
+        before, day, after = date(2026, 11, 19), date(2026, 11, 20), date(2026, 11, 23)
+        mid = [100.0] * 78
+        mid[40] = 96.0        # the 12:50 bar: a hedged pair down 3% then, finished by the 12:55 check
+        many = {"AAA": pd.concat([self._bars(before, [90.0] * 78), self._bars(day, mid), self._bars(after, [80.0] * 78)]),
+                "HDG": pd.concat([self._bars(before, [50.0] * 78), self._bars(day, [50.5] * 78), self._bars(after, [60.0] * 78)])}
+        shuffled = {s: x.sample(frac=1, random_state=4) for s, x in many.items()}
+        args = (day, ["AAA", "HDG"], {"AAA": 1.0, "HDG": -1.0}, {"AAA": 100.0, "HDG": 50.0}, -4.5)
+        for ix in (many, bars.IntradayCloses(many)):
+            how, hit = learn._intraday_hit(*args, ix, None, date(2026, 11, 24))
+            self.assertEqual((how, hit[0].hour, hit[0].minute), ("hit", 12, 55))
+            self.assertEqual(hit[1], 1.0 * (96.0 / 100.0 - 1) + -1.0 * (50.5 / 50.0 - 1))
+        self.assertEqual(learn._intraday_hit(*args, shuffled, None, date(2026, 11, 24)),
+                         learn._intraday_hit(*args, bars.IntradayCloses(shuffled), None, date(2026, 11, 24)))
+        late = datetime.combine(day, datetime.min.time()).replace(hour=13, tzinfo=NY)   # acted on after the dip
+        self.assertEqual(learn._intraday_hit(*args, bars.IntradayCloses(many), late, date(2026, 11, 24)), ("clear", None))
+        times, px = bars.IntradayCloses(shuffled).session("AAA", *learn._session_span(day, learn.journal.close_time(day))[:2])
+        self.assertEqual((len(px), sorted(px)[0]), (78, 96.0))
+
     def test_missing_bars_wait_then_fall_back(self):
         from factor_rotation.paper import learn
         day = date(2026, 11, 20)

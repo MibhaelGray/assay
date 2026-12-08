@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from . import earnings, journal, storage
-from .bars import bars_path, load
+from .bars import bars_path, close_history, load
 from .config import NY
 from .universe import INDEXES, SECTORS, idea_universe
 
@@ -126,39 +126,64 @@ def basket_library() -> dict:
     return json.loads(p.read_text()) if p.exists() else {"baskets": []}
 
 
-def _day_move(closes: pd.Series, stored: float | None) -> float | None:
-    """The latest session's move in percent from daily bars, or the stored snapshot before bars exist."""
-    return (closes.iloc[-1] / closes.iloc[-2] - 1) * 100 if len(closes) > 1 else stored
+def _day_move(closes: np.ndarray, stored: float | None) -> float | None:
+    """The latest session's move in percent from daily closes, or the stored snapshot before bars exist."""
+    return (closes[-1] / closes[-2] - 1) * 100 if len(closes) > 1 else stored
 
 
-def _baskets() -> list[dict]:
+def _baskets(history: dict | None = None, snapshot_at: datetime | None = None) -> list[dict]:
     """The basket watchlist. Daily-bar stats need every member's bars; until `fr bars` has pulled a name, its
-    basket shows only the snapshot and says how many names are waiting."""
+    basket shows only the snapshot and says how many names are waiting.
+
+    `history` is `bars.close_history` for the baskets' names, given by the baskets-only refresh with today's quotes
+    laid over the stored bars and `snapshot_at` as the time of those quotes; without it the stored bars are read.
+    Every name's closes go into one table once, and each basket takes its columns from it."""
     lib = basket_library()
+    if history is None:
+        history = close_history(sorted({s for b in lib["baskets"] for s in [b["hedge"], *(m["symbol"] for m in b["members"])]}))[0]
+    names = [s for s, (days, _) in history.items() if len(days)]
+    col = {s: i for i, s in enumerate(names)}
+    all_days = np.unique(np.concatenate([history[s][0] for s in names])) if names else np.array([], "datetime64[D]")
+    table = np.full((len(all_days), len(names)), np.nan)
+    for s, i in col.items():
+        days, px = history[s]
+        table[np.searchsorted(all_days, days), i] = px
+    index = pd.DatetimeIndex(all_days)
+    own: dict[str, tuple[np.ndarray, pd.Timestamp | None]] = {}   # a name's own closes and its last day, worked out once
+
+    def closes_of(s: str) -> tuple[np.ndarray, pd.Timestamp | None]:
+        if s not in own:
+            if s in col:
+                px = table[:, col[s]]
+                there = np.flatnonzero(~np.isnan(px))
+                own[s] = (px[there], index[there[-1]] if len(there) else None)
+            else:
+                own[s] = (np.array([]), None)
+        return own[s]
+
     rows = []
     for b in lib["baskets"]:
         symbols = [m["symbol"] for m in b["members"]]
-        bars = load([*symbols, b["hedge"]])
-        closes = (bars.pivot_table(index="date", columns="symbol", values="close").sort_index()
-                  if not bars.empty else pd.DataFrame())
+        mine = [s for s in dict.fromkeys([*symbols, b["hedge"]]) if s in col]
+        part = table[:, [col[s] for s in mine]]
+        traded = ~np.isnan(part).all(axis=1)   # the days at least one of this basket's names has a close
+        closes = pd.DataFrame(part[traded], index=index[traded], columns=mine) if mine else pd.DataFrame()
         have = [s for s in symbols if s in closes.columns]
-        rets = closes.pct_change() if not closes.empty else closes
         member_rows = []
         for m in b["members"]:
             s = m["symbol"]
-            c = closes[s].dropna() if s in closes.columns else pd.Series(dtype=float)
+            c, last = closes_of(s)
             member_rows.append({
                 "section": "basket_member", "basket": b["id"], "symbol": s, "why": m.get("why", ""),
                 "avg_usd_volume_90d": m.get("avg_usd_volume_90d"), "change_pct": _num(_day_move(c, m.get("change_pct")), 2),
-                "ret_5d": _num(c.iloc[-1] / c.iloc[-6] - 1) if len(c) > 5 else None,
-                "ret_20d": _num(c.iloc[-1] / c.iloc[-21] - 1) if len(c) > 20 else None,
-                "bars_through": c.index[-1].date().isoformat() if len(c) else None,
+                "ret_5d": _num(c[-1] / c[-6] - 1) if len(c) > 5 else None,
+                "ret_20d": _num(c[-1] / c[-21] - 1) if len(c) > 20 else None,
+                "bars_through": last.date().isoformat() if len(c) else None,
             })
         moves = [r["change_pct"] for r in member_rows if r["change_pct"] is not None]
         basket_today = sum(moves) / len(moves) if len(moves) == len(symbols) else None
-        hedge_close = closes[b["hedge"]].dropna() if b["hedge"] in closes.columns else pd.Series(dtype=float)
-        hedge_today = _day_move(hedge_close, b.get("hedge_change_pct"))
-        pulled = storage.modified(bars_path(b["hedge"]))
+        hedge_today = _day_move(closes_of(b["hedge"])[0], b.get("hedge_change_pct"))
+        pulled = snapshot_at or storage.modified(bars_path(b["hedge"]))
         row = {
             "section": "basket", "id": b["id"], "name": b["name"], "hedge": b["hedge"], "story": b.get("story", ""),
             "watch": b.get("watch", ""), "caution": b.get("caution", ""), "source": b.get("source", ""),
@@ -172,6 +197,7 @@ def _baskets() -> list[dict]:
             rows += [row, *member_rows]
             continue
         # Equal weight, rebalanced daily: the basket's daily return is its members' average.
+        rets = closes.pct_change()
         spread = (rets[symbols].mean(axis=1, skipna=False) - rets[b["hedge"]]).dropna()
         idx = (1 + spread).cumprod()
         if len(idx) > 50:

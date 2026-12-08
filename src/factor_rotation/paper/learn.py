@@ -12,9 +12,11 @@ with what its original plan would have made. `brief()` puts all of it on one pag
 import json
 import math
 from datetime import date, datetime, time, timedelta
+from functools import lru_cache
 from pathlib import Path
 from statistics import mean, median
 
+import numpy as np
 import pandas as pd
 
 from .. import bars, journal, storage
@@ -149,6 +151,7 @@ def _checks(day: date, after: datetime | None = None) -> list[datetime]:
 
 
 HALF_DAY_SHORT = timedelta(minutes=15)   # Yahoo's 5-minute bars for a half day can stop this far before its close
+_FIVE_MINUTES = 5 * 60 * 10**9
 
 
 def _bars_reach_close(x: pd.Series, day: date, close: datetime) -> bool:
@@ -159,28 +162,73 @@ def _bars_reach_close(x: pd.Series, day: date, close: datetime) -> bool:
     return x.index[-1] >= close - slack
 
 
+@lru_cache(maxsize=512)
+def _session_span(day: date, closes_at: time) -> tuple[int, int, int]:
+    """`day`'s regular session as UTC nanoseconds: its open, its close (`closes_at`, journal.close_time), and the
+    latest a leg's last 5-minute bar may start for its bars to count as reaching the close (`_bars_reach_close`)."""
+    close = datetime.combine(day, closes_at, NY)
+    slack = HALF_DAY_SHORT if closes_at < time(16) else timedelta(minutes=5)
+    return (pd.Timestamp(datetime.combine(day, time(9, 30), NY)).value, pd.Timestamp(close).value,
+            pd.Timestamp(close - slack).value)
+
+
+def _session_bars(day: date, legs: list[str], ix: dict) -> dict[str, tuple[np.ndarray, np.ndarray]] | None:
+    """Each leg's 5-minute bar times and closes inside `day`'s session, or None when any leg's are missing or stop
+    short of the close."""
+    start, end, reach = _session_span(day, journal.close_time(day))
+    closes = ix if isinstance(ix, bars.IntradayCloses) else bars.IntradayCloses(ix)
+    out = {}
+    for s in legs:
+        got = closes.session(s, start, end)
+        if got is None or not len(got[0]) or got[0][-1] < reach:
+            return None
+        out[s] = got
+    return out
+
+
+@lru_cache(maxsize=512)
+def _check_times(day: date, step: timedelta, end: time) -> tuple[tuple[datetime, ...], np.ndarray]:
+    """`_checks(day)` and the same moments as UTC nanoseconds, kept for the day. `step` and `end` are in the key so a
+    changed STOP_EVERY or session end is never answered from before the change."""
+    checks = tuple(_checks(day))
+    return checks, np.array([pd.Timestamp(t).value for t in checks], "int64")
+
+
 def _intraday_hit(day: date, legs: list[str], w: dict, entry: dict, pct: float, ix: dict, after: datetime | None,
                   today: date, scale: dict[str, float] | None = None) -> tuple[str, tuple[datetime, float] | None]:
     """Replay a spread stop on `day`'s checks. ("hit", (when, return)) at the first check past it, ("clear", None)
     if none was, ("wait", None) while the day's 5-minute bars aren't stored yet, ("none", None) once they aren't
     coming. A check's price is the close of the last 5-minute bar that finished by then.
-    `scale` maps symbol -> f(day) / f(entry_day) so mid-hold dividends/splits stay exact on unadjusted 5m bars."""
-    close = datetime.combine(day, journal.close_time(day), NY)
-    open_ = datetime.combine(day, time(9, 30), NY)
-    series = {}
+    `scale` maps symbol -> f(day) / f(entry_day) so mid-hold dividends/splits stay exact on unadjusted 5m bars.
+
+    Every check is worked out at once: a leg's bar for a check is found by one search of the session's bar times,
+    and the return is the same arithmetic in the same order as one check at a time, so the numbers are the same
+    to the last bit (a dashboard build replays several thousand of these)."""
+    from . import entries
+
+    series = _session_bars(day, legs, ix)
+    if series is None:
+        return ("none", None) if (today - day).days > INTRADAY_WAIT else ("wait", None)
+    checks, at = _check_times(day, max(entries.STOP_EVERY, timedelta(minutes=5)), entries.entry_end(day))
+    if after is not None:
+        first = int(np.searchsorted(at, pd.Timestamp(after).value, "right"))   # only the checks after the pass was acted on
+        checks, at = checks[first:], at[first:]
+    if not len(at):
+        return "clear", None
+    seen = np.ones(len(at), bool)
+    ret = np.zeros(len(at))
     for s in legs:
-        x = ix.get(s)
-        x = x[(x.index >= open_) & (x.index < close)] if x is not None else None
-        if x is None or x.empty or not _bars_reach_close(x, day, close):
-            return ("none", None) if (today - day).days > INTRADAY_WAIT else ("wait", None)
-        series[s] = x
-    for t in _checks(day, after):
-        seen = {s: x[x.index <= t - timedelta(minutes=5)] for s, x in series.items()}
-        if any(v.empty for v in seen.values()):
-            continue
-        ret = sum(w[s] * ((seen[s].iloc[-1] * (scale.get(s, 1.0) if scale else 1.0)) / entry[s] - 1) for s in legs)
-        if ret * 100 <= pct:
-            return "hit", (t, ret)
+        times, px = series[s]
+        if (times[1:] >= times[:-1]).all():
+            last = np.searchsorted(times, at - _FIVE_MINUTES, "right") - 1   # the last bar that had finished by each check
+        else:   # bars stored out of order: the last one in stored order, as filtering the series gives
+            done = times[None, :] <= (at - _FIVE_MINUTES)[:, None]
+            last = np.where(done.any(axis=1), done.shape[1] - 1 - done[:, ::-1].argmax(axis=1), -1)
+        seen &= last >= 0
+        ret = ret + w[s] * ((px[np.maximum(last, 0)] * (scale.get(s, 1.0) if scale else 1.0)) / entry[s] - 1)
+    past = np.flatnonzero(seen & (ret * 100 <= pct))
+    if len(past):
+        return "hit", (checks[past[0]], ret[past[0]])
     return "clear", None
 
 
@@ -190,14 +238,7 @@ def _day_ready(day: date, legs: list[str], close: dict, ix: dict | None, replay:
         return False
     if not replay or (today - day).days > INTRADAY_WAIT:
         return True
-    close_dt = datetime.combine(day, journal.close_time(day), NY)
-    open_dt = datetime.combine(day, time(9, 30), NY)
-    for s in legs:
-        x = ix.get(s) if ix is not None else None
-        x = x[(x.index >= open_dt) & (x.index < close_dt)] if x is not None else None
-        if x is None or x.empty or not _bars_reach_close(x, day, close_dt):
-            return False
-    return True
+    return _session_bars(day, legs, ix if ix is not None else {}) is not None
 
 
 def _outright_and_hedged_legs(p: dict) -> tuple[tuple[list[str], list[str]], tuple[list[str], list[str]] | None]:
@@ -535,7 +576,8 @@ def outcomes() -> list[dict]:
     symbols = sorted({s for p in props for s in [*p["long"], *p["short"]]} | default_hedges | {"SPY", bench})
     px = bars.load(symbols)
     indexed = _index_bars(px)
-    ix = bars.load_intraday([s for s in symbols if s in set(intraday_symbols()) | default_hedges])
+    replayed = set(intraday_symbols()) | default_hedges   # once: this reads every proposal file
+    ix = bars.load_intraday([s for s in symbols if s in replayed])
     out = []
     for p in props:
         plan = outright = hedged = def_plan_res = None
