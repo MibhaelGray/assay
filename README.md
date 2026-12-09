@@ -130,6 +130,21 @@ uv run fr caps --meridian                 # refresh exact daily market caps from
 - **By-hand runs are dry runs.** Manual runs print what they would send unless given `--execute`. Set `FR_PAPER_SEND=0` to be sure.
 - **Passes can't trade.** Live passes run with a fixed command allowlist and record verdicts only; the order job trades them. Replay runs with zero tools and never touches `journal/` or the broker.
 
+## Auditing the record (`fr audit`)
+
+One command audits the verdict table, the closed trades and the Meridian feeds from a cache: about a second, about a hundred lines. An agent asked to audit anything here starts with `uv run fr audit guide`, which is the whole method, and does not read the CSVs or write scripts.
+
+```bash
+uv run fr audit guide                     # how to audit, what each number means, how far to trust it
+uv run fr audit                           # the standard report (add --refresh if a pass recorded since the daily rebuild)
+uv run fr audit cut fcf --side short      # any grouping, with filters (--where, --takes, --version, --since, --sandbox)
+uv run fr audit scan --side long          # every numeric column ranked by how steadily it sorts results
+uv run fr audit lake --remote             # each Meridian feed's newest row, and when R2 last rewrote it
+uv run fr audit replays v8_jury_fixed_ctrl v9_jury_fixed_primary   # two saved judge replays on shared passes
+```
+
+Results are scored from a price the book could trade (`te_bps`): a night verdict enters at the next regular open, and a verdict the book could not have entered is left out. Each stock verdict carries its point-in-time Meridian fundamentals (`m_*`). The cache lives in `data/audits/`, which research passes can neither read nor rebuild; a department's run sees sessions up to the lab's sandbox line only.
+
 ## Quick start
 
 ```bash

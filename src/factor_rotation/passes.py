@@ -61,6 +61,9 @@ DISALLOWED = [
     # The organisation's working files (org.py: reports, scorecards, the lab's results) and the replay lab's own
     # outcomes. Departments read results; a pass never does.
     "Read(**/data/org/**)", "Grep(**/data/org/**)", "Glob(**/data/org/**)",
+    # The audit of the verdict table (paper/audit.py) and what it keeps: every result, with more worked out from it.
+    "Read(**/data/audits/**)", "Grep(**/data/audits/**)", "Glob(**/data/audits/**)",
+    "Bash(uv run fr audit*)", "Bash(*fr audit*)",
     "Read(**/data/replays/**)", "Grep(**/data/replays/**)", "Glob(**/data/replays/**)",
     "Read(**/market_caps.json)", "Grep(**/market_caps.json)",
     "Read(**/market_caps_past.json)", "Grep(**/market_caps_past.json)",

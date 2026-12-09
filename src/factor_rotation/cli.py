@@ -171,6 +171,8 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--pull", action="store_true", help="first pull today's prices and the paper account, as the local Refresh button does")
     c.add_argument("--force", action="store_true", help="push even if the page hasn't changed")
 
+    sub.add_parser("audit", add_help=False,
+                   help="audit the verdict table from a cache: one compact report, then drill-downs. Start with `fr audit guide` (paper/audit.py)")
     c = sub.add_parser("replay", help="offline judge replay & paired A/B harness on frozen pass dossiers (paper/replay.py)")
     rsub = c.add_subparsers(dest="replay_cmd", required=True)
     rsub.add_parser("list", help="list replayable frozen passes and saved replay experiments")
@@ -297,7 +299,11 @@ def main(argv: list[str] | None = None) -> None:
     rj.add_argument("--meridian", action="store_true", help="include point-in-time Meridian SEC financials, dilution & FRED credit regime")
     rj.add_argument("--json", action="store_true", help="print machine-readable JSON")
 
-    a = p.parse_args(argv)
+    # `fr audit` parses its own options (paper/audit.py): everything after the word is handed to it as it is.
+    raw = list(sys.argv[1:] if argv is None else argv)
+    at = 2 if raw[:1] == ["--profile"] else 1 if raw[:1] and raw[0].startswith("--profile=") else 0
+    audit_args = raw[at + 1:] if raw[at:at + 1] == ["audit"] else None
+    a = p.parse_args(raw[:at + 1] if audit_args is not None else argv)
     if a.profile:
         profiles.apply(a.profile)
     elif os.environ.get("FR_PROFILE"):
@@ -574,6 +580,9 @@ def main(argv: list[str] | None = None) -> None:
         what = "published" if info["pushed"] else "nothing changed, not pushed"
         extra = "".join(f"; {k}: {info[k]}" for k in ("paper", "failed") if info.get(k))
         print(f"{what} at {info['at']} ({info['market']}): {info['url']}{extra}")
+    elif a.cmd == "audit":
+        from .paper import audit
+        audit.main(audit_args)
     elif a.cmd == "replay":
         _replay(a)
     elif a.cmd == "paper":
