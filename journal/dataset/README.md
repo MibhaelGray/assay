@@ -1,6 +1,6 @@
 # The verdict table
 
-Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-12-08T19:04-05:00, 1144 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
+Rebuilt by `uv run fr paper dataset` (the nightly job). Last built 2026-12-08T22:35-05:00, 1144 verdicts. Don't edit these files: they are rebuilt from the journal's day files, which stay the record.
 
 - `verdicts.csv`: one row per verdict, takes and passes alike. The verdict columns never change once recorded; the outcome columns fill in as plans and trades finish.
 - `versions.csv`: the version ledger (src/factor_rotation/paper/versions.py) with counts.
