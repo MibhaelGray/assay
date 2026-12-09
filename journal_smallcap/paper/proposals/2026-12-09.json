@@ -38,6 +38,45 @@
    },
    "prices_at": "2026-12-09T10:00:00-05:00",
    "phase": "regular"
+  },
+  {
+   "pass": "midday",
+   "at": "2026-12-09T13:20:54.144480-05:00",
+   "summary": "Narrow tape ahead of a likely Fed hike with small caps slightly firm; bank insider buys fight a weak rate-driven regional bank tape, and no-filing spikes warrant skepticism.",
+   "market": {
+    "SPY": "722.71 (-0.23%)",
+    "QQQ": "650.77 (+0.16%)",
+    "IWM": "271.17 (+0.25%)",
+    "ES": "7,248.25 (-0.18%)",
+    "NQ": "26,765.50 (+0.20%)",
+    "VIX": "21.54",
+    "10y": "4.97%",
+    "CL": "82.12 (-0.21%)",
+    "KRE": "65.16 (-0.72%)",
+    "KBE": "60.26 (-0.70%)",
+    "as_of": "12:20 PM CT, Yahoo via fr quotes"
+   },
+   "proposals": 10,
+   "takes": 2,
+   "reviews": 0,
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "prices_at": "2026-12-09T13:20:00-05:00",
+   "phase": "regular"
   }
  ],
  "proposals": [
@@ -1870,6 +1909,1310 @@
    "market_cap": 1160754782,
    "market_cap_as_of": "2026-12-06",
    "id": "2026-12-09-P14"
+  },
+  {
+   "name": "LKFN",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #8",
+   "signal": {
+    "why": "Form 4 discretionary buy (WELCH M SCOTT; +9.3% stake) totalling $278,000 (latest filed 2026-12-09)",
+    "chart": "today so far, 225 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day above the 200-day and rising (trend up); -2.8 ATR from the 20-day, RSI 29; volume 1.0x; daily ranges of the 10 sessions before today 1.26x the 50 before; resistance 56.09 (20-day low, +0.3%); support 52.96 (52-week low, -5.3%); ATR 1.52 (2.7%); hedge KBE: correlation +0.86, beta 1.05",
+    "numbers": {
+     "close": 55.92,
+     "ret_1d": -0.00374,
+     "ret_5d": -0.06441,
+     "ret_20d": -0.10096,
+     "atr": 1.52132,
+     "atr_pct": 0.02721,
+     "atr_pct_60d": 0.02526,
+     "gap_sd_120d": 0.00708,
+     "rsi": 28.99055,
+     "dist20_atr": -2.77686,
+     "vol_ratio": 0.99844,
+     "sma50": 59.35023,
+     "sma200": 59.10588,
+     "hi52": 64.15,
+     "lo52": 52.96273,
+     "usd_volume": 9150631.13842,
+     "tightness": 1.25628,
+     "trend": "up",
+     "sma50_change_20d": 0.00618,
+     "beta_spy": 0.42,
+     "ret_1d_beta_adj": -0.00268,
+     "price": 55.92,
+     "price_at": "2026-12-09T13:15:00-05:00",
+     "live_phase": "regular",
+     "live_move": -0.00374,
+     "live_move_atr": -0.13098,
+     "live_bars": 0,
+     "session_minutes": 225,
+     "tape_energy": 0.126,
+     "resid_atr_60d": 0.126,
+     "tr_atr_60d": 0.32
+    },
+    "score": 3.784,
+    "screen_tier": 1,
+    "screen_rank": 8,
+    "fresh": true,
+    "adjust": {},
+    "hedge": "KBE",
+    "hedge_fit": {
+     "corr_60d": 0.86,
+     "beta_60d": 1.05,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": null,
+    "also": [],
+    "door": "disclosure",
+    "route": "edgar_filing",
+    "primary_links": [
+     "https://www.sec.gov/Archives/edgar/data/721994/000118942226000037/wk-form4_1796835029.xml"
+    ],
+    "biotech": false
+   },
+   "long": [
+    "LKFN"
+   ],
+   "short": [
+    "KBE"
+   ],
+   "plan": {
+    "horizon_days": 6,
+    "stop": {
+     "spread_pct": -5.0
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -4.1
+    }
+   },
+   "decision": "take",
+   "conviction": 3,
+   "p_win": 60,
+   "reason": "[3/3 jury] Repeat director buyer near prior cost, RSI 29, strong Q3, tight KBE hedge.",
+   "reviewed": true,
+   "reasoning": {
+    "what_changed": "Director Welch bought $278K at $55.60 on 12/8; stock -2.8 ATR from 20d, RSI 29, near 52w low support.",
+    "story": "Serial insider buyer with record Q3 EPS $1.14, NIM up, $60M buyback through Apr 2027; selloff looks sector/rate driven.",
+    "chart": "Below 50/200d but oversold; 52w low 5% below; hedge KBE corr 0.86.",
+    "coming": "No company events in window; Fed decision today and 10y near 5% are main swing factors.",
+    "case_against": "Prior insider buys at $61 preceded further weakness; AFS losses rising and rates may keep pressuring banks."
+   },
+   "wrong_if": "Regional banks keep selling off after the Fed with no stabilization relative to KBE.",
+   "hedge_why": "Corr 0.86 isolates the stock-specific oversold bounce from sector rate beta.",
+   "through_earnings": null,
+   "stats": {
+    "corr_60d": 0.86,
+    "beta_60d": 1.05,
+    "sessions": 58
+   },
+   "hedge_ratio": 1.035,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 1,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 1387710607,
+   "market_cap_as_of": "2026-12-06",
+   "id": "2026-12-09-P15"
+  },
+  {
+   "name": "FSBC",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #10",
+   "signal": {
+    "why": "Form 4 discretionary buy (Perry-Smith Robert Truxtun; +1.9% stake) totalling $395,900 (latest filed 2026-12-08)",
+    "chart": "today so far, 225 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day above the 200-day and falling (trend mixed); -1.8 ATR from the 20-day, RSI 34; volume 0.4x; daily ranges of the 10 sessions before today 1.02x the 50 before; resistance 42.80 (200-day, +6.4%); support 39.50 (20-day low, -1.8%); ATR 1.11 (2.7%); hedge KRE: correlation +0.85, beta 0.90",
+    "numbers": {
+     "close": 40.21,
+     "ret_1d": 0.01772,
+     "ret_5d": -0.03457,
+     "ret_20d": -0.09212,
+     "atr": 1.10557,
+     "atr_pct": 0.02749,
+     "atr_pct_60d": 0.02756,
+     "gap_sd_120d": 0.01015,
+     "rsi": 34.04426,
+     "dist20_atr": -1.75159,
+     "vol_ratio": 0.43661,
+     "sma50": 42.96326,
+     "sma200": 42.79773,
+     "hi52": 49.7155,
+     "lo52": 33.21611,
+     "usd_volume": 6297399.4421,
+     "tightness": 1.02331,
+     "trend": "mixed",
+     "sma50_change_20d": -0.02571,
+     "beta_spy": 0.5,
+     "ret_1d_beta_adj": 0.01898,
+     "price": 40.21,
+     "price_at": "2026-12-09T13:15:00-05:00",
+     "live_phase": "regular",
+     "live_move": 0.01772,
+     "live_move_atr": 0.62509,
+     "live_bars": 0,
+     "session_minutes": 225,
+     "tape_energy": 0.874,
+     "resid_atr_60d": 0.874,
+     "tr_atr_60d": 0.84
+    },
+    "score": 3.566,
+    "screen_tier": 1,
+    "screen_rank": 10,
+    "fresh": false,
+    "adjust": {},
+    "hedge": "KRE",
+    "hedge_fit": {
+     "corr_60d": 0.85,
+     "beta_60d": 0.9,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": null,
+    "also": [],
+    "door": "disclosure",
+    "route": "edgar_filing",
+    "primary_links": [
+     "https://www.sec.gov/Archives/edgar/data/1275168/000162828026077780/wk-form4_1796693794.xml",
+     "https://www.sec.gov/Archives/edgar/data/1275168/000162828026078012/wk-form4_1796778439.xml"
+    ],
+    "biotech": false
+   },
+   "long": [
+    "FSBC"
+   ],
+   "short": [
+    "KRE"
+   ],
+   "plan": {
+    "horizon_days": 6,
+    "stop": {
+     "spread_pct": -4.1
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -4.1
+    }
+   },
+   "decision": "take",
+   "conviction": 3,
+   "p_win": 56,
+   "reason": "[3/3 jury] Meaningful director buying at 20d low, but dilution and thin volume temper it.",
+   "reviewed": true,
+   "reasoning": {
+    "what_changed": "Director bought $396K at about $39.5-39.7, about 10% below his July purchase; RSI 34.",
+    "story": "Solid Q3, CET1 12.5%, loan growth 10-12% guided, net cash large.",
+    "chart": "At 20d low 39.50, below both MAs, volume 0.4x; KRE corr 0.85.",
+    "coming": "No earnings in window; Fed and rates dominate.",
+    "case_against": "Share count +14.8% YoY with flat EPS, rising deposit costs and a break of 20d low is plausible."
+   },
+   "wrong_if": "Price breaks the 20d low and underperforms KRE on rate moves.",
+   "hedge_why": "Corr 0.85 sector hedge.",
+   "through_earnings": null,
+   "stats": {
+    "corr_60d": 0.85,
+    "beta_60d": 0.9,
+    "sessions": 58
+   },
+   "hedge_ratio": 0.93,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 2,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 970686885,
+   "market_cap_as_of": "2026-12-06",
+   "id": "2026-12-09-P16"
+  },
+  {
+   "name": "BY",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #5",
+   "signal": {
+    "why": "Form 4 discretionary buy (Stewart Pamela C; +24.5% stake) totalling $65,170 (latest filed 2026-12-09)",
+    "chart": "today so far, 225 minutes into the session, with volume projected to a full day; below the 50-day, above the 200-day; 50-day above the 200-day and falling (trend mixed); -2.5 ATR from the 20-day, RSI 33; volume 0.8x; daily ranges of the 10 sessions before today 1.00x the 50 before; resistance 37.60 (50-day, +5.3%); support 35.52 (200-day, -0.5%); ATR 0.78 (2.2%); hedge KRE: correlation +0.90, beta 0.84",
+    "numbers": {
+     "close": 35.7,
+     "ret_1d": 0.01047,
+     "ret_5d": -0.04724,
+     "ret_20d": -0.08037,
+     "atr": 0.78288,
+     "atr_pct": 0.02193,
+     "atr_pct_60d": 0.02054,
+     "gap_sd_120d": 0.00662,
+     "rsi": 32.86737,
+     "dist20_atr": -2.45822,
+     "vol_ratio": 0.82774,
+     "sma50": 37.60296,
+     "sma200": 35.52327,
+     "hi52": 39.88659,
+     "lo52": 28.33017,
+     "usd_volume": 7459634.30271,
+     "tightness": 1.00191,
+     "trend": "mixed",
+     "sma50_change_20d": -0.00103,
+     "beta_spy": 0.38,
+     "ret_1d_beta_adj": 0.01143,
+     "price": 35.7,
+     "price_at": "2026-12-09T13:15:00-05:00",
+     "live_phase": "regular",
+     "live_move": 0.01047,
+     "live_move_atr": 0.47528,
+     "live_bars": 0,
+     "session_minutes": 225,
+     "tape_energy": 0.8,
+     "resid_atr_60d": 0.799,
+     "tr_atr_60d": 1.16
+    },
+    "score": 4.22,
+    "screen_tier": 1,
+    "screen_rank": 5,
+    "fresh": true,
+    "adjust": {},
+    "hedge": "KRE",
+    "hedge_fit": {
+     "corr_60d": 0.9,
+     "beta_60d": 0.84,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": {
+     "date": "2027-01-21",
+     "when": "after_close",
+     "sessions_away": 29
+    },
+    "also": [],
+    "door": "disclosure",
+    "route": "edgar_filing",
+    "primary_links": [
+     "https://www.sec.gov/Archives/edgar/data/1702750/000197803326000004/form4-12092026_031225.xml"
+    ],
+    "biotech": false
+   },
+   "long": [
+    "BY"
+   ],
+   "short": [
+    "KRE"
+   ],
+   "plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -3.3
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -3.3
+    }
+   },
+   "decision": "pass",
+   "conviction": 2,
+   "p_win": 54,
+   "reason": "[2/3 jury] Tiny insider buy, softening credit, sitting on 200-day support.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[2/3 jury] Tiny insider buy, softening credit, sitting on 200-day support.",
+    "why_not": "[2/3 jury] Tiny insider buy, softening credit, sitting on 200-day support."
+   },
+   "stats": {
+    "corr_60d": 0.9,
+    "beta_60d": 0.84,
+    "sessions": 58
+   },
+   "hedge_ratio": 0.888,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 3,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 1572764129,
+   "market_cap_as_of": "2026-12-06",
+   "id": "2026-12-09-P17"
+  },
+  {
+   "name": "CTRN",
+   "kind": "stock",
+   "setup": "edgar_insider_buy",
+   "door": "disclosure",
+   "route": "edgar_filing",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #4",
+   "signal": {
+    "why": "Form 4 discretionary buy (cluster of 3 insiders; +28.7% stake) totalling $148,584 (latest filed 2026-12-09)",
+    "chart": "today so far, 225 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -1.2 ATR from the 20-day, RSI 38; volume 0.7x; daily ranges of the 10 sessions before today 1.47x the 50 before; resistance 45.95 (50-day, +22.3%); support 34.79 (52-week low, -7.4%); ATR 3.26 (8.7%); hedge XRT: correlation +0.74, beta 2.10",
+    "numbers": {
+     "close": 37.57,
+     "ret_1d": 0.0625,
+     "ret_5d": -0.04958,
+     "ret_20d": -0.19204,
+     "atr": 3.26363,
+     "atr_pct": 0.08687,
+     "atr_pct_60d": 0.0835,
+     "gap_sd_120d": 0.0189,
+     "rsi": 38.29515,
+     "dist20_atr": -1.23559,
+     "vol_ratio": 0.74934,
+     "sma50": 45.9478,
+     "sma200": 52.3905,
+     "hi52": 77.91,
+     "lo52": 34.79,
+     "usd_volume": 8235596.51383,
+     "tightness": 1.46665,
+     "trend": "down",
+     "sma50_change_20d": -0.13944,
+     "beta_spy": 1.11,
+     "ret_1d_beta_adj": 0.0653,
+     "price": 37.57,
+     "price_at": "2026-12-09T13:15:00-05:00",
+     "live_phase": "regular",
+     "live_move": 0.0625,
+     "live_move_atr": 0.67726,
+     "live_bars": 0,
+     "session_minutes": 225,
+     "tape_energy": 0.632,
+     "resid_atr_60d": 0.632,
+     "tr_atr_60d": 1.11
+    },
+    "score": 4.71,
+    "screen_tier": 1,
+    "screen_rank": 4,
+    "fresh": false,
+    "adjust": {},
+    "hedge": "XRT",
+    "hedge_fit": {
+     "corr_60d": 0.74,
+     "beta_60d": 2.1,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": null,
+    "also": [],
+    "door": "disclosure",
+    "route": "edgar_filing",
+    "primary_links": [
+     "https://www.sec.gov/Archives/edgar/data/1318484/000110465926135635/tm2631409-2_4seq1.xml",
+     "https://www.sec.gov/Archives/edgar/data/1318484/000110465926135638/tm2631409-3_4seq1.xml",
+     "https://www.sec.gov/Archives/edgar/data/1318484/000110465926135857/tm2631409-6_4seq1.xml"
+    ],
+    "biotech": false
+   },
+   "long": [
+    "CTRN"
+   ],
+   "short": [
+    "XRT"
+   ],
+   "plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -13.0
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -13.0
+    }
+   },
+   "decision": "pass",
+   "conviction": 1,
+   "p_win": 47,
+   "reason": "[0/3 jury] Small insider buys in a downtrend; very high volatility and beta.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[0/3 jury] Small insider buys in a downtrend; very high volatility and beta.",
+    "why_not": "[0/3 jury] Small insider buys in a downtrend; very high volatility and beta."
+   },
+   "stats": {
+    "corr_60d": 0.74,
+    "beta_60d": 2.1,
+    "sessions": 58
+   },
+   "hedge_ratio": 1.6,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 4,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 295550002,
+   "market_cap_as_of": "2026-12-06",
+   "id": "2026-12-09-P18"
+  },
+  {
+   "name": "ODC",
+   "kind": "stock",
+   "setup": "earnings_report",
+   "door": "disclosure",
+   "route": "earnings",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #2",
+   "signal": {
+    "why": "filed 8-K Item 2.02 (earnings release) on 2026-12-07; +8.1% today (+2.0 ATR)",
+    "chart": "today so far, 215 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); +0.2 ATR from the 20-day, RSI 49; volume 5.1x; daily ranges of the 10 sessions before today 0.88x the 50 before; resistance 75.03 (20-day high, +7.1%); support 64.26 (20-day low, -8.2%); ATR 2.83 (4.0%); hedge IWM: correlation +0.34, beta 0.61; it barely moves with the hedge, so this is close to an outright position",
+    "numbers": {
+     "close": 70.03,
+     "ret_1d": 0.08138,
+     "ret_5d": 0.06058,
+     "ret_20d": -0.05044,
+     "atr": 2.82829,
+     "atr_pct": 0.04039,
+     "atr_pct_60d": 0.0428,
+     "gap_sd_120d": 0.00763,
+     "rsi": 48.8953,
+     "dist20_atr": 0.19446,
+     "vol_ratio": 5.08586,
+     "sma50": 75.0917,
+     "sma200": 80.61476,
+     "hi52": 106.40063,
+     "lo52": 45.08461,
+     "usd_volume": 5653587.89368,
+     "tightness": 0.88369,
+     "trend": "down",
+     "sma50_change_20d": -0.09097,
+     "beta_spy": 0.58,
+     "ret_1d_beta_adj": 0.08284,
+     "price": 70.03,
+     "price_at": "2026-12-09T13:05:00-05:00",
+     "live_phase": "regular",
+     "live_move": 0.08138,
+     "live_move_atr": 2.01939,
+     "live_bars": 0,
+     "session_minutes": 215,
+     "tape_energy": 3.777,
+     "resid_atr_60d": 1.864,
+     "tr_atr_60d": 2.05
+    },
+    "score": 6.507,
+    "screen_tier": 1,
+    "screen_rank": 2,
+    "fresh": false,
+    "adjust": {},
+    "hedge": "IWM",
+    "hedge_fit": {
+     "corr_60d": 0.34,
+     "beta_60d": 0.61,
+     "chosen": "no fund moves with it (best CIBR +0.45); IWM by default",
+     "weak": true
+    },
+    "next_earnings": null,
+    "also": [
+     "tape_shock (E=3.8)"
+    ],
+    "door": "disclosure",
+    "route": "earnings",
+    "primary_links": [
+     "https://www.sec.gov/Archives/edgar/data/74046/000162828026077706/odc-20261207.htm"
+    ],
+    "biotech": false
+   },
+   "long": [
+    "ODC"
+   ],
+   "short": [
+    "IWM"
+   ],
+   "plan": {
+    "horizon_days": 4,
+    "stop": {
+     "spread_pct": -6.1
+    }
+   },
+   "default_plan": {
+    "horizon_days": 4,
+    "stop": {
+     "spread_pct": -6.1
+    }
+   },
+   "decision": "pass",
+   "conviction": 1,
+   "p_win": 45,
+   "reason": "[0/3 jury] Delayed unexplained pop after margin-pressured print; weak hedge fit.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[0/3 jury] Delayed unexplained pop after margin-pressured print; weak hedge fit.",
+    "why_not": "[0/3 jury] Delayed unexplained pop after margin-pressured print; weak hedge fit."
+   },
+   "stats": {
+    "corr_60d": 0.34,
+    "beta_60d": 0.61,
+    "sessions": 58
+   },
+   "hedge_ratio": 0.727,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 5,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 937090037,
+   "market_cap_as_of": "2026-12-06",
+   "id": "2026-12-09-P19"
+  },
+  {
+   "name": "WGO",
+   "kind": "stock",
+   "setup": "tape_shock",
+   "door": "market_move",
+   "route": "volume_shock",
+   "direction": "short",
+   "source": "live screen 2026-12-09 midday #3",
+   "signal": {
+    "why": "-2.2% (-0.7 ATR vs ITB) on 4.5x volume, projected to a full day, range 1.0 ATR (tape energy 3.1)",
+    "chart": "today so far, 225 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and rising (trend mixed); -2.0 ATR from the 20-day, RSI 40; volume 4.5x; daily ranges of the 10 sessions before today 0.86x the 50 before; resistance 28.35 (20-day low, +0.6%); support 21.95 (52-week low, -22.1%); ATR 1.34 (4.8%); hedge ITB: correlation +0.74, beta 1.22",
+    "numbers": {
+     "close": 28.185,
+     "ret_1d": -0.02203,
+     "ret_5d": -0.07862,
+     "ret_20d": -0.09635,
+     "atr": 1.34381,
+     "atr_pct": 0.04768,
+     "atr_pct_60d": 0.04581,
+     "gap_sd_120d": 0.01275,
+     "rsi": 39.58498,
+     "dist20_atr": -2.02875,
+     "vol_ratio": 4.54366,
+     "sma50": 28.7623,
+     "sma200": 30.08852,
+     "hi52": 48.43669,
+     "lo52": 21.95,
+     "usd_volume": 15126118.79158,
+     "tightness": 0.86127,
+     "trend": "mixed",
+     "sma50_change_20d": 0.04171,
+     "beta_spy": 0.48,
+     "ret_1d_beta_adj": -0.02082,
+     "price": 28.185,
+     "price_at": "2026-12-09T13:15:00-05:00",
+     "live_phase": "regular",
+     "live_move": -0.02203,
+     "live_move_atr": -0.4716,
+     "live_bars": 0,
+     "session_minutes": 225,
+     "tape_energy": 3.144,
+     "resid_atr_60d": -0.733,
+     "tr_atr_60d": 0.99
+    },
+    "score": 4.641,
+    "screen_tier": 2,
+    "screen_rank": 3,
+    "fresh": true,
+    "adjust": {},
+    "hedge": "ITB",
+    "hedge_fit": {
+     "corr_60d": 0.74,
+     "beta_60d": 1.22,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": null,
+    "also": [],
+    "door": "market_move",
+    "route": "volume_shock",
+    "biotech": false
+   },
+   "long": [
+    "ITB"
+   ],
+   "short": [
+    "WGO"
+   ],
+   "plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -7.2
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -7.2
+    }
+   },
+   "decision": "pass",
+   "conviction": 1,
+   "p_win": 44,
+   "reason": "[0/3 jury] Peer-read short without news; earnings Dec 18 and peers rising.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[0/3 jury] Peer-read short without news; earnings Dec 18 and peers rising.",
+    "why_not": "[0/3 jury] Peer-read short without news; earnings Dec 18 and peers rising."
+   },
+   "stats": {
+    "corr_60d": 0.74,
+    "beta_60d": 0.45,
+    "sessions": 60
+   },
+   "hedge_ratio": 1.154,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 6,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 852721666,
+   "market_cap_as_of": "2026-12-05",
+   "id": "2026-12-09-P20"
+  },
+  {
+   "name": "NEXA",
+   "kind": "stock",
+   "setup": "tape_shock",
+   "door": "market_move",
+   "route": "volume_shock",
+   "direction": "short",
+   "source": "live screen 2026-12-09 midday #6",
+   "signal": {
+    "why": "filed Form 6-K on 2026-12-07; -4.7% (-0.8 ATR vs COPX) on 3.1x volume, projected to a full day, range 0.8 ATR (tape energy 2.4)",
+    "chart": "today so far, 220 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -0.4 ATR from the 20-day, RSI 44; volume 3.1x; daily ranges of the 10 sessions before today 1.08x the 50 before; resistance 11.59 (50-day, +9.4%); support 9.44 (20-day low, -10.9%); ATR 0.53 (5.0%); hedge COPX: correlation +0.88, beta 1.05",
+    "numbers": {
+     "close": 10.59,
+     "ret_1d": -0.0468,
+     "ret_5d": -0.03815,
+     "ret_20d": -0.12043,
+     "atr": 0.53344,
+     "atr_pct": 0.05037,
+     "atr_pct_60d": 0.06222,
+     "gap_sd_120d": 0.02827,
+     "rsi": 44.26964,
+     "dist20_atr": -0.41148,
+     "vol_ratio": 3.05836,
+     "sma50": 11.5874,
+     "sma200": 12.76959,
+     "hi52": 16.71704,
+     "lo52": 7.03719,
+     "usd_volume": 5997040.8989,
+     "tightness": 1.0802,
+     "trend": "down",
+     "sma50_change_20d": -0.07316,
+     "beta_spy": 1.78,
+     "ret_1d_beta_adj": -0.04231,
+     "price": 10.59,
+     "price_at": "2026-12-09T13:10:00-05:00",
+     "live_phase": "regular",
+     "live_move": -0.0468,
+     "live_move_atr": -0.97713,
+     "live_bars": 0,
+     "session_minutes": 220,
+     "tape_energy": 2.395,
+     "resid_atr_60d": -0.797,
+     "tr_atr_60d": 0.8
+    },
+    "score": 4.16,
+    "screen_tier": 2,
+    "screen_rank": 6,
+    "fresh": true,
+    "adjust": {},
+    "hedge": "COPX",
+    "hedge_fit": {
+     "corr_60d": 0.88,
+     "beta_60d": 1.05,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": null,
+    "also": [
+     "edgar_6k"
+    ],
+    "door": "market_move",
+    "route": "volume_shock",
+    "primary_links": [
+     "https://www.sec.gov/Archives/edgar/data/1713930/000129281426005464/nexa20261207_6k.htm"
+    ],
+    "biotech": false
+   },
+   "long": [
+    "COPX"
+   ],
+   "short": [
+    "NEXA"
+   ],
+   "plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -7.6
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -7.6
+    }
+   },
+   "decision": "pass",
+   "conviction": 1,
+   "p_win": 40,
+   "reason": "[0/3 jury] Proxy-only trigger, deal-anchored price, conflicting move data; no short edge.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[0/3 jury] Proxy-only trigger, deal-anchored price, conflicting move data; no short edge.",
+    "why_not": "[0/3 jury] Proxy-only trigger, deal-anchored price, conflicting move data; no short edge."
+   },
+   "stats": {
+    "corr_60d": 0.88,
+    "beta_60d": 0.73,
+    "sessions": 58
+   },
+   "hedge_ratio": 1.035,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 7,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 1474046070,
+   "market_cap_as_of": "2026-12-06",
+   "id": "2026-12-09-P21"
+  },
+  {
+   "name": "BTU",
+   "kind": "stock",
+   "setup": "tape_shock",
+   "door": "market_move",
+   "route": "volume_shock",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #7",
+   "signal": {
+    "why": "+3.1% (+0.1 ATR vs OIH) on 3.1x volume, projected to a full day, range 0.5 ATR (tape energy 2.3); small-cap base rate: heavy-volume no-filing spike fades ~40-50 bp next session (confirm real news before going long)",
+    "chart": "today so far, 225 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -1.0 ATR from the 20-day, RSI 37; volume 3.1x; daily ranges of the 10 sessions before today 1.04x the 50 before; resistance 18.06 (20-day high, +14.9%); support 15.11 (52-week low, -3.8%); ATR 0.92 (5.8%); hedge OIH: correlation +0.59, beta 1.06",
+    "numbers": {
+     "close": 15.72,
+     "ret_1d": 0.03082,
+     "ret_5d": -0.12228,
+     "ret_20d": -0.04996,
+     "atr": 0.91542,
+     "atr_pct": 0.05823,
+     "atr_pct_60d": 0.0716,
+     "gap_sd_120d": 0.01574,
+     "rsi": 37.37732,
+     "dist20_atr": -0.96709,
+     "vol_ratio": 3.10898,
+     "sma50": 20.03712,
+     "sma200": 25.3935,
+     "hi52": 40.70398,
+     "lo52": 15.115,
+     "usd_volume": 40041128.91502,
+     "tightness": 1.04144,
+     "trend": "down",
+     "sma50_change_20d": -0.17281,
+     "beta_spy": 0.89,
+     "ret_1d_beta_adj": 0.03307,
+     "price": 15.72,
+     "price_at": "2026-12-09T13:15:00-05:00",
+     "live_phase": "regular",
+     "live_move": 0.03082,
+     "live_move_atr": 0.49976,
+     "live_bars": 0,
+     "session_minutes": 225,
+     "tape_energy": 2.293,
+     "resid_atr_60d": 0.088,
+     "tr_atr_60d": 0.54
+    },
+    "score": 4.088,
+    "screen_tier": 2,
+    "screen_rank": 7,
+    "fresh": true,
+    "adjust": {},
+    "hedge": "OIH",
+    "hedge_fit": {
+     "corr_60d": 0.59,
+     "beta_60d": 1.06,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": {
+     "date": "2027-02-04",
+     "when": "before_open",
+     "sessions_away": 38
+    },
+    "also": [],
+    "door": "market_move",
+    "route": "volume_shock",
+    "biotech": false,
+    "smallcap_warning": "heavy-volume no-filing spike fades ~40-50 bp next session (confirm real news before going long)"
+   },
+   "long": [
+    "BTU"
+   ],
+   "short": [
+    "OIH"
+   ],
+   "plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -8.7
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -8.7
+    }
+   },
+   "decision": "pass",
+   "conviction": 1,
+   "p_win": 39,
+   "reason": "[0/3 jury] No-filing sector-beta spike in a downtrend; fade likely.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[0/3 jury] No-filing sector-beta spike in a downtrend; fade likely.",
+    "why_not": "[0/3 jury] No-filing sector-beta spike in a downtrend; fade likely."
+   },
+   "stats": {
+    "corr_60d": 0.59,
+    "beta_60d": 1.06,
+    "sessions": 60
+   },
+   "hedge_ratio": 1.042,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 8,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 2081442500,
+   "market_cap_as_of": "2026-12-05",
+   "id": "2026-12-09-P22"
+  },
+  {
+   "name": "KODK",
+   "kind": "stock",
+   "setup": "tape_shock",
+   "door": "market_move",
+   "route": "volume_shock",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #9",
+   "signal": {
+    "why": "+3.5% (+0.4 ATR vs XAR) on 3.1x volume, projected to a full day, range 0.9 ATR (tape energy 2.3); small-cap base rate: heavy-volume no-filing spike fades ~40-50 bp next session (confirm real news before going long)",
+    "chart": "today so far, 225 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -0.7 ATR from the 20-day, RSI 43; volume 3.1x; daily ranges of the 10 sessions before today 0.94x the 50 before; resistance 8.72 (50-day, +10.2%); support 7.64 (20-day low, -3.6%); ATR 0.34 (4.3%); hedge XAR: correlation +0.54, beta 0.77",
+    "numbers": {
+     "close": 7.92,
+     "ret_1d": 0.03529,
+     "ret_5d": -0.02101,
+     "ret_20d": -0.04463,
+     "atr": 0.33914,
+     "atr_pct": 0.04282,
+     "atr_pct_60d": 0.04858,
+     "gap_sd_120d": 0.01976,
+     "rsi": 42.72197,
+     "dist20_atr": -0.70178,
+     "vol_ratio": 3.07947,
+     "sma50": 8.7242,
+     "sma200": 9.37515,
+     "hi52": 14.87,
+     "lo52": 6.41,
+     "usd_volume": 6198966.14263,
+     "tightness": 0.94283,
+     "trend": "down",
+     "sma50_change_20d": -0.05145,
+     "beta_spy": 0.73,
+     "ret_1d_beta_adj": 0.03714,
+     "price": 7.92,
+     "price_at": "2026-12-09T13:15:00-05:00",
+     "live_phase": "regular",
+     "live_move": 0.03529,
+     "live_move_atr": 0.79269,
+     "live_bars": 0,
+     "session_minutes": 225,
+     "tape_energy": 2.307,
+     "resid_atr_60d": 0.402,
+     "tr_atr_60d": 0.86
+    },
+    "score": 3.852,
+    "screen_tier": 2,
+    "screen_rank": 9,
+    "fresh": true,
+    "adjust": {},
+    "hedge": "XAR",
+    "hedge_fit": {
+     "corr_60d": 0.54,
+     "beta_60d": 0.77,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": null,
+    "also": [],
+    "door": "market_move",
+    "route": "volume_shock",
+    "biotech": false,
+    "smallcap_warning": "heavy-volume no-filing spike fades ~40-50 bp next session (confirm real news before going long)"
+   },
+   "long": [
+    "KODK"
+   ],
+   "short": [
+    "XAR"
+   ],
+   "plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -6.4
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -6.4
+    }
+   },
+   "decision": "pass",
+   "conviction": 1,
+   "p_win": 39,
+   "reason": "[0/3 jury] No-filing spike, downtrend, fade base rate.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[0/3 jury] No-filing spike, downtrend, fade base rate.",
+    "why_not": "[0/3 jury] No-filing spike, downtrend, fade base rate."
+   },
+   "stats": {
+    "corr_60d": 0.54,
+    "beta_60d": 0.77,
+    "sessions": 58
+   },
+   "hedge_ratio": 0.839,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 9,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 750465000,
+   "market_cap_as_of": "2026-12-06",
+   "id": "2026-12-09-P23"
+  },
+  {
+   "name": "HE",
+   "kind": "stock",
+   "setup": "tape_shock",
+   "door": "market_move",
+   "route": "volume_shock",
+   "direction": "long",
+   "source": "live screen 2026-12-09 midday #1",
+   "signal": {
+    "why": "+3.3% (+0.7 ATR vs JETS) on 5.6x volume, projected to a full day, range 2.7 ATR (tape energy 3.5); small-cap base rate: heavy-volume no-filing spike fades ~40-50 bp next session (confirm real news before going long); SEC 10-Q cash runway ~1.5Q",
+    "chart": "today so far, 230 minutes into the session, with volume projected to a full day; below the 50 and 200-day; 50-day below the 200-day and falling (trend down); -0.2 ATR from the 20-day, RSI 47; volume 5.6x; daily ranges of the 10 sessions before today 0.93x the 50 before; resistance 8.46 (50-day, +4.5%); support 7.55 (52-week low, -6.7%); ATR 0.33 (4.0%); hedge JETS: correlation +0.53, beta 0.53",
+    "numbers": {
+     "close": 8.095,
+     "ret_1d": 0.03253,
+     "ret_5d": 0.01441,
+     "ret_20d": -0.10848,
+     "atr": 0.32547,
+     "atr_pct": 0.04021,
+     "atr_pct_60d": 0.04001,
+     "gap_sd_120d": 0.01091,
+     "rsi": 46.82096,
+     "dist20_atr": -0.21123,
+     "vol_ratio": 5.60465,
+     "sma50": 8.4567,
+     "sma200": 12.13152,
+     "hi52": 17.38,
+     "lo52": 7.55,
+     "usd_volume": 28717966.94202,
+     "tightness": 0.93228,
+     "trend": "down",
+     "sma50_change_20d": -0.0833,
+     "beta_spy": 0.51,
+     "ret_1d_beta_adj": 0.03381,
+     "price": 8.095,
+     "price_at": "2026-12-09T13:20:00-05:00",
+     "live_phase": "regular",
+     "live_move": 0.03253,
+     "live_move_atr": 0.89556,
+     "live_bars": 0,
+     "session_minutes": 230,
+     "tape_energy": 3.547,
+     "resid_atr_60d": 0.677,
+     "tr_atr_60d": 2.73
+    },
+    "score": 6.657,
+    "screen_tier": 2,
+    "screen_rank": 1,
+    "fresh": true,
+    "adjust": {},
+    "hedge": "JETS",
+    "hedge_fit": {
+     "corr_60d": 0.53,
+     "beta_60d": 0.53,
+     "chosen": "the best match of 42 funds",
+     "weak": false
+    },
+    "next_earnings": {
+     "date": "2027-02-26",
+     "when": "after_close",
+     "sessions_away": 54
+    },
+    "also": [
+     "low_runway:1.5Q"
+    ],
+    "door": "market_move",
+    "route": "volume_shock",
+    "biotech": false,
+    "smallcap_warning": "heavy-volume no-filing spike fades ~40-50 bp next session (confirm real news before going long)"
+   },
+   "long": [
+    "HE"
+   ],
+   "short": [
+    "JETS"
+   ],
+   "plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -6.0
+    }
+   },
+   "default_plan": {
+    "horizon_days": 5,
+    "stop": {
+     "spread_pct": -6.0
+    }
+   },
+   "decision": "pass",
+   "conviction": 1,
+   "p_win": 35,
+   "reason": "[0/3 jury] No-news spike, 1.5Q runway, financing and dividend risk.",
+   "reviewed": true,
+   "reasoning": null,
+   "wrong_if": null,
+   "hedge_why": null,
+   "through_earnings": null,
+   "pass_case": {
+    "case_for": "compact",
+    "case_against": "[0/3 jury] No-news spike, 1.5Q runway, financing and dividend risk.",
+    "why_not": "[0/3 jury] No-news spike, 1.5Q runway, financing and dividend risk."
+   },
+   "stats": {
+    "corr_60d": 0.52,
+    "beta_60d": 0.54,
+    "sessions": 60
+   },
+   "hedge_ratio": 0.671,
+   "session": "2026-12-09",
+   "pass": "midday",
+   "recorded_at": "2026-12-09T13:20:54.144480-05:00",
+   "scale": 2,
+   "judge": "claude-fable-5-2",
+   "version": "v9",
+   "fingerprint": {
+    "id": "3aaf193bacae",
+    "skill": "ce9ab9d63f1b",
+    "prompts": "5ff3579113d1",
+    "screen": "3ada7c463fa2",
+    "sizing": "2cf3eaa565cc",
+    "models": "2624d28ff788",
+    "judge_model": "claude-fable-5-2",
+    "judge_effort": "high",
+    "agent_model": "claude-sonnet-5-5",
+    "agent_effort": "medium",
+    "commit": "a89012531c+edits"
+   },
+   "rank": 10,
+   "ranked": 10,
+   "tier": "smallcap",
+   "market_cap": 1383551312,
+   "market_cap_as_of": "2026-12-05",
+   "id": "2026-12-09-P24"
   }
  ]
 }
