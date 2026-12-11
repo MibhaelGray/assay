@@ -165,8 +165,18 @@ def pull(sleep=None, now=None) -> dict:
     kept, pulled = old.get("names", {}), old.get("pulled", {})
     names = symbols()
     todo = _due(names, kept, pulled, now.date())
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        got = dict(zip(todo, pool.map(_dates, todo)))
+    if len(todo) >= 10:
+        with ThreadPoolExecutor(max_workers=min(WORKERS, 3)) as pool:
+            got = dict(zip(todo[:3], pool.map(_dates, todo[:3])))
+        if all(rows is None for rows in got.values()):
+            dest = _path()
+            log.warning("earnings_aborted_offline names=%d", len(todo))
+            return {"path": str(dest), "names": len(kept), "pulled": len(todo), "failed": sorted(todo), "offline": True}
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            got.update(dict(zip(todo[3:], pool.map(_dates, todo[3:]))))
+    else:
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            got = dict(zip(todo, pool.map(_dates, todo)))
     for wait, workers in RETRIES:
         again = [s for s, rows in got.items() if rows is None]
         if not again:
