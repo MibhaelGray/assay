@@ -157,6 +157,32 @@ class CollectRecent(unittest.TestCase):
         self.assertEqual(out["full"], [])
         self.assertEqual(out["failed"], syms)
 
+    def test_collect_aborts_after_probe_when_offline(self):
+        syms = [f"S{i:02d}" for i in range(12)]
+        with mock.patch("yfinance.download", return_value=pd.DataFrame()) as down, \
+                mock.patch.object(bars, "_save") as save:
+            out = bars.collect(syms)
+        self.assertEqual(down.call_count, 1)
+        self.assertEqual(len(down.call_args.args[0]), 3)
+        save.assert_not_called()
+        self.assertEqual(out["failed"], syms)
+        self.assertEqual(out["suspect"], [])
+
+    def test_collect_continues_after_successful_probe(self):
+        syms = [f"S{i:02d}" for i in range(12)]
+
+        def fake_download(names, **kwargs):
+            return self.download({t: [100.0] * 5 for t in names})
+
+        with mock.patch("yfinance.download", side_effect=fake_download) as down, \
+                mock.patch.object(bars, "_save", return_value=True) as save:
+            out = bars.collect(syms)
+        self.assertEqual(down.call_count, 2)
+        self.assertEqual(len(down.call_args_list[0].args[0]), 3)
+        self.assertEqual(len(down.call_args_list[1].args[0]), 9)
+        self.assertEqual(save.call_count, 12)
+        self.assertEqual(out["failed"], [])
+
     def test_quotes_with_no_network_fail_at_once_and_are_not_retried(self):
         class DNSError(Exception):
             pass

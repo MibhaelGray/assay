@@ -422,16 +422,21 @@ def collect_quotes(symbols: list[str], quotes: dict[str, dict] | None = None, pu
 def collect(symbols: list[str], period: str = "5y") -> dict:
     import yfinance as yf
     failed, suspect = [], []
-    for i in range(0, len(symbols), CHUNK):
-        chunk = symbols[i:i + CHUNK]
+    probing = len(symbols) >= 10
+    chunks = [symbols[:3], *(symbols[i:i + CHUNK] for i in range(3, len(symbols), CHUNK))] if probing else [
+        symbols[i:i + CHUNK] for i in range(0, len(symbols), CHUNK)
+    ]
+    for idx, chunk in enumerate(chunks):
         tickers = {_ticker(s): s for s in chunk}
         with _yahoo:
             data = yf.download(list(tickers), period=period, interval="1d", auto_adjust=False, actions=True, group_by="ticker",
                                threads=True, timeout=15, progress=False)
-        for ticker, symbol in tickers.items():
-            df = pd.DataFrame()
-            if ticker in data.columns.get_level_values(0):
-                df = _frame(symbol, data[ticker])
+        columns = set(data.columns.get_level_values(0)) if not data.empty else set()
+        frames = [(symbol, _frame(symbol, data[ticker]) if ticker in columns else pd.DataFrame()) for ticker, symbol in tickers.items()]
+        if probing and idx == 0 and not any(not df.empty for _, df in frames):
+            log.warning("bars_aborted_offline symbols=%d", len(symbols))
+            return {"symbols": len(symbols), "failed": list(symbols), "suspect": []}
+        for symbol, df in frames:
             if not _save(symbol, df):
                 failed.append(symbol)
             elif symbol not in INDEXES and _suspect(df):
