@@ -222,11 +222,33 @@ def _metric_float(d: dict[str, Any], *keys: str, default: float) -> float:
     return default
 
 
-def error_postmortem(exp_name: str, *, top_k: int = 8, root: Path | None = None) -> dict[str, Any]:
-    """Extract worst losing takes and biggest missed winners from a replay experiment for targeted mutations."""
-    _, props = replay._load_experiment_proposals(exp_name, root=root)
-    if not props:
+def error_postmortem(
+    exp_name: str,
+    *,
+    top_k: int = 8,
+    root: Path | None = None,
+    include_vault: bool = False,
+) -> dict[str, Any]:
+    """Extract worst losing takes and biggest missed winners from a replay experiment for targeted mutations.
+
+    Filters strictly to `session <= sandbox_until` by default so the Holdout Vault never leaks into lab error analysis.
+    """
+    cfg = load_config(root)
+    sandbox_until = str(cfg["sandbox_until"])
+    _, all_props = replay._load_experiment_proposals(exp_name, root=root)
+    if not all_props:
         raise ValueError(f"experiment {exp_name!r} has no successful replayed passes to inspect")
+    if include_vault:
+        props = all_props
+        excluded_vault = 0
+    else:
+        props = [p for p in all_props if str(p.get("session") or "") <= sandbox_until]
+        excluded_vault = len(all_props) - len(props)
+        if not props:
+            raise ValueError(
+                f"experiment {exp_name!r} has no sandbox passes <= {sandbox_until} "
+                f"({excluded_vault} vault proposal(s) excluded)"
+            )
     scored = replay.score_proposals(props, cache_root=root)
     overall = replay._summarize_arm(scored, settled_only=True)
     overall.pop("_pass_ics", None)
@@ -259,6 +281,8 @@ def error_postmortem(exp_name: str, *, top_k: int = 8, root: Path | None = None)
     misses_list.sort(key=lambda x: x["ret_bp"], reverse=True)
     return {
         "experiment": exp_name,
+        "sandbox_until": sandbox_until,
+        "excluded_vault": excluded_vault,
         "overall": overall,
         "worst_takes": takes_list[:top_k],
         "biggest_missed_winners": misses_list[:top_k],
