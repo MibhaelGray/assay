@@ -5,11 +5,16 @@ No network, no gateway.
 """
 
 import asyncio
+import tempfile
 import unittest
+from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace as N
 from unittest import mock
 
-from factor_rotation.paper import gateway
+from factor_rotation import profiles, screen, serve, watch
+from factor_rotation.config import NY
+from factor_rotation.paper import broker, entries, gateway, proposals, spreads
 
 nan = float("nan")
 
@@ -151,6 +156,70 @@ class Preflight(unittest.TestCase):
         self.assertEqual(res["status"], "down")
         self.assertEqual(len(sent), 1)
         self.assertIn("paper gateway down", sent[0][0])
+
+
+class ShadowSpreadsClientId(unittest.TestCase):
+    def test_gateway_client_ids_are_distinct(self):
+        ids = {
+            "broker": broker.PaperSettings().client_id,
+            "serve": serve.PAPER_CLIENT_ID,
+            "shadow_spreads": gateway.SHADOW_SPREADS_CLIENT_ID,
+            "preflight": gateway.PREFLIGHT_CLIENT_ID,
+            "data": gateway.DATA_CLIENT_ID,
+            "watch_quote": watch.QUOTE_CLIENT,
+            "watch_probe": watch.PROBE_CLIENT,
+            "screen_overnight": screen.OVERNIGHT_CLIENT,
+            "screen_sweep": screen.SWEEP_CLIENT,
+        }
+        self.assertEqual(len(set(ids.values())), len(ids), f"colliding IB Gateway client IDs: {ids}")
+
+    def test_gateway_books_forwards_explicit_client_id(self):
+        seen = []
+
+        class FakeMarket:
+            def __init__(self, client_id=None):
+                seen.append(client_id)
+                self.books = {"SPY": (500.0, 500.05)}
+                self.missing = {}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                pass
+
+            async def quotes(self, symbols, overnight, tries=1, need_books=False):
+                return {"SPY": 500.02}
+
+        with mock.patch.object(gateway, "IBMarket", FakeMarket):
+            books, missing = asyncio.run(gateway.gateway_books(["SPY"], False, client_id=gateway.SHADOW_SPREADS_CLIENT_ID))
+        self.assertEqual(seen, [gateway.SHADOW_SPREADS_CLIENT_ID])
+        self.assertEqual(books, {"SPY": (500.0, 500.05)})
+        self.assertEqual(missing, {})
+
+    def test_spreads_keep_uses_shadow_client_id_for_smallcap_profile(self):
+        calls = []
+
+        async def fake_gateway_books(symbols, overnight, client_id=None):
+            calls.append(client_id)
+            return {s: (100.0, 100.05) for s in symbols}, {}
+
+        now = datetime(2026, 12, 14, 10, 1, tzinfo=NY)
+        prop_doc = {"proposals": [{"pass": "morning", "long": ["QCRH"], "short": ["KRE"], "signal": {"hedge": "KRE"}}]}
+        entry_doc = {"handled": ["morning"]}
+
+        for prof, expected_id in ((profiles.SMALLCAP, gateway.SHADOW_SPREADS_CLIENT_ID), (profiles.SWING, None)):
+            calls.clear()
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                with mock.patch.object(profiles, "active", return_value=prof), \
+                        mock.patch.object(proposals, "root", return_value=root), \
+                        mock.patch.object(proposals, "load", return_value=prop_doc), \
+                        mock.patch.object(entries, "load", return_value=entry_doc), \
+                        mock.patch.object(spreads, "gateway_books", side_effect=fake_gateway_books):
+                    took = asyncio.run(spreads.keep(now=now))
+            self.assertEqual(took, [("morning", "at_pass")])
+            self.assertEqual(calls, [expected_id])
 
 
 if __name__ == "__main__":

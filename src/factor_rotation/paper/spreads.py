@@ -23,9 +23,10 @@ import json
 import logging
 from datetime import datetime
 
+from .. import profiles
 from ..config import NY
 from . import book, entries, proposals, rules
-from .gateway import CANARY, gateway_books
+from .gateway import CANARY, SHADOW_SPREADS_CLIENT_ID, gateway_books
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ def due(doc: dict | None, handled: list[str], now: datetime, where: str | None) 
     return out
 
 
-async def keep(now: datetime | None = None, quotes=None) -> list[tuple[str, str]]:
+async def keep(now: datetime | None = None, quotes=None, client_id: int | None = None) -> list[tuple[str, str]]:
     """Take the looks that are due for the session the order job is working on. Returns what it recorded."""
     now = now or datetime.now(NY)
     session = entries.entry_session(now)
@@ -82,8 +83,11 @@ async def keep(now: datetime | None = None, quotes=None) -> list[tuple[str, str]
     props = (proposals.load(session) or {}).get("proposals", [])
     legs = {kind: _legs([p for p in props if p.get("pass") == kind]) for kind, _ in todo}
     asked = sorted({s for v in legs.values() for s in v} | {CANARY})
+    if client_id is None and not profiles.active().live_orders:
+        client_id = SHADOW_SPREADS_CLIENT_ID
     try:
-        books, missing = await asyncio.wait_for((quotes or gateway_books)(asked, where == "overnight"), TIMEOUT)
+        fetch = quotes or (lambda s, o: gateway_books(s, o, client_id=client_id))
+        books, missing = await asyncio.wait_for(fetch(asked, where == "overnight"), TIMEOUT)
     except Exception as e:  # noqa: BLE001 - a failed look is tried again, and never touches the orders
         books, missing = {}, {s: f"the gateway couldn't be asked ({type(e).__name__})" for s in asked}
     working = rules.spread_pct(books.get(CANARY)) is not None
