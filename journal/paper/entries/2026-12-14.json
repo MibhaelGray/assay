@@ -1,0 +1,1100 @@
+{
+ "session": "2026-12-14",
+ "handled": [
+  "night",
+  "morning",
+  "midday"
+ ],
+ "trades": [
+  {
+   "id": "2026-12-14-S01",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P01",
+   "proposal_id": "2026-12-14-P01",
+   "conviction": 3,
+   "name": "SF",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "why": "[3/3 jury] CEO $1M open-market buy at 52w low, oversold RSI 26, good hedge fit.",
+   "wrong_if": "Financials keep falling with SF underperforming XLF",
+   "entry_date": "2026-12-14",
+   "horizon_days": 7,
+   "stop": {
+    "spread_pct": -4.4
+   },
+   "notional": 34000,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -4.4,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "SF",
+     "side": "long",
+     "shares": 543,
+     "ref_price": 62.51
+    },
+    {
+     "symbol": "XLF",
+     "side": "short",
+     "shares": 714,
+     "ref_price": 54.55
+    }
+   ],
+   "hedge": "XLF",
+   "hedge_ratio": 1.147,
+   "pass": "night",
+   "first_session": "2026-12-14",
+   "lead": "SF",
+   "atr_pct": 0.02943,
+   "deferred_from": "queued for 8:35 AM CT: spread wider than 0.5% (SF 31.0%)"
+  },
+  {
+   "id": "2026-12-14-S02",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P02",
+   "proposal_id": "2026-12-14-P02",
+   "conviction": 3,
+   "name": "NXST",
+   "setup": "tape_shock",
+   "direction": "short",
+   "why": "[3/3 jury] Ninth Circuit upheld TEGNA injunction; stock-specific drop while XLC rallied.",
+   "wrong_if": "Stock recovers with XLC and no follow-through selling emerges",
+   "entry_date": "2026-12-14",
+   "horizon_days": 5,
+   "stop": {
+    "spread_pct": -6.5
+   },
+   "notional": 23000,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -6.5,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "NXST",
+     "side": "short",
+     "shares": 113,
+     "ref_price": 203.295
+    }
+   ],
+   "hedge": null,
+   "pass": "night",
+   "first_session": "2026-12-14",
+   "lead": "NXST",
+   "atr_pct": 0.04338,
+   "deferred_from": "queued for 8:35 AM CT: spread wider than 0.5% (NXST 30.3%)",
+   "wide_tries": 3,
+   "stood_down": "passed: spread wider than 0.868% (NXST 1.1%) in 3 tries",
+   "passed_on_spread": "2026-12-14T09:54:06-05:00"
+  },
+  {
+   "id": "2026-12-14-S03",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P03",
+   "proposal_id": "2026-12-14-P03",
+   "conviction": 3,
+   "name": "SKYD",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "why": "[3/3 jury] Director bought $20.8M open market at depressed levels; weak hedge fit.",
+   "wrong_if": "Selling from overhang pushes shares to new lows",
+   "entry_date": "2026-12-14",
+   "horizon_days": 7,
+   "stop": {
+    "spread_pct": -7.8
+   },
+   "notional": 19200,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -7.8,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "SKYD",
+     "side": "long",
+     "shares": 2689,
+     "ref_price": 7.14
+    }
+   ],
+   "hedge": null,
+   "pass": "night",
+   "first_session": "2026-12-14",
+   "lead": "SKYD",
+   "atr_pct": 0.0518,
+   "deferred_from": "queued for 8:35 AM CT: spread wider than 0.5% (SKYD 1.0%)",
+   "stood_down": "passed: moved +5.7% (+1.1 ATR) in our direction before entry; not chasing"
+  },
+  {
+   "id": "2026-12-14-S04",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P26",
+   "proposal_id": "2026-12-14-P26",
+   "conviction": 3,
+   "name": "BMY",
+   "setup": "tape_shock",
+   "direction": "short",
+   "why": "[3/3 jury] Failed Phase 3 stroke trial, with a pipeline hole behind the Eliquis cliff, tends to keep drifting; the XLV hedge fits well.",
+   "wrong_if": "Analysts defend the AF program and the sector bid pulls BMY back above the prior-day close.",
+   "entry_date": "2026-12-14",
+   "horizon_days": 5,
+   "stop": {
+    "spread_pct": -6.0
+   },
+   "notional": 25000,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -6.0,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "XLV",
+     "side": "long",
+     "shares": 156,
+     "ref_price": 178.92
+    },
+    {
+     "symbol": "BMY",
+     "side": "short",
+     "shares": 456,
+     "ref_price": 54.7099
+    }
+   ],
+   "hedge": "XLV",
+   "hedge_ratio": 1.119,
+   "pass": "morning",
+   "first_session": "2026-12-15",
+   "lead": "BMY",
+   "atr_pct": 0.03806
+  },
+  {
+   "id": "2026-12-14-S05",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P27",
+   "proposal_id": "2026-12-14-P27",
+   "conviction": 3,
+   "name": "PRM",
+   "setup": "tape_shock",
+   "direction": "long",
+   "why": "[3/3 jury] S&P 600 inclusion with passive buying at the Dec 15 close gives a short-dated flow catalyst.",
+   "wrong_if": "The stock fades before the Dec 15 close despite the known index demand",
+   "entry_date": "2026-12-14",
+   "horizon_days": 2,
+   "stop": {
+    "spread_pct": -7.0
+   },
+   "notional": 21400,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -7.0,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "PRM",
+     "side": "long",
+     "shares": 672,
+     "ref_price": 31.81
+    }
+   ],
+   "hedge": null,
+   "pass": "morning",
+   "first_session": "2026-12-15",
+   "lead": "PRM",
+   "atr_pct": 0.05198
+  },
+  {
+   "id": "2026-12-14-S06",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P28",
+   "proposal_id": "2026-12-14-P28",
+   "conviction": 3,
+   "name": "UEC",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "why": "[3/3 jury] A cluster of C-suite buys after a -16% drop near the 52-week low, with a very tight URA hedge.",
+   "wrong_if": "The 52-week low breaks on sector selling with no bounce in URA.",
+   "entry_date": "2026-12-14",
+   "horizon_days": 5,
+   "stop": {
+    "spread_pct": -12.5
+   },
+   "notional": 12000,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -12.5,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "UEC",
+     "side": "long",
+     "shares": 2270,
+     "ref_price": 5.285
+    },
+    {
+     "symbol": "URA",
+     "side": "short",
+     "shares": 564,
+     "ref_price": 29.02
+    }
+   ],
+   "hedge": "URA",
+   "hedge_ratio": 1.364,
+   "pass": "morning",
+   "first_session": "2026-12-15",
+   "lead": "UEC",
+   "atr_pct": 0.08366
+  },
+  {
+   "id": "2026-12-14-S07",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P29",
+   "proposal_id": "2026-12-14-P29",
+   "conviction": 3,
+   "name": "BA",
+   "setup": "tape_shock",
+   "direction": "short",
+   "why": "[3/3 jury] GE9X seal fix failed validation, threatening 777X timing and 2027 FCF; downtrend persists.",
+   "wrong_if": "Boeing says the redesign fits within the 2027 delivery target",
+   "entry_date": "2026-12-14",
+   "horizon_days": 4,
+   "stop": {
+    "spread_pct": -6.0
+   },
+   "notional": 25000,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -6.0,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "BA",
+     "side": "short",
+     "shares": 165,
+     "ref_price": 151.1195
+    }
+   ],
+   "hedge": null,
+   "pass": "morning",
+   "first_session": "2026-12-15",
+   "lead": "BA",
+   "atr_pct": 0.03596
+  },
+  {
+   "id": "2026-12-14-S08",
+   "book": "dynamic",
+   "source": "proposal 2026-12-14-P30",
+   "proposal_id": "2026-12-14-P30",
+   "conviction": 3,
+   "name": "MTDR",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "why": "[3/3 jury] CEO open-market buys into an oil-driven selloff, with a high-correlation XLE hedge.",
+   "wrong_if": "XLE keeps falling on oil and MTDR keeps lagging it.",
+   "entry_date": "2026-12-14",
+   "horizon_days": 5,
+   "stop": {
+    "spread_pct": -6.7
+   },
+   "notional": 22300,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -6.7,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "MTDR",
+     "side": "long",
+     "shares": 512,
+     "ref_price": 43.505
+    },
+    {
+     "symbol": "XLE",
+     "side": "short",
+     "shares": 518,
+     "ref_price": 58.94
+    }
+   ],
+   "hedge": "XLE",
+   "hedge_ratio": 1.371,
+   "pass": "morning",
+   "first_session": "2026-12-15",
+   "lead": "MTDR",
+   "atr_pct": 0.04468
+  }
+ ],
+ "marks": {
+  "night": {
+   "at": "2026-12-13T20:50:48-05:00",
+   "source": "Yahoo, latest price in any session",
+   "prices": {
+    "AER": 171.84,
+    "BLLN": 87.55,
+    "BTSG": 66.18,
+    "CF": 107.55,
+    "CHDN": 92.5,
+    "CIBR": 106.89,
+    "ESQ": 115.18,
+    "FER": 61.49,
+    "IBB": 219.01,
+    "IWM": 264.09,
+    "JETS": 29.491,
+    "KBE": 58.11,
+    "KIE": 60.3603,
+    "KRE": 62.7003,
+    "LB": 72.37,
+    "LIFE": 38.32,
+    "MANE": 130.0,
+    "MMYT": 60.2,
+    "MPC": 347.81,
+    "NET": 311.78,
+    "NXST": 203.295,
+    "OIH": 331.12,
+    "OLN": 14.14,
+    "PL": 11.88,
+    "POR": 43.97,
+    "QQQ": 642.46,
+    "RCL": 332.0,
+    "SF": 62.51,
+    "SHOP": 162.1075,
+    "SKYD": 7.14,
+    "SPY": 708.11,
+    "TWST": 99.98,
+    "UMBF": 116.59,
+    "WCN": 175.8379,
+    "WU": 5.88,
+    "XBI": 156.7,
+    "XLB": 50.0,
+    "XLC": 110.98,
+    "XLE": 59.0221,
+    "XLF": 54.55,
+    "XLI": 164.05,
+    "XLP": 89.6,
+    "XLRE": 43.71,
+    "XLU": 41.9,
+    "XLY": 115.27,
+    "XOP": 157.55,
+    "XSD": 403.13
+   }
+  },
+  "morning": {
+   "at": "2026-12-14T09:59:34-05:00",
+   "source": "Yahoo, latest price in any session",
+   "prices": {
+    "AFL": 111.71,
+    "AGLT": 10.12,
+    "BA": 151.1195,
+    "BEKE": 18.625,
+    "BG": 89.565,
+    "BMY": 54.7099,
+    "CMBT": 18.12,
+    "CMG": 37.77,
+    "FRO": 43.01,
+    "GDX": 76.875,
+    "HMY": 14.16,
+    "HNI": 50.175,
+    "IBB": 219.4,
+    "KIE": 60.66,
+    "KRE": 62.97,
+    "LEGN": 16.43,
+    "LNC": 36.875,
+    "MDY": 647.75,
+    "MTDR": 43.505,
+    "OIH": 328.715,
+    "ORKA": 116.0,
+    "PLXS": 189.625,
+    "PRM": 31.81,
+    "QQQ": 647.24,
+    "RH": 60.125,
+    "RYTM": 128.133,
+    "SOXX": 135.45,
+    "SPY": 709.47,
+    "TAN": 37.24,
+    "TSLA": 363.68,
+    "UEC": 5.285,
+    "URA": 29.02,
+    "USAR": 5.495,
+    "VOD": 15.415,
+    "XBI": 158.9,
+    "XHB": 99.93,
+    "XLE": 58.94,
+    "XLF": 54.415,
+    "XLV": 178.92,
+    "XME": 83.54,
+    "XRT": 86.1
+   }
+  },
+  "midday": {
+   "at": "2026-12-14T13:10:32-05:00",
+   "source": "Yahoo, latest price in any session",
+   "prices": {
+    "AAPL": 332.97,
+    "ACAD": 18.725,
+    "ADC": 73.77,
+    "AEM": 166.97,
+    "AMR": 134.22,
+    "AX": 79.17,
+    "AZN": 181.28,
+    "BHC": 8.715,
+    "CIBR": 105.92,
+    "DIA": 487.1359,
+    "GDX": 76.19,
+    "GRND": 17.38,
+    "IGV": 96.63,
+    "JPM": 293.59,
+    "KO": 93.42,
+    "KRE": 61.965,
+    "LSCC": 159.77,
+    "MAIN": 56.97,
+    "NOG": 19.855,
+    "RPD": 18.945,
+    "SKE": 27.62,
+    "SKYD": 7.88,
+    "SNOW": 279.23,
+    "SPY": 700.935,
+    "WTRG": 48.34,
+    "XHB": 99.36,
+    "XLC": 109.475,
+    "XLE": 58.55,
+    "XLF": 53.805,
+    "XLP": 89.255,
+    "XLRE": 43.7467,
+    "XLV": 178.48,
+    "XME": 82.795,
+    "XSD": 398.255
+   }
+  }
+ },
+ "exits": [],
+ "runs": [
+  {
+   "at": "2026-12-13T20:50:48-05:00",
+   "venue": "overnight",
+   "dry_run": false,
+   "passes": [
+    "night"
+   ],
+   "new": [
+    "2026-12-14-S01",
+    "2026-12-14-S02",
+    "2026-12-14-S03"
+   ],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [],
+   "skipped": [],
+   "passed": [],
+   "deferred": [
+    "2026-12-14-S01",
+    "2026-12-14-S02",
+    "2026-12-14-S03"
+   ],
+   "warnings": [
+    "2026-12-14-S01 SF: spread wider than 0.5% (SF 31.0%), so the trade queues for 8:35 AM CT.",
+    "2026-12-14-S02 NXST: spread wider than 0.5% (NXST 30.3%), so the trade queues for 8:35 AM CT.",
+    "2026-12-14-S03 SKYD: spread wider than 0.5% (SKYD 1.0%), so the trade queues for 8:35 AM CT."
+   ],
+   "takes": {
+    "night": 3
+   }
+  },
+  {
+   "at": "2026-12-14T09:30:40-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [],
+   "new": [],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [
+    "No price for every leg of 2026-12-07-S01, 2026-12-07-S03, 2026-12-07-S04, 2026-12-07-S05, 2026-12-08-S02, 2026-12-08-S03, 2026-12-08-S06, 2026-12-08-S07, 2026-12-09-S01, 2026-12-09-S03, 2026-12-09-S05, 2026-12-09-S06, 2026-12-09-S07, 2026-12-09-S08, 2026-12-09-S09, 2026-12-09-S10, 2026-12-09-S11, 2026-12-09-S12, 2026-12-10-S01, 2026-12-10-S02, 2026-12-10-S04, 2026-12-10-S05, 2026-12-11-S01, 2026-12-11-S02, 2026-12-11-S03, 2026-12-11-S04, so their stop wasn't checked this time; the next check tries again."
+   ],
+   "repeated_until": "2026-12-14T09:34:14-05:00"
+  },
+  {
+   "at": "2026-12-14T09:48:28-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [],
+   "new": [],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [
+    {
+     "trade_id": "2026-12-14-S01",
+     "symbol": "SF",
+     "action": "BUY",
+     "shares": 543,
+     "kind": "LMT",
+     "limit": 63.7,
+     "venue": "regular",
+     "ref_price": 63.7,
+     "priced_on": "gateway midpoint",
+     "bid": 63.59,
+     "ask": 63.81,
+     "spread_pct": 0.345,
+     "order_id": 439,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S01",
+     "symbol": "SF",
+     "action": "BUY",
+     "shares": 543,
+     "kind": "LMT",
+     "limit": 63.91,
+     "venue": "regular",
+     "ref_price": 63.81,
+     "priced_on": "gateway bid/ask",
+     "bid": 63.6,
+     "ask": 63.81,
+     "spread_pct": 0.33,
+     "order_id": 443,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S01",
+     "symbol": "XLF",
+     "action": "SELL",
+     "shares": 131,
+     "kind": "LMT",
+     "limit": 54.42,
+     "venue": "regular",
+     "ref_price": 54.5,
+     "priced_on": "gateway bid/ask",
+     "bid": 54.5,
+     "ask": 54.51,
+     "spread_pct": 0.018,
+     "order_id": 446,
+     "status": "Filled",
+     "note": ""
+    }
+   ],
+   "skipped": [],
+   "passed": [
+    "2026-12-14-S03"
+   ],
+   "deferred": [],
+   "warnings": [
+    "2026-12-14-S02 NXST: spread wider than 0.868% (NXST 1.6%) (try 1 of 3), so the whole trade waits for the spread to tighten.",
+    "2026-12-14-S03 SKYD: moved +5.7% (+1.1 ATR) in our direction before entry; not chasing, so the trade is passed on."
+   ],
+   "cancelled_unfilled": 1
+  },
+  {
+   "at": "2026-12-14T09:50:17-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [],
+   "new": [],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [
+    {
+     "trade_id": "2026-12-14-S01",
+     "symbol": "SF",
+     "action": "BUY",
+     "shares": 32,
+     "kind": "LMT",
+     "limit": 63.66,
+     "venue": "regular",
+     "ref_price": 63.66,
+     "priced_on": "gateway midpoint",
+     "bid": 63.59,
+     "ask": 63.73,
+     "spread_pct": 0.22,
+     "order_id": 450,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S01",
+     "symbol": "XLF",
+     "action": "SELL",
+     "shares": 540,
+     "kind": "LMT",
+     "limit": 54.45,
+     "venue": "regular",
+     "ref_price": 54.53,
+     "priced_on": "gateway bid/ask",
+     "bid": 54.53,
+     "ask": 54.54,
+     "spread_pct": 0.018,
+     "order_id": 455,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S01",
+     "symbol": "SF",
+     "action": "BUY",
+     "shares": 32,
+     "kind": "LMT",
+     "limit": 63.83,
+     "venue": "regular",
+     "ref_price": 63.73,
+     "priced_on": "gateway bid/ask",
+     "bid": 63.59,
+     "ask": 63.73,
+     "spread_pct": 0.22,
+     "order_id": 456,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S01",
+     "symbol": "XLF",
+     "action": "SELL",
+     "shares": 43,
+     "kind": "LMT",
+     "limit": 54.45,
+     "venue": "regular",
+     "ref_price": 54.53,
+     "priced_on": "gateway bid/ask",
+     "bid": 54.53,
+     "ask": 54.54,
+     "spread_pct": 0.018,
+     "order_id": 459,
+     "status": "Filled",
+     "note": ""
+    }
+   ],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [
+    "2026-12-14-S02 NXST: spread wider than 0.868% (NXST 1.3%) (try 2 of 3), so the whole trade waits for the spread to tighten."
+   ],
+   "cancelled_unfilled": 0
+  },
+  {
+   "at": "2026-12-14T09:54:06-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [],
+   "new": [],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [],
+   "skipped": [],
+   "passed": [
+    "2026-12-14-S02"
+   ],
+   "deferred": [],
+   "warnings": [
+    "2026-12-14-S02 NXST: spread wider than 0.868% (NXST 1.1%) in 3 tries, so the trade is passed on."
+   ]
+  },
+  {
+   "at": "2026-12-14T09:59:34-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [
+    "morning"
+   ],
+   "new": [
+    "2026-12-14-S04",
+    "2026-12-14-S05",
+    "2026-12-14-S06",
+    "2026-12-14-S07",
+    "2026-12-14-S08"
+   ],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [
+    {
+     "trade_id": "2026-12-14-S04",
+     "symbol": "BMY",
+     "action": "SELL",
+     "shares": 456,
+     "kind": "LMT",
+     "limit": 54.7,
+     "venue": "regular",
+     "ref_price": 54.7,
+     "priced_on": "gateway midpoint",
+     "bid": 54.69,
+     "ask": 54.71,
+     "spread_pct": 0.037,
+     "order_id": 466,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S05",
+     "symbol": "PRM",
+     "action": "BUY",
+     "shares": 672,
+     "kind": "LMT",
+     "limit": 31.88,
+     "venue": "regular",
+     "ref_price": 31.88,
+     "priced_on": "gateway midpoint",
+     "bid": 31.85,
+     "ask": 31.91,
+     "spread_pct": 0.188,
+     "order_id": 467,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S07",
+     "symbol": "BA",
+     "action": "SELL",
+     "shares": 165,
+     "kind": "LMT",
+     "limit": 151.12,
+     "venue": "regular",
+     "ref_price": 151.12,
+     "priced_on": "gateway midpoint",
+     "bid": 151.1,
+     "ask": 151.14,
+     "spread_pct": 0.026,
+     "order_id": 468,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "MTDR",
+     "action": "BUY",
+     "shares": 512,
+     "kind": "LMT",
+     "limit": 43.52,
+     "venue": "regular",
+     "ref_price": 43.52,
+     "priced_on": "gateway midpoint",
+     "bid": 43.44,
+     "ask": 43.61,
+     "spread_pct": 0.391,
+     "order_id": 469,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S06",
+     "symbol": "UEC",
+     "action": "BUY",
+     "shares": 2270,
+     "kind": "LMT",
+     "limit": 5.3,
+     "venue": "regular",
+     "ref_price": 5.29,
+     "priced_on": "gateway bid/ask",
+     "bid": 5.28,
+     "ask": 5.29,
+     "spread_pct": 0.189,
+     "order_id": 476,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S04",
+     "symbol": "BMY",
+     "action": "SELL",
+     "shares": 156,
+     "kind": "LMT",
+     "limit": 54.59,
+     "venue": "regular",
+     "ref_price": 54.67,
+     "priced_on": "gateway bid/ask",
+     "bid": 54.67,
+     "ask": 54.69,
+     "spread_pct": 0.037,
+     "order_id": 477,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S05",
+     "symbol": "PRM",
+     "action": "BUY",
+     "shares": 672,
+     "kind": "LMT",
+     "limit": 31.96,
+     "venue": "regular",
+     "ref_price": 31.91,
+     "priced_on": "gateway bid/ask",
+     "bid": 31.85,
+     "ask": 31.91,
+     "spread_pct": 0.188,
+     "order_id": 478,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "MTDR",
+     "action": "BUY",
+     "shares": 512,
+     "kind": "LMT",
+     "limit": 43.73,
+     "venue": "regular",
+     "ref_price": 43.66,
+     "priced_on": "gateway bid/ask",
+     "bid": 43.45,
+     "ask": 43.66,
+     "spread_pct": 0.482,
+     "order_id": 479,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S04",
+     "symbol": "XLV",
+     "action": "BUY",
+     "shares": 156,
+     "kind": "LMT",
+     "limit": 179.18,
+     "venue": "regular",
+     "ref_price": 178.91,
+     "priced_on": "gateway bid/ask",
+     "bid": 178.9,
+     "ask": 178.91,
+     "spread_pct": 0.006,
+     "order_id": 484,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S06",
+     "symbol": "URA",
+     "action": "SELL",
+     "shares": 564,
+     "kind": "LMT",
+     "limit": 28.96,
+     "venue": "regular",
+     "ref_price": 29.0,
+     "priced_on": "gateway bid/ask",
+     "bid": 29.0,
+     "ask": 29.01,
+     "spread_pct": 0.034,
+     "order_id": 485,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "XLE",
+     "action": "SELL",
+     "shares": 101,
+     "kind": "LMT",
+     "limit": 58.85,
+     "venue": "regular",
+     "ref_price": 58.94,
+     "priced_on": "gateway bid/ask",
+     "bid": 58.94,
+     "ask": 58.95,
+     "spread_pct": 0.017,
+     "order_id": 486,
+     "status": "Filled",
+     "note": ""
+    }
+   ],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [],
+   "takes": {
+    "morning": 5
+   },
+   "cancelled_unfilled": 1
+  },
+  {
+   "at": "2026-12-14T10:01:25-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [],
+   "new": [],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "MTDR",
+     "action": "BUY",
+     "shares": 312,
+     "kind": "LMT",
+     "limit": 43.7,
+     "venue": "regular",
+     "ref_price": 43.7,
+     "priced_on": "gateway midpoint",
+     "bid": 43.61,
+     "ask": 43.78,
+     "spread_pct": 0.389,
+     "order_id": 490,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "XLE",
+     "action": "SELL",
+     "shares": 101,
+     "kind": "LMT",
+     "limit": 58.93,
+     "venue": "regular",
+     "ref_price": 59.02,
+     "priced_on": "gateway bid/ask",
+     "bid": 59.02,
+     "ask": 59.03,
+     "spread_pct": 0.017,
+     "order_id": 495,
+     "status": "Filled",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "MTDR",
+     "action": "BUY",
+     "shares": 312,
+     "kind": "LMT",
+     "limit": 43.85,
+     "venue": "regular",
+     "ref_price": 43.78,
+     "priced_on": "gateway bid/ask",
+     "bid": 43.61,
+     "ask": 43.78,
+     "spread_pct": 0.389,
+     "order_id": 496,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "XLE",
+     "action": "SELL",
+     "shares": 303,
+     "kind": "LMT",
+     "limit": 58.93,
+     "venue": "regular",
+     "ref_price": 59.02,
+     "priced_on": "gateway bid/ask",
+     "bid": 59.02,
+     "ask": 59.03,
+     "spread_pct": 0.017,
+     "order_id": 499,
+     "status": "Filled",
+     "note": ""
+    }
+   ],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [],
+   "cancelled_unfilled": 1
+  },
+  {
+   "at": "2026-12-14T10:03:10-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [],
+   "new": [],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "MTDR",
+     "action": "BUY",
+     "shares": 12,
+     "kind": "LMT",
+     "limit": 43.81,
+     "venue": "regular",
+     "ref_price": 43.81,
+     "priced_on": "gateway midpoint",
+     "bid": 43.77,
+     "ask": 43.86,
+     "spread_pct": 0.205,
+     "order_id": 503,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "MTDR",
+     "action": "BUY",
+     "shares": 12,
+     "kind": "LMT",
+     "limit": 43.92,
+     "venue": "regular",
+     "ref_price": 43.85,
+     "priced_on": "gateway bid/ask",
+     "bid": 43.77,
+     "ask": 43.85,
+     "spread_pct": 0.183,
+     "order_id": 507,
+     "status": "Submitted",
+     "note": ""
+    },
+    {
+     "trade_id": "2026-12-14-S08",
+     "symbol": "XLE",
+     "action": "SELL",
+     "shares": 13,
+     "kind": "LMT",
+     "limit": 59.07,
+     "venue": "regular",
+     "ref_price": 59.16,
+     "priced_on": "gateway bid/ask",
+     "bid": 59.16,
+     "ask": 59.17,
+     "spread_pct": 0.017,
+     "order_id": 510,
+     "status": "Filled",
+     "note": ""
+    }
+   ],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [],
+   "cancelled_unfilled": 0
+  },
+  {
+   "at": "2026-12-14T13:10:32-05:00",
+   "venue": "regular",
+   "dry_run": false,
+   "passes": [
+    "midday"
+   ],
+   "new": [],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [],
+   "takes": {
+    "midday": 0
+   }
+  }
+ ],
+ "last_attempt": "2026-12-14T13:10:32-05:00",
+ "last_fault": false,
+ "last_wide": false,
+ "stop_retry": false,
+ "last_stop_check": "2026-12-14T15:58:33-05:00"
+}
