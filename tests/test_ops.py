@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import tempfile
@@ -241,6 +242,61 @@ class TestOpsNotify(unittest.TestCase):
                 self.assertNotIn("OTHER_VAR", os.environ)
                 send_mock.assert_called_once_with("Assay ops", "PR ready")
                 os.environ.pop("FR_TEST_OPS_DUMMY", None)
+
+
+class TestOpsRotateLogs(unittest.TestCase):
+    def test_rotates_oversized_log_into_gzip_and_shifts_generations(self):
+        with tempfile.TemporaryDirectory() as td:
+            log_dir = Path(td)
+            big = log_dir / "publish.log"
+            small = log_dir / "watch.log"
+            small.write_text("small log\n")
+
+            big.write_bytes(b"gen-1\n" * 100)
+            res1 = ops.rotate_logs(log_dir=log_dir, max_bytes=200, keep=2)
+            self.assertEqual([r["name"] for r in res1["rotated"]], ["publish.log"])
+            self.assertFalse(big.exists())
+            self.assertTrue(small.exists())
+            self.assertEqual(gzip.decompress((log_dir / "publish.log.1.gz").read_bytes()), b"gen-1\n" * 100)
+
+            big.write_bytes(b"gen-2\n" * 100)
+            ops.rotate_logs(log_dir=log_dir, max_bytes=200, keep=2)
+            self.assertEqual(gzip.decompress((log_dir / "publish.log.1.gz").read_bytes()), b"gen-2\n" * 100)
+            self.assertEqual(gzip.decompress((log_dir / "publish.log.2.gz").read_bytes()), b"gen-1\n" * 100)
+
+            big.write_bytes(b"gen-3\n" * 100)
+            ops.rotate_logs(log_dir=log_dir, max_bytes=200, keep=2)
+            self.assertEqual(gzip.decompress((log_dir / "publish.log.1.gz").read_bytes()), b"gen-3\n" * 100)
+            self.assertEqual(gzip.decompress((log_dir / "publish.log.2.gz").read_bytes()), b"gen-2\n" * 100)
+            self.assertFalse((log_dir / "publish.log.3.gz").exists())
+            self.assertEqual(ops.check_logs(datetime(2026, 12, 16, 17, 0, tzinfo=NY), log_dir=log_dir), [])
+
+    def test_skips_symlinks_and_handles_missing_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            log_dir = Path(td)
+            target = log_dir / "real.txt"
+            target.write_bytes(b"x" * 500)
+            (log_dir / "linked.log").symlink_to(target)
+            res = ops.rotate_logs(log_dir=log_dir, max_bytes=100, keep=2)
+            self.assertEqual(res["rotated"], [])
+            self.assertTrue(target.exists())
+
+            missing = ops.rotate_logs(log_dir=log_dir / "nope", max_bytes=100, keep=2)
+            self.assertEqual(missing["rotated"], [])
+            self.assertIn("no logs over", ops.format_rotation(missing))
+
+    def test_restores_original_log_if_compression_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            log_dir = Path(td)
+            big = log_dir / "publish.log"
+            payload = b"important\n" * 50
+            big.write_bytes(payload)
+            with mock.patch.object(ops.shutil, "copyfileobj", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    ops.rotate_logs(log_dir=log_dir, max_bytes=100, keep=2)
+            self.assertTrue(big.exists())
+            self.assertEqual(big.read_bytes(), payload)
+            self.assertEqual(list(log_dir.glob(".*")), [])
 
 
 if __name__ == "__main__":
