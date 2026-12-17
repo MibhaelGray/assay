@@ -669,5 +669,33 @@ class ReplaceSections(unittest.TestCase):
         write.assert_not_called()
 
 
+class BarsPendingCli(unittest.TestCase):
+    def test_pending_uses_default_five_year_duration_so_save_truncation_guard_accepts_it(self):
+        from factor_rotation import cli, market
+        from factor_rotation.paper import book
+        baskets = {"baskets": [{"members": [{"symbol": "EXTRA1"}]}]}
+        with mock.patch.object(cli.profiles, "is_smallcap", return_value=False), \
+                mock.patch.object(cli, "bar_universe", return_value=["SPY"]), \
+                mock.patch.object(market, "basket_library", return_value=baskets), \
+                mock.patch.object(book, "symbols_held", return_value=["EXTRA2"]), \
+                mock.patch.object(cli.bars, "collect", return_value={"symbols": 2, "failed": [], "suspect": []}) as collect, \
+                mock.patch("builtins.print"):
+            cli.main(["bars", "--pending"])
+        collect.assert_called_once_with(["EXTRA1", "EXTRA2"], "5y")
+
+    def test_pending_forwards_explicit_duration(self):
+        from factor_rotation import cli, market
+        from factor_rotation.paper import book
+        baskets = {"baskets": [{"members": [{"symbol": "EXTRA1"}]}]}
+        with mock.patch.object(cli.profiles, "is_smallcap", return_value=False), \
+                mock.patch.object(cli, "bar_universe", return_value=["SPY"]), \
+                mock.patch.object(market, "basket_library", return_value=baskets), \
+                mock.patch.object(book, "symbols_held", return_value=[]), \
+                mock.patch.object(cli.bars, "collect", return_value={"symbols": 1, "failed": [], "suspect": []}) as collect, \
+                mock.patch("builtins.print"):
+            cli.main(["bars", "--pending", "--duration", "3y"])
+        collect.assert_called_once_with(["EXTRA1"], "3y")
+
+
 if __name__ == "__main__":
     unittest.main()
