@@ -194,8 +194,23 @@ def _keep(session_id: str | None, root: Path, label: str) -> str | None:
         return None
 
 
-TRANSIENT_RETRY_MAX_MIN = 3.0   # retry once if Claude Code crashes/fails quickly without recording
-TRANSIENT_RETRY_WAIT = 30       # seconds before retrying a quick crash
+TRANSIENT_RETRY_MAX_MIN = 3.0           # retry once if Claude Code crashes/fails quickly without recording
+TRANSIENT_STARTUP_RETRY_MAX_MIN = 10.0  # retry once if a <=1-turn, 0-agent API/DNS startup failure took >3m in SDK backoff
+TRANSIENT_RETRY_WAIT = 30               # seconds before retrying a quick crash
+
+
+def _should_retry_error(reply: dict, elapsed_min: float) -> bool:
+    """Retry a first-attempt `is_error` pass when it failed quickly, or never got past turn 1 with zero agents."""
+    if elapsed_min < TRANSIENT_RETRY_MAX_MIN:
+        return True
+    turns = reply.get("num_turns")
+    agents = (reply.get("subagent_stats") or {}).get("spawned")
+    return (
+        elapsed_min < TRANSIENT_STARTUP_RETRY_MAX_MIN
+        and turns is not None
+        and int(turns) <= 1
+        and not int(agents or 0)
+    )
 
 
 def _run(name: str, shadow: bool = False) -> dict:
@@ -305,7 +320,7 @@ def _run(name: str, shadow: bool = False) -> dict:
             return out
         recorded = _is_recorded(root, session, name)
         elapsed = (datetime.now(NY) - attempt_start).total_seconds() / 60
-        if attempt == 1 and reply.get("is_error") and not recorded and elapsed < TRANSIENT_RETRY_MAX_MIN:
+        if attempt == 1 and reply.get("is_error") and not recorded and _should_retry_error(reply, elapsed):
             try:
                 proposals.pass_session(name, datetime.now(NY))
                 log.warning("pass_quick_error_retry pass=%s attempt=1 result=%r", name, str(reply.get("result"))[:120])
