@@ -447,6 +447,66 @@ class IsolationDepthQuotesSideXfeedStatsFixes(unittest.TestCase):
                 self.assertIn("not the time", fail_out["error"])
                 self.assertTrue((logs / "2026-11-27-morning.json").exists())
 
+    def test_passes_retries_one_turn_startup_api_error_past_three_minutes(self):
+        # 2026-12-15 morning failed with ENOTFOUND after 3.5m of SDK backoff at turns=1, agents=0;
+        # _should_retry_error must allow one retry for startup failures without retrying active passes.
+        startup_err = {"is_error": True, "num_turns": 1, "subagent_stats": {"spawned": 0}, "result": "API Error: ENOTFOUND"}
+        self.assertTrue(passes._should_retry_error(startup_err, 3.5))
+        self.assertFalse(passes._should_retry_error(startup_err, 10.5))
+        self.assertFalse(passes._should_retry_error({**startup_err, "num_turns": 2}, 3.5))
+        self.assertFalse(passes._should_retry_error({**startup_err, "subagent_stats": {"spawned": 1}}, 3.5))
+        self.assertFalse(passes._should_retry_error({"is_error": True, "result": "err"}, 3.5))
+        self.assertTrue(passes._should_retry_error({"is_error": True, "num_turns": 5, "subagent_stats": {"spawned": 2}}, 2.0))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jroot = root / "journal"
+            logs = root / "pass-logs"
+            drafts = root / "pass-drafts"
+            prompts = root / "prompts"
+            prompts.mkdir(parents=True, exist_ok=True)
+            (prompts / "swing-morning.md").write_text("morning prompt")
+            prop = jroot / "paper" / "proposals" / "2026-12-15.json"
+
+            calls = 0
+
+            def fake_run(*_args, **_kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    return mock.Mock(stdout=json.dumps(startup_err), stderr="", returncode=0)
+                prop.parent.mkdir(parents=True, exist_ok=True)
+                prop.write_text(json.dumps({"session": "2026-12-15", "passes": [{"pass": "morning", "at": "2026-12-15T09:55:00-05:00"}], "proposals": []}))
+                return mock.Mock(stdout=json.dumps({"is_error": False, "num_turns": 8, "subagent_stats": {"spawned": 4}, "result": "recorded"}), stderr="", returncode=0)
+
+            times = iter([
+                at(date(2026, 12, 15), 9, 45),   # now
+                at(date(2026, 12, 15), 9, 45),   # attempt 1 start
+                at(date(2026, 12, 15), 9, 49),   # attempt 1 elapsed = 4.0m (> 3.0m quick threshold)
+                at(date(2026, 12, 15), 9, 49),   # pass_session check before retry
+                at(date(2026, 12, 15), 9, 50),   # attempt 2 start
+                at(date(2026, 12, 15), 9, 55),   # attempt 2 elapsed
+                at(date(2026, 12, 15), 9, 55),   # total minutes
+            ])
+
+            with mock.patch.object(journal, "JOURNAL", jroot), \
+                    mock.patch.object(passes, "LOGS", logs), \
+                    mock.patch.object(passes, "DRAFTS", drafts), \
+                    mock.patch.object(passes, "PROMPTS", prompts), \
+                    mock.patch.object(passes, "binary", return_value="/bin/echo"), \
+                    mock.patch.object(passes.subprocess, "run", side_effect=fake_run), \
+                    mock.patch.object(passes.time, "sleep") as sleep_mock, \
+                    mock.patch.object(passes, "_keep", return_value=None), \
+                    mock.patch.object(passes.timestamp, "commit", return_value=True), \
+                    mock.patch.object(passes, "_post_pass_archive"), \
+                    mock.patch.dict("os.environ", {"FR_CLAUDE_TOKEN": "tok"}), \
+                    mock.patch.object(passes, "datetime") as dt:
+                dt.now.side_effect = lambda *_a, **_k: next(times)
+                out = passes._run("morning")
+            self.assertEqual(calls, 2)
+            sleep_mock.assert_called_once_with(passes.TRANSIENT_RETRY_WAIT)
+            self.assertTrue(out["ok"])
+
     def test_depth_ignores_failed_tool_calls_index_md_and_duplicate_packet_reads(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "agent-1.jsonl"
