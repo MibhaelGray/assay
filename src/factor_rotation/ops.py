@@ -1,17 +1,20 @@
-"""Read-only operations health check and pre-PR guardrails: `fr ops check` and `fr ops guard`.
+"""Operations health check, pre-PR guardrails, log rotation, and ops notifications (`fr ops`).
 
 Built so an autonomous ops/hygiene agent (or the owner) can check the system in one deterministic, offline command
 before deciding whether anything needs fixing, and verify that any proposed ops PR stays outside the trading
 experiment's protected boundaries (versions.py SYSTEM files, paper/broker.py, PROJECT.md, journal/).
 
-Nothing here sends orders, edits files, sends phone alerts, or calls the network.
+`check` and `guard` are strictly read-only and offline; `rotate-logs` only rotates oversized launchd logs under
+~/Library/Logs/factor-rotation/; nothing here sends orders or touches repo/journal files.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import date, datetime, timedelta
@@ -30,6 +33,8 @@ DEFAULT_BACKUP_DIR = Path.home() / "Library" / "Mobile Documents" / "com~apple~C
 DEFAULT_ENTRIES_DIR = Path("journal/paper/entries")
 
 MAX_LOG_BYTES = 25 * 1024 * 1024     # 25 MB: flag runaway logs before they eat disk
+ROTATE_LOG_BYTES = 10 * 1024 * 1024  # 10 MB: rotate launchd logs before they approach MAX_LOG_BYTES
+ROTATE_LOG_KEEP = 2                  # keep up to <job>.log.1.gz .. <job>.log.<keep>.gz
 LOG_TAIL_BYTES = 256 * 1024          # read at most the last 256 KB of each launchd log
 WATCH_STALE = timedelta(minutes=25)  # watch runs every 5 minutes
 PASS_SLOW_MINUTES = 120.0            # passes.TIMEOUT is 150 minutes
@@ -682,3 +687,83 @@ def notify(title: str, text: str, env_path: Path = REPO / ".env") -> bool:
     Never include account numbers, positions, or dollar amounts."""
     _load_dotenv_fr(env_path)
     return watch.send(title, text)
+
+
+# ---- launchd log rotation (`fr ops rotate-logs`) -------------------------------------------------------------
+
+def rotate_logs(log_dir: Path = DEFAULT_LOG_DIR, max_bytes: int = ROTATE_LOG_BYTES,
+                keep: int = ROTATE_LOG_KEEP) -> dict:
+    """Rotate oversized launchd `*.log` files into gzipped `.1.gz`..`.<keep>.gz` archives.
+
+    Safe with launchd's `StandardOutPath`/`StandardErrorPath`: renaming `<job>.log` lets any in-flight process
+    finish writing to the renamed inode while the next launchd invocation creates a fresh `<job>.log`.
+    """
+    rotated: list[dict] = []
+    if not log_dir.is_dir() or max_bytes <= 0:
+        return {"log_dir": str(log_dir), "max_bytes": max_bytes, "keep": keep, "rotated": rotated}
+
+    pid = os.getpid()
+    for path in sorted(log_dir.glob("*.log")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size < max_bytes:
+            continue
+
+        stage = path.with_name(f".{path.name}.rotating.{pid}")
+        try:
+            path.replace(stage)
+        except OSError:
+            continue
+
+        if keep <= 0:
+            stage.unlink(missing_ok=True)
+            rotated.append({"name": path.name, "bytes": size, "archive": None, "archive_bytes": 0})
+            continue
+
+        tmp_gz = path.with_name(f".{path.name}.1.gz.{pid}")
+        try:
+            with stage.open("rb") as src, gzip.open(tmp_gz, "wb", compresslevel=6) as dst:
+                shutil.copyfileobj(src, dst, length=65536)
+            path.with_name(f"{path.name}.{keep}.gz").unlink(missing_ok=True)
+            for idx in range(keep - 1, 0, -1):
+                older = path.with_name(f"{path.name}.{idx}.gz")
+                if older.exists():
+                    older.replace(path.with_name(f"{path.name}.{idx + 1}.gz"))
+            dest = path.with_name(f"{path.name}.1.gz")
+            tmp_gz.replace(dest)
+            stage.unlink(missing_ok=True)
+            rotated.append({
+                "name": path.name,
+                "bytes": size,
+                "archive": dest.name,
+                "archive_bytes": dest.stat().st_size,
+            })
+        except Exception:
+            tmp_gz.unlink(missing_ok=True)
+            if stage.exists() and not path.exists():
+                try:
+                    stage.replace(path)
+                except OSError:
+                    pass
+            raise
+
+    return {"log_dir": str(log_dir), "max_bytes": max_bytes, "keep": keep, "rotated": rotated}
+
+
+def format_rotation(res: dict) -> str:
+    if not res["rotated"]:
+        mb = res["max_bytes"] / (1024 * 1024)
+        return f"log rotation: no logs over {mb:g} MB in {res['log_dir']}"
+    bits = []
+    for r in res["rotated"]:
+        orig_mb = r["bytes"] / (1024 * 1024)
+        if r["archive"]:
+            arch_mb = r["archive_bytes"] / (1024 * 1024)
+            bits.append(f"{r['name']} ({orig_mb:.1f} MB -> {r['archive']} {arch_mb:.1f} MB)")
+        else:
+            bits.append(f"{r['name']} ({orig_mb:.1f} MB dropped)")
+    return "rotated logs: " + ", ".join(bits)

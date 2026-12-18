@@ -209,6 +209,8 @@ case "$1" in
     git diff --cached --quiet -- "${written[@]}" ||
       git commit --quiet -m "Journal $(TZ=America/New_York date +%F): brief, screen and paper book" -- "${written[@]}"
     retry git push --quiet
+    # Rotate oversized launchd logs (10 MB default, gzipped .1.gz/.2.gz) after nightly finishes cleanly.
+    uv run fr ops rotate-logs || echo "log rotation failed; tomorrow's run tries again" >&2
     ;;
   *) echo "unknown job $1" >&2; exit 2 ;;
 esac
