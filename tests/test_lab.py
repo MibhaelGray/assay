@@ -115,6 +115,45 @@ class TestReplayLab(unittest.TestCase):
         self.assertEqual(pm["biggest_missed_winners"][0]["candidate"], "BBB")
         self.assertEqual(pm["biggest_missed_winners"][0]["ret_bp"], 620.0)
 
+    def test_error_postmortem_excludes_vault_passes_by_default(self):
+        pdir = self.root / "mixed_exp" / "passes"
+        pdir.mkdir(parents=True)
+        (self.root / "mixed_exp" / "meta.json").write_text(json.dumps({"name": "mixed_exp"}))
+        sbx_props = [
+            {"id": "1", "session": "2026-11-24", "pass": "night", "name": "SBX", "setup": "edgar_8k", "direction": "long",
+             "decision": "take", "conviction": 4, "p_win": 65, "rank": 1, "reason": "sandbox take"},
+        ]
+        vault_props = [
+            {"id": "2", "session": "2026-11-25", "pass": "night", "name": "VLT_BAD", "setup": "earnings", "direction": "long",
+             "decision": "take", "conviction": 4, "p_win": 70, "rank": 1, "reason": "vault take must not leak"},
+            {"id": "3", "session": "2026-11-25", "pass": "night", "name": "VLT_MISS", "setup": "earnings", "direction": "long",
+             "decision": "pass", "conviction": 2, "p_win": 45, "rank": 2, "reason": "vault miss must not leak"},
+        ]
+        (pdir / "2026-11-24-night.json").write_text(json.dumps({"ok": True, "session": "2026-11-24", "pass": "night", "proposals": sbx_props}))
+        (pdir / "2026-11-25-night.json").write_text(json.dumps({"ok": True, "session": "2026-11-25", "pass": "night", "proposals": vault_props}))
+
+        def fake_score(props, **kwargs):
+            return [
+                {"id": p["id"], "session": p["session"], "pass": p["pass"], "pass_key": f"{p['session']}-{p['pass']}",
+                 "name": p["name"], "setup": p["setup"], "direction": p["direction"], "decision": p["decision"],
+                 "conviction": p["conviction"], "p_win": p["p_win"], "rank": p["rank"],
+                 "plan_bps": -900.0 if p["name"] == "VLT_BAD" else (800.0 if p["name"] == "VLT_MISS" else -150.0),
+                 "plan_mature": True, "plan_r": -0.3, "default_plan_bps": -150.0, "eff_bps": -150.0, "eff_r": -0.3}
+                for p in props
+            ]
+
+        with mock.patch.object(replay, "score_proposals", side_effect=fake_score):
+            pm = lab.error_postmortem("mixed_exp", top_k=5, root=self.root)
+            pm_all = lab.error_postmortem("mixed_exp", top_k=5, root=self.root, include_vault=True)
+
+        self.assertEqual(pm["sandbox_until"], lab.DEFAULT_SANDBOX_UNTIL)
+        self.assertEqual(pm["excluded_vault"], 2)
+        self.assertEqual([r["candidate"] for r in pm["worst_takes"]], ["SBX"])
+        self.assertEqual(pm["biggest_missed_winners"], [])
+        self.assertEqual(pm_all["excluded_vault"], 0)
+        self.assertEqual([r["candidate"] for r in pm_all["worst_takes"]], ["VLT_BAD", "SBX"])
+        self.assertEqual([r["candidate"] for r in pm_all["biggest_missed_winners"]], ["VLT_MISS"])
+
     def test_vault_exam_unwraps_variant_and_baseline_and_forwards_chunk_size(self):
         (self.root / "cand_exp").mkdir(parents=True)
         (self.root / "cand_exp" / "meta.json").write_text(json.dumps({
