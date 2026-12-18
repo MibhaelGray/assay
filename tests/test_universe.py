@@ -48,6 +48,14 @@ class Tiers(unittest.TestCase):
             self.assertIn(p.long, universe.idea_universe(), p.name)
             self.assertIn(p.short, universe.idea_universe(), p.name)
 
+    def test_renamed_tcbi_uses_txcp_in_universe(self):
+        self.assertNotIn("TCBI", universe.INDEX_STOCKS)
+        self.assertNotIn("TCBI", universe.screen_universe())
+        self.assertNotIn("TCBI", universe.bar_universe())
+        self.assertIn("TXCP", universe.INDEX_STOCKS)
+        self.assertIn("TXCP", universe.screen_universe())
+        self.assertIn("TXCP", universe.bar_universe())
+
 
 class SmallMidList(unittest.TestCase):
     """What gets a name into the small/mid tier, and the looser bar that keeps it there (smallmid.py)."""
