@@ -1,0 +1,268 @@
+{
+ "session": "2026-12-22",
+ "handled": [
+  "night",
+  "morning",
+  "midday"
+ ],
+ "trades": [
+  {
+   "id": "2026-12-22-S01",
+   "book": "dynamic",
+   "source": "proposal 2026-12-22-P01",
+   "proposal_id": "2026-12-22-P01",
+   "conviction": 3,
+   "name": "MCHP",
+   "setup": "edgar_insider_buy",
+   "direction": "long",
+   "why": "[3/3 jury] CEO's first open-market buy in a year (~$2M) with tight SMH hedge (corr 0.81).",
+   "wrong_if": "SMH sells off on chip export-control or AI-fear headlines and MCHP loses its relative strength versus SMH.",
+   "entry_date": "2026-12-22",
+   "horizon_days": 7,
+   "stop": {
+    "spread_pct": -7.5
+   },
+   "notional": 20000,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -7.5,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "MCHP",
+     "side": "long",
+     "shares": 307,
+     "ref_price": 64.94
+    },
+    {
+     "symbol": "SMH",
+     "side": "short",
+     "shares": 38,
+     "ref_price": 462.64
+    }
+   ],
+   "hedge": "SMH",
+   "hedge_ratio": 0.888,
+   "pass": "night",
+   "first_session": "2026-12-22",
+   "lead": "MCHP",
+   "atr_pct": 0.05274
+  },
+  {
+   "id": "2026-12-22-S02",
+   "book": "dynamic",
+   "source": "proposal 2026-12-22-P14",
+   "proposal_id": "2026-12-22-P14",
+   "conviction": 3,
+   "name": "IONQ",
+   "setup": "edgar_8k",
+   "direction": "short",
+   "why": "[3/3 jury] 8-K 3.02 private placement with fresh resale registration; stock extended +47% in 20d, resale overhang.",
+   "wrong_if": "Quantum peers rally hard while IONQ absorbs the block with no follow-through selling.",
+   "entry_date": "2026-12-22",
+   "horizon_days": 4,
+   "stop": {
+    "spread_pct": -12.0
+   },
+   "notional": 12500,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -12.0,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "IONQ",
+     "side": "short",
+     "shares": 382,
+     "ref_price": 32.695
+    }
+   ],
+   "hedge": null,
+   "pass": "morning",
+   "first_session": "2026-12-23",
+   "lead": "IONQ",
+   "atr_pct": 0.08324
+  },
+  {
+   "id": "2026-12-22-S03",
+   "book": "dynamic",
+   "source": "proposal 2026-12-22-P15",
+   "proposal_id": "2026-12-22-P15",
+   "conviction": 3,
+   "name": "PAYX",
+   "setup": "earnings_report",
+   "direction": "long",
+   "why": "[3/3 jury] Post-earnings relief with EPS beat and narrowed guidance, hedged against staples with a good fit.",
+   "wrong_if": "The gap fully fades against XLP within a couple of sessions despite analyst support.",
+   "entry_date": "2026-12-22",
+   "horizon_days": 4,
+   "stop": {
+    "spread_pct": -5.0
+   },
+   "notional": 30000,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -5.0,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "PAYX",
+     "side": "long",
+     "shares": 273,
+     "ref_price": 109.51
+    },
+    {
+     "symbol": "XLP",
+     "side": "short",
+     "shares": 374,
+     "ref_price": 87.915
+    }
+   ],
+   "hedge": "XLP",
+   "hedge_ratio": 1.098,
+   "pass": "morning",
+   "first_session": "2026-12-23",
+   "lead": "PAYX",
+   "atr_pct": 0.03044
+  }
+ ],
+ "marks": {
+  "night": {
+   "at": "2026-12-22T03:51:17-05:00",
+   "source": "Yahoo, latest price in any session",
+   "prices": {
+    "ANIP": 76.6,
+    "BBT": 26.87,
+    "BSY": 37.43,
+    "CALX": 36.05,
+    "CHWY": 28.2,
+    "ELF": 101.107,
+    "FDS": 302.8,
+    "GM": 91.37,
+    "IWM": 267.61,
+    "KBE": 56.66,
+    "KBR": 35.85,
+    "KIE": 60.86,
+    "KRE": 60.8322,
+    "MBX": 71.25,
+    "MCHP": 64.94,
+    "NOV": 17.64,
+    "NOVT": 143.16,
+    "OIH": 345.18,
+    "RSP": 214.99,
+    "SMH": 462.64,
+    "SPY": 731.355,
+    "URA": 30.27,
+    "XHB": 94.93,
+    "XLB": 48.85
+   }
+  },
+  "morning": {
+   "at": "2026-12-22T15:59:52-05:00",
+   "source": "Yahoo, latest price in any session",
+   "prices": {
+    "AIR": 111.39,
+    "BORR": 4.93,
+    "COHR": 248.42,
+    "CRCL": 46.57,
+    "CRSP": 39.215,
+    "EZPW": 22.41,
+    "FLO": 5.325,
+    "FUL": 45.71,
+    "GDX": 76.035,
+    "IBB": 219.425,
+    "IBIT": 26.595,
+    "IHI": 56.615,
+    "IONQ": 32.695,
+    "IYT": 79.035,
+    "LEGN": 17.165,
+    "MP": 40.82,
+    "OIH": 346.44,
+    "PAYX": 109.51,
+    "SMH": 443.785,
+    "SPY": 728.295,
+    "URA": 30.015,
+    "XAR": 238.05,
+    "XLP": 87.915,
+    "XME": 87.925
+   }
+  },
+  "midday": {
+   "at": "2026-12-22T15:59:52-05:00",
+   "source": "Yahoo, latest price in any session",
+   "prices": {
+    "BEKE": 18.99,
+    "CDNS": 277.47,
+    "CRH": 86.375,
+    "IGV": 103.39,
+    "NVO": 38.74,
+    "RSKD": 10.895,
+    "SPY": 728.31,
+    "XLB": 48.88,
+    "XLK": 164.675,
+    "XLV": 178.5
+   }
+  }
+ },
+ "exits": [],
+ "runs": [
+  {
+   "at": "2026-12-22T03:51:17-05:00",
+   "venue": null,
+   "dry_run": false,
+   "passes": [
+    "night"
+   ],
+   "new": [
+    "2026-12-22-S01"
+   ],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [
+    "1 trade(s) are waiting to enter; no session is trading at 2:51 AM CT."
+   ],
+   "takes": {
+    "night": 1
+   }
+  },
+  {
+   "at": "2026-12-22T15:59:52-05:00",
+   "venue": null,
+   "dry_run": false,
+   "passes": [
+    "morning",
+    "midday"
+   ],
+   "new": [
+    "2026-12-22-S02",
+    "2026-12-22-S03"
+   ],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [
+    "3 trade(s) are waiting to enter; no session is trading at 2:59 PM CT."
+   ],
+   "takes": {
+    "morning": 2,
+    "midday": 0
+   }
+  }
+ ],
+ "last_attempt": "2026-12-22T15:59:52-05:00",
+ "last_fault": false,
+ "last_wide": false,
+ "stop_retry": false
+}
