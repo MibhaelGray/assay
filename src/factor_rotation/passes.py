@@ -37,7 +37,8 @@ SHADOW = Path("data/shadow-journal")
 LOGS = profiles.active().logs_path
 APP_BUILDS = Path.home() / "Library" / "Application Support" / "Claude" / "claude-code"
 READING = ["Read", "Glob", "Grep", "WebSearch", "WebFetch", "Agent", "Skill",
-           f"Write({DRAFTS}/**)", f"Edit({DRAFTS}/**)", "Bash(uv run fr trading-day)", "Bash(uv run fr paper desk)",
+           f"Write({DRAFTS}/**)", f"Edit({DRAFTS}/**)", "Bash(uv run fr trading-day)",
+           "Bash(uv run fr trading-day --full)", "Bash(uv run fr paper desk)",
            "Bash(uv run fr quotes:*)", "Bash(uv run fr edgar read:*)", "Bash(uv run fr paper packet:*)"]
 # Programmatic guard enforcing Folder 2 isolation (uninfluenced judge) and secret protection in headless passes.
 DISALLOWED = [

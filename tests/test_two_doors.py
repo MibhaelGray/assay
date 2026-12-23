@@ -150,8 +150,22 @@ class TwoDoorsScreen(unittest.TestCase):
 class CleanJudgeAndOwnerReport(Case):
     def test_passes_allow_desk_and_block_learn_and_lessons(self):
         self.assertIn("Bash(uv run fr paper desk)", passes.READING)
+        self.assertIn("Bash(uv run fr trading-day)", passes.READING)
+        self.assertIn("Bash(uv run fr trading-day --full)", passes.READING)
         self.assertNotIn("Bash(uv run fr paper learn)", passes.READING)
         self.assertNotIn("lessons.md", passes.HEADLESS.split("Never run")[0])
+
+    def test_passes_allow_every_trading_day_command_in_pass_prompts(self):
+        import re
+        prompts_dir = Path(__file__).resolve().parents[1] / "deploy" / "passes"
+        cmds = {
+            m.group(0)
+            for p in prompts_dir.glob("*.md")
+            for m in re.finditer(r"uv run fr trading-day(?: --[a-z-]+)*", p.read_text())
+        }
+        self.assertIn("uv run fr trading-day --full", cmds)
+        for cmd in cmds:
+            self.assertIn(f"Bash({cmd})", passes.READING)
 
     def test_desk_shows_only_operational_state_and_learn_scores_by_route_and_mode(self):
         # Write a live screen with one Door 1 EDGAR candidate and one Door 2 stock candidate
