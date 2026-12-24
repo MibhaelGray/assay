@@ -1,0 +1,105 @@
+{
+ "session": "2026-12-23",
+ "handled": [
+  "night"
+ ],
+ "trades": [
+  {
+   "id": "2026-12-23-S01",
+   "book": "dynamic",
+   "source": "proposal 2026-12-23-P01",
+   "proposal_id": "2026-12-23-P01",
+   "conviction": 3,
+   "name": "HUBG",
+   "setup": "edgar_8k",
+   "direction": "short",
+   "why": "[3/3 jury] 8-K 4.01 with EY citing governance concerns, and Nasdaq delisting risk is contingent on BDO and an unruled panel.",
+   "wrong_if": "BDO is engaged and the Nasdaq panel grants the extension, removing the delisting overhang.",
+   "entry_date": "2026-12-23",
+   "horizon_days": 5,
+   "stop": {
+    "spread_pct": -9.0
+   },
+   "notional": 16600,
+   "sizing": {
+    "risk_dollars": 1500,
+    "stop_pct": -9.0,
+    "limited_by": "risk"
+   },
+   "legs": [
+    {
+     "symbol": "IYT",
+     "side": "long",
+     "shares": 247,
+     "ref_price": 79.3
+    },
+    {
+     "symbol": "HUBG",
+     "side": "short",
+     "shares": 897,
+     "ref_price": 18.49
+    }
+   ],
+   "hedge": "IYT",
+   "hedge_ratio": 1.182,
+   "pass": "night",
+   "first_session": "2026-12-23",
+   "lead": "HUBG",
+   "atr_pct": 0.05581
+  }
+ ],
+ "marks": {
+  "night": {
+   "at": "2026-12-23T03:50:20-05:00",
+   "source": "Yahoo, latest price in any session",
+   "prices": {
+    "AFL": 115.07,
+    "BAND": 47.33,
+    "HUBG": 18.49,
+    "ITB": 83.48,
+    "IWM": 265.85,
+    "IYT": 79.3,
+    "KBH": 37.41,
+    "KIE": 61.1,
+    "KOD": 112.5,
+    "NAT": 7.46,
+    "PLSE": 46.0,
+    "SPY": 729.0499,
+    "XBI": 155.85,
+    "XLE": 61.4723,
+    "XLK": 165.3
+   }
+  }
+ },
+ "exits": [],
+ "runs": [
+  {
+   "at": "2026-12-23T03:50:20-05:00",
+   "venue": null,
+   "dry_run": false,
+   "passes": [
+    "night"
+   ],
+   "new": [
+    "2026-12-23-S01"
+   ],
+   "stood_down": [],
+   "exits": [],
+   "cancelled": 0,
+   "orders": [],
+   "skipped": [],
+   "passed": [],
+   "deferred": [],
+   "warnings": [
+    "1 trade(s) are waiting to enter; no session is trading at 2:50 AM CT."
+   ],
+   "takes": {
+    "night": 1
+   }
+  }
+ ],
+ "last_attempt": null,
+ "last_fault": false,
+ "last_wide": false,
+ "stop_retry": false
+}
