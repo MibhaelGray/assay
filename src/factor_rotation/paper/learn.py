@@ -1245,7 +1245,7 @@ def _desk_sections() -> list[str]:
         lines += ["", "Closed trades with no post-mortem yet"] + [
             f"  {r['id']} {r['name']} ({r['setup']}): {r['bps']:+.0f} bp, {r['reason']}" for r in waiting
         ]
-    open_auto = [r for r in book.rows(book.MAIN) if r["state"] in ("open", "planned")]
+    open_auto = [r for r in book.rows(book.MAIN) if r["state"] == "open"]
     lines += ["", "Open trades"]
     if open_auto:
         for r in open_auto:
