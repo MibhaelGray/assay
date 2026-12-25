@@ -150,6 +150,25 @@ class EarningsRotation(unittest.TestCase):
         self.assertEqual(len(doc["names"]), 402)                       # names not pulled tonight are kept
         self.assertEqual(sum(v.startswith("2026-11-12") for v in doc["pulled"].values()), 1 + earnings.WIDE_PER_NIGHT)
 
+    def test_pull_aborts_after_probe_when_offline_without_sleeping_or_rewriting(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "earnings.json"
+        old_raw = json.dumps({"pulled_at": "2026-11-11T19:00:00-05:00",
+                              "names": {s: [{"date": "2026-12-20"}] for s in [*self.core, *self.wide]},
+                              "pulled": {s: "2026-11-11" for s in [*self.core, *self.wide]}})
+        path.write_text(old_raw)
+        sleeps = []
+        with mock.patch.object(earnings, "PATH", path), \
+                mock.patch.object(earnings, "symbols", lambda: self.core + self.wide), \
+                mock.patch.object(earnings, "_dates", return_value=None) as ask:
+            out = earnings.pull(sleep=sleeps.append, now=datetime(2026, 11, 12, 19, 0, tzinfo=NY))
+        self.assertEqual(ask.call_count, 3)
+        self.assertEqual(sleeps, [])
+        self.assertTrue(out["offline"])
+        self.assertEqual(len(out["failed"]), 2 + earnings.WIDE_PER_NIGHT)
+        self.assertEqual(path.read_text(), old_raw)                    # existing file left untouched on offline abort
+
 
 class MarketCaps(unittest.TestCase):
     """caps.py: the market value of every stock in the universe, refreshed by hand about monthly."""
