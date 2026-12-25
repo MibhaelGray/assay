@@ -18,6 +18,12 @@ class Tiers(unittest.TestCase):
         self.assertTrue(set(universe.INDEX_STOCKS) <= set(universe.bar_universe()))
         self.assertFalse(set(universe.INDEX_STOCKS) & set(universe.CONSTITUENTS))
 
+    def test_delisted_tickers_are_excluded_from_universe(self):
+        for sym in ("AES",):
+            self.assertNotIn(sym, universe.INDEX_STOCKS)
+            self.assertNotIn(sym, universe.screen_universe())
+            self.assertNotIn(sym, universe.bar_universe())
+
     def test_big_us_listed_foreign_companies_are_screened(self):
         self.assertIn("TSM", universe.FOREIGN_STOCKS)
         self.assertTrue(set(universe.FOREIGN_STOCKS) <= set(universe.screen_universe()))
