@@ -21,8 +21,9 @@ from .broker import IBPaper, PaperSettings, overnight_exchange
 
 log = logging.getLogger(__name__)
 
-DATA_CLIENT_ID = 77         # the gateway quotes' own connection
-PREFLIGHT_CLIENT_ID = 76    # pre-flight health check's own connection
+DATA_CLIENT_ID = 77            # the gateway quotes' own connection (order jobs, under /tmp/fr-paper.lock)
+PREFLIGHT_CLIENT_ID = 76       # pre-flight health check's own connection
+SHADOW_SPREADS_CLIENT_ID = 75  # shadow-profile spreads' own connection (runs outside /tmp/fr-paper.lock)
 QUOTE_TRIES = 3             # asks of the gateway for a bid and ask before a leg is left to wait
 SNAPSHOT_BATCH = 50
 QUALIFY_TIMEOUT = 15        # seconds per 50-symbol batch (was 60s, which could stall a sweep for 26+ minutes)
@@ -188,10 +189,12 @@ def _price(t) -> float | None:
     return None
 
 
-async def gateway_books(symbols: list[str], overnight: bool) -> tuple[dict[str, tuple[float, float]], dict[str, str]]:
+async def gateway_books(symbols: list[str], overnight: bool,
+                        client_id: int | None = None) -> tuple[dict[str, tuple[float, float]], dict[str, str]]:
     """(symbol -> bid, ask; symbol -> why it has none) from the paper gateway in the session that is trading."""
     try:
-        async with IBMarket() as m:
+        market = IBMarket(client_id=client_id) if client_id is not None else IBMarket()
+        async with market as m:
             await m.quotes(symbols, overnight, tries=QUOTE_TRIES, need_books=True)
             return m.books, m.missing
     except Exception as e:  # noqa: BLE001 - no quotes means no orders at this run, not a failed run

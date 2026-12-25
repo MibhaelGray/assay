@@ -346,7 +346,8 @@ def _post_pass_archive(session, slot: str) -> None:
         try:
             import asyncio
             from .paper import spreads
-            asyncio.run(spreads.keep())
+            from .paper.gateway import SHADOW_SPREADS_CLIENT_ID
+            asyncio.run(spreads.keep(client_id=SHADOW_SPREADS_CLIENT_ID))
         except Exception as e:  # noqa: BLE001
             log.warning("post_pass_shadow_spreads_failed session=%s slot=%s error=%r", sess_str, slot, e)
         try:
