@@ -48,6 +48,13 @@ class Tiers(unittest.TestCase):
             self.assertIn(p.long, universe.idea_universe(), p.name)
             self.assertIn(p.short, universe.idea_universe(), p.name)
 
+    def test_delisted_irdm_and_mktx_are_excluded_from_smallmid_universe(self):
+        for sym in ("IRDM", "MKTX"):
+            self.assertNotIn(sym, universe.SMALLMID_STOCKS)
+            self.assertNotIn(sym, universe.INDEX_STOCKS)
+            self.assertNotIn(sym, universe.screen_universe())
+            self.assertNotIn(sym, universe.bar_universe())
+
 
 class SmallMidList(unittest.TestCase):
     """What gets a name into the small/mid tier, and the looser bar that keeps it there (smallmid.py)."""
