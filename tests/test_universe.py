@@ -40,6 +40,12 @@ class Tiers(unittest.TestCase):
         self.assertEqual(universe.cap_tier("AI semis", "basket"), "etf_basket")
         self.assertEqual(universe.cap_tier("NOTLISTED", "own"), "large_mid")
 
+    def test_delisted_ogn_is_excluded_from_smallmid_universe(self):
+        self.assertNotIn("OGN", universe.SMALLMID_STOCKS)
+        self.assertNotIn("OGN", universe.INDEX_STOCKS)
+        self.assertNotIn("OGN", universe.screen_universe())
+        self.assertNotIn("OGN", universe.bar_universe())
+
     def test_the_added_industry_funds_are_in_the_fund_list(self):
         self.assertTrue(set(universe.MORE_INDUSTRIES) <= set(universe.ETFS))
 
