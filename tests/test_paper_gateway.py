@@ -137,6 +137,37 @@ class Preflight(unittest.TestCase):
         self.assertIn("close IBKR on phone", sent[0][0])
         self.assertIn("10197", sent[0][1])
 
+    def test_failed_restart_includes_docker_error_in_detail_and_alert(self):
+        sent = []
+        docker_err = "tried to restart the paper gateway (down), but docker said: No such container: deploy-ib-gateway-paper-1"
+        res = gateway.preflight(
+            "Night pass",
+            probe=lambda: ("down", "gateway unreachable (ConnectionRefusedError)"),
+            restarter=lambda why: (False, docker_err),
+            sleeper=lambda _: None,
+            sender=lambda t, b: sent.append((t, b)),
+        )
+        self.assertFalse(res["ok"])
+        self.assertFalse(res["restarted"])
+        self.assertIn("gateway unreachable (ConnectionRefusedError)", res["detail"])
+        self.assertIn("No such container: deploy-ib-gateway-paper-1", res["detail"])
+        self.assertEqual(len(sent), 1)
+        self.assertIn("No such container: deploy-ib-gateway-paper-1", sent[0][1])
+
+    def test_cooldown_skipped_restart_keeps_probe_detail(self):
+        sent = []
+        res = gateway.preflight(
+            "Night pass",
+            probe=lambda: ("down", "gateway unreachable (ConnectionRefusedError)"),
+            restarter=lambda why: (False, None),
+            sleeper=lambda _: None,
+            sender=lambda t, b: sent.append((t, b)),
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["detail"], "gateway unreachable (ConnectionRefusedError)")
+        self.assertEqual(len(sent), 1)
+        self.assertIn("gateway unreachable (ConnectionRefusedError)", sent[0][1])
+
     def test_still_down_after_restart_alerts_telegram(self):
         probes = iter([("down", "timeout"), ("down", "still timeout")])
         sent = []

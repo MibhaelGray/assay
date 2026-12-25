@@ -287,6 +287,9 @@ def preflight(label: str, *, check_quotes: bool = True, notify: bool = True, now
             return {"ok": True, "status": "recovered", "restarted": True, "note": msg,
                     "label": label, "at": now.isoformat(timespec="seconds")}
 
+    out_detail = detail or msg
+    if not restarted and msg and detail and msg not in detail:
+        out_detail = f"{detail}; {msg}"
     if notify:
         when = now.astimezone(CT).strftime("%-I:%M %p CT")
         if kind == "10197":
@@ -299,7 +302,7 @@ def preflight(label: str, *, check_quotes: bool = True, notify: bool = True, now
             send_fn(
                 f"{label}: paper gateway down",
                 f"Checked before {label} ({when}) and tried restarting the paper gateway, but it still isn't healthy: "
-                f"{detail or msg or kind}.",
+                f"{out_detail or kind}.",
             )
-    return {"ok": False, "status": kind, "restarted": restarted, "detail": detail or msg,
+    return {"ok": False, "status": kind, "restarted": restarted, "detail": out_detail,
             "label": label, "at": now.isoformat(timespec="seconds")}
