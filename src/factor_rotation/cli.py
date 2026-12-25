@@ -327,7 +327,7 @@ def main(argv: list[str] | None = None) -> None:
             if not extra:
                 print(json.dumps({"symbols": 0, "failed": []}))
                 return
-            print(json.dumps(bars.collect(extra, "2y")))
+            print(json.dumps(bars.collect(extra, a.duration)))
             return
         symbols = [s.strip().upper() for s in a.symbols.split(",")] if a.symbols else base_syms + extra
         all_syms = symbols + ([] if a.symbols else list(bars.INDEXES))
