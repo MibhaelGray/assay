@@ -254,6 +254,41 @@ class Record(Pass):
         self.assertEqual([(p["id"], p["pass"]) for p in doc["proposals"]], [(f"{DAY}-P01", "night"), (f"{DAY}-P02", "morning")])
         self.assertEqual(proposals.reviews(DAY)[f"{DAY}-S01"]["pass"], "morning")
 
+    def test_desk_excludes_unfilled_planned_trades_from_open_trades(self):
+        from factor_rotation.paper import learn
+
+        prior = date(2026, 11, 6)
+        t_open = {
+            "id": f"{prior}-S01", "book": "dynamic", "source": "test", "name": "AAA", "setup": "breakout", "direction": "long",
+            "why": "", "entry_date": prior.isoformat(), "horizon_days": 5, "stop": {"spread_pct": -5.0},
+            "notional": 10_000, "hedge": "HHH",
+            "legs": [{"symbol": "AAA", "side": "long", "shares": 100, "ref_price": 50.0},
+                     {"symbol": "HHH", "side": "short", "shares": 50, "ref_price": 100.0}],
+        }
+        t_stale_planned = {
+            **t_open, "id": f"{DAY}-S01", "name": "BBB", "entry_date": DAY.isoformat(),
+            "legs": [{"symbol": "BBB", "side": "long", "shares": 100, "ref_price": 50.0}],
+        }
+        t_waiting = {
+            **t_open, "id": f"{NEXT}-S01", "name": "CCC", "pass": "night", "entry_date": NEXT.isoformat(),
+            "legs": [{"symbol": "CCC", "side": "long", "shares": 100, "ref_price": 50.0}],
+        }
+        self.write("entries", prior, {"trades": [t_open]})
+        self.write("fills", prior, {"fills": [fill(t_open["id"], "AAA", "BOT", 100), fill(t_open["id"], "HHH", "SLD", 50)]})
+        self.write("entries", DAY, {"trades": [t_stale_planned]})
+        self.write("entries", NEXT, {"trades": [t_waiting]})
+
+        self.assertEqual(set(daily.to_review(NEXT)), {t_open["id"], t_waiting["id"]})
+        with mock.patch.object(learn.bars, "load", return_value=pd.DataFrame()), \
+                mock.patch.object(entries, "entry_session", return_value=NEXT):
+            text = learn.desk()
+
+        open_section, waiting_section = text.split("Takes still waiting to enter", 1)
+        self.assertIn(t_open["id"], open_section)
+        self.assertNotIn(t_stale_planned["id"], text)
+        self.assertNotIn(t_waiting["id"], open_section)
+        self.assertIn(t_waiting["id"], waiting_section)
+
 
 class Slow(Broker):
     """Fills at most `take[symbol]` shares of each order in that symbol; every other symbol fills whole."""
